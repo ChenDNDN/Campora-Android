@@ -267,7 +267,11 @@ internal class CampusRouteStack(initial:List<String>) {
         private set
     val page:CampusMainPage get()=CampusMainPage(routes.last(),routes.size)
     val previous:CampusMainPage? get()=routes.getOrNull(routes.lastIndex-1)?.let { CampusMainPage(it,routes.size-1) }
-    fun navigate(route:String) { if(route!=routes.last()) routes=routes+route }
+    fun navigate(route:String) {
+        if(route==routes.last()) return
+        val existing=routes.indexOf(route)
+        routes=if(existing>=0) routes.subList(0,existing+1) else routes+route
+    }
     fun popBackStack():Boolean {
         if(routes.size<=1) return false
         routes=routes.dropLast(1)

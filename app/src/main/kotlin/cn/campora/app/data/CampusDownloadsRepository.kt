@@ -212,6 +212,13 @@ internal object CampusDownloadRules {
         SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(ms))
 }
 
+internal data class CampusDownloadNotice(
+    val id: Long,
+    val message: String,
+    val isError: Boolean = false,
+    val showViewAction: Boolean = false
+)
+
 /** Manages in-app downloads written directly into public Downloads/Campora/ via MediaStore (zero storage permissions). */
 internal class CampusDownloadsRepository(
     private val context: Context,
@@ -233,8 +240,18 @@ internal class CampusDownloadsRepository(
     private val _items = MutableStateFlow<List<CampusDownloadItem>>(emptyList())
     val items = _items.asStateFlow()
 
-    private val _notice = MutableStateFlow("")
+    private val noticeSeq = java.util.concurrent.atomic.AtomicLong(1L)
+    private val _notice = MutableStateFlow<CampusDownloadNotice?>(null)
     val notice = _notice.asStateFlow()
+
+    private fun emitNotice(message: String, isError: Boolean = false, showViewAction: Boolean = false) {
+        _notice.value = CampusDownloadNotice(
+            id = noticeSeq.getAndIncrement(),
+            message = message,
+            isError = isError,
+            showViewAction = showViewAction
+        )
+    }
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
@@ -250,8 +267,9 @@ internal class CampusDownloadsRepository(
         }
     }
 
-    fun clearNotice() {
-        _notice.value = ""
+    fun clearNotice(id: Long? = null) {
+        val cur = _notice.value ?: return
+        if (id == null || cur.id == id) _notice.value = null
     }
 
     fun enqueue(
@@ -266,11 +284,11 @@ internal class CampusDownloadsRepository(
         totalBytesHint: Long = -1L
     ): Boolean {
         if (CampusDownloadRules.isUnsupportedInlineUrl(url)) {
-            _notice.value = "暂不支持此类临时链接，请在浏览器中下载"
+            emitNotice("暂不支持此类临时链接，请在浏览器中下载", isError = true)
             return false
         }
         if (!CampusDownloadRules.isAllowedDownloadUrl(url)) {
-            _notice.value = "仅支持 HTTP/HTTPS 文件链接"
+            emitNotice("仅支持 HTTP/HTTPS 文件链接", isError = true)
             return false
         }
         val fileName = CampusDownloadRules.resolveDownloadFileName(
@@ -294,7 +312,7 @@ internal class CampusDownloadsRepository(
             status = DownloadStatus.DOWNLOADING
         )
         updateItems { listOf(item) + it }
-        _notice.value = "已开始下载：$fileName"
+        emitNotice("正在下载：$fileName", isError = false, showViewAction = true)
         startJob(item)
         return true
     }
@@ -321,7 +339,7 @@ internal class CampusDownloadsRepository(
             createdAtMs = System.currentTimeMillis()
         )
         updateItems { list -> list.map { if (it.id == id) reset else it } }
-        _notice.value = "正在重新下载：${reset.fileName}"
+        emitNotice("正在下载：${reset.fileName}", isError = false, showViewAction = true)
         startJob(reset)
     }
 
@@ -362,9 +380,9 @@ internal class CampusDownloadsRepository(
         try {
             activityContext.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            _notice.value = "未找到可打开此文件的应用"
+            emitNotice("未找到可打开此文件的应用", isError = true)
         } catch (_: Exception) {
-            _notice.value = "文件无法打开，可能已被移走或删除"
+            emitNotice("文件无法打开，可能已被移走或删除", isError = true)
         }
     }
 
@@ -384,7 +402,7 @@ internal class CampusDownloadsRepository(
                 }
             )
         } catch (_: Exception) {
-            _notice.value = "分享失败，请重试"
+            emitNotice("分享失败，请重试", isError = true)
         }
     }
 
@@ -473,7 +491,7 @@ internal class CampusDownloadsRepository(
                             error = ""
                         )
                     }
-                    _notice.value = "下载完成：$finalName"
+                    emitNotice("下载完成：$finalName", isError = false, showViewAction = true)
                 }
             } catch (e: CancellationException) {
                 pendingUri?.let { uri ->
@@ -488,7 +506,7 @@ internal class CampusDownloadsRepository(
                 patchItem(item.id, persist = true) {
                     it.copy(status = DownloadStatus.FAILED, error = msg)
                 }
-                _notice.value = "下载失败：${item.fileName}"
+                emitNotice("下载失败：${item.fileName}", isError = true, showViewAction = true)
             } finally {
                 activeJobs.remove(item.id)
             }

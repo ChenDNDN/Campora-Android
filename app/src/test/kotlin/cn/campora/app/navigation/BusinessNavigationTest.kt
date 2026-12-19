@@ -14,8 +14,8 @@ class BusinessNavigationTest {
         assertTrue(BusinessNavigation.groups.flatMap { it.entries }.all { it.url!=null || BusinessNavigation.isInternal(it.route) })
     }
     @Test fun dailyTabsAreOrderedAndSeparateFromFullScreenRoutes() {
-        assertEquals(listOf("课程表","空教室","班车","作业","考试"),dailyDestinations.map { it.label })
-        assertEquals(listOf("schedule","rooms","bus","assignments","exams"),dailyDestinations.map { it.route })
+        assertEquals(listOf("课程表","作业","考试","空教室","班车"),dailyDestinations.map { it.label })
+        assertEquals(listOf("schedule","assignments","exams","rooms","bus"),dailyDestinations.map { it.route })
         assertEquals("日常",BusinessNavigation.tabs.first { it.route=="schedule" }.title)
         assertEquals("日常",destinations.first { it.route=="schedule" }.label)
         assertTrue(dailyDestinations.all { BusinessNavigation.isInternal(it.route) })

@@ -61,11 +61,17 @@ import java.time.ZonedDateTime
 import cn.campora.app.data.ints
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
+import cn.campora.app.design.CampusDivider
 import cn.campora.app.design.CampusHintNote
+import cn.campora.app.design.CampusListGroup
+import cn.campora.app.design.CampusListRow
 import cn.campora.app.design.CampusOverflowMenu
+import cn.campora.app.design.CampusRowTrailing
 import cn.campora.app.design.CampusSegmentedControl
+import cn.campora.app.design.CampusTypography
 import cn.campora.app.design.CampusPalette
 import cn.campora.app.design.LocalCampusDark
+import cn.campora.app.design.SettingsGlyphs
 import cn.campora.app.design.campusClickable
 import cn.campora.app.design.rememberCampusPressSource
 import cn.campora.app.motion.CampusAnimatedMorphIcon
@@ -213,6 +219,79 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
             }
             item {
                 AcademicTimetable(courses, start, activeWeek, daily, day, now, onCourse = { go("course/" + Uri.encode(it)) })
+            }
+            item(key = "schedule-due-assignments") {
+                val targetDate = if (daily && start != null) {
+                    AcademicLogic.courseDate(start, activeWeek, day)
+                } else {
+                    now.toLocalDate()
+                }
+                val isToday = targetDate == now.toLocalDate()
+                val headerLabel = if (isToday) "今日截止作业" else "${targetDate.monthValue}/${targetDate.dayOfMonth} 截止作业"
+                val snapshot = data.optJSONObject("assignmentSnapshot")
+                val dueRows = remember(snapshot, targetDate) {
+                    snapshot?.optJSONArray("items")?.objects()?.filter { row ->
+                        AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))?.toLocalDate() == targetDate
+                    }.orEmpty().sortedBy { AcademicAssignmentsLogic.parseDueDateTime(it.text("due")) }
+                }
+                val dark = LocalCampusDark.current
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        headerLabel,
+                        Modifier.padding(start = 16.dp),
+                        style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
+                        color = muted
+                    )
+                    CampusListGroup {
+                        when {
+                            snapshot == null -> {
+                                CampusListRow(
+                                    icon = SettingsGlyphs.homework,
+                                    title = "暂未获取作业数据",
+                                    trailing = CampusRowTrailing.CHEVRON,
+                                    onClick = { go("assignments") }
+                                )
+                            }
+                            dueRows.isEmpty() -> {
+                                CampusListRow(
+                                    icon = SettingsGlyphs.homework,
+                                    title = if (isToday) "今日无截止作业" else "当日无截止作业",
+                                    trailing = CampusRowTrailing.CHEVRON,
+                                    onClick = { go("assignments") }
+                                )
+                            }
+                            else -> {
+                                dueRows.forEachIndexed { idx, row ->
+                                    if (idx > 0) CampusDivider()
+                                    val done = AcademicLogic.assignmentMatches(row.text("status"), "done")
+                                    val dueTime = AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))
+                                        ?.toLocalTime()
+                                        ?.let { "%02d:%02d".format(it.hour, it.minute) }
+                                        .orEmpty()
+                                    val course = row.text("course").trim()
+                                    val sub = listOfNotNull(
+                                        course.takeIf { it.isNotBlank() },
+                                        dueTime.takeIf { it.isNotBlank() }?.let { "$it 截止" }
+                                    ).joinToString(" · ")
+                                    CampusListRow(
+                                        icon = SettingsGlyphs.homework,
+                                        title = row.text("title").ifBlank { "未命名作业" },
+                                        subtitle = sub.ifBlank { null },
+                                        status = if (done) "已提交" else "待提交",
+                                        statusColor = if (done) CampusPalette.success(dark) else CampusPalette.warning(dark),
+                                        large = sub.isNotBlank(),
+                                        trailing = CampusRowTrailing.CHEVRON,
+                                        onClick = { go("assignments") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             item {
                 val live = s.optBoolean("mobileLive")

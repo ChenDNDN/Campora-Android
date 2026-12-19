@@ -261,4 +261,17 @@ class BuptUcloudAndSessionTest {
         assertEquals("未提交" to true, AcademicAssignmentsLogic.statusMeta("99"))
         assertEquals("已批改" to false, AcademicAssignmentsLogic.statusMeta("1"))
     }
+
+    @Test fun webFileChooserResolvesExtensionsAndWildcards() {
+        assertEquals(emptyList<String>(), resolveChooserMimeTypes(null))
+        assertEquals(emptyList<String>(), resolveChooserMimeTypes(arrayOf("*/*")))
+        assertEquals(
+            listOf("application/pdf", "image/*"),
+            resolveChooserMimeTypes(arrayOf(".pdf, image/*", ".PDF"))
+        )
+        assertEquals(
+            listOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            resolveChooserMimeTypes(arrayOf(".docx"))
+        )
+    }
 }

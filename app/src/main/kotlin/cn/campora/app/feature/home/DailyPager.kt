@@ -58,10 +58,10 @@ internal data class DailyDestination(val route: String, val label: String)
 
 internal val dailyDestinations = listOf(
     DailyDestination("schedule", "课程表"),
-    DailyDestination("rooms", "空教室"),
-    DailyDestination("bus", "班车"),
     DailyDestination("assignments", "作业"),
-    DailyDestination("exams", "考试")
+    DailyDestination("exams", "考试"),
+    DailyDestination("rooms", "空教室"),
+    DailyDestination("bus", "班车")
 )
 
 internal object DailyChannelPolicy {
@@ -117,9 +117,29 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     content: @Composable (String) -> Unit
 ) {
     val parentRoute = LocalScrollRoute.current
+    val lastIdx = (channels.size - 1).coerceAtLeast(0)
+    // Watchdog settle: if an interrupted gesture leaves the pager stranded mid-page, snap cleanly.
+    LaunchedEffect(pager.isScrollInProgress) {
+        if (!pager.isScrollInProgress) {
+            val offset = pager.currentPageOffsetFraction
+            if (kotlin.math.abs(offset) > 0.02f) {
+                val target = when {
+                    offset >= 0.35f -> (pager.currentPage + 1).coerceAtMost(lastIdx)
+                    offset <= -0.35f -> (pager.currentPage - 1).coerceAtLeast(0)
+                    else -> pager.currentPage
+                }
+                pager.animateScrollToPage(target)
+            }
+        }
+    }
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = 1,
+        flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+            state = pager,
+            snapPositionalThreshold = 0.35f
+        ),
         key = { index -> channels.getOrNull(index)?.route ?: "daily-$index" }
     ) { index ->
         val route = channels.getOrNull(index)?.route ?: return@HorizontalPager
@@ -142,6 +162,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     selected: Int,
     settled: Int,
     onSelect: (Int) -> Unit,
+    position: () -> Float = { selected.toFloat() },
     onLongPressManage: () -> Unit = {}
 ) {
     val scroll = rememberScrollState()
@@ -150,27 +171,40 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     val ink = MaterialTheme.colorScheme.onSurface
     val density = LocalDensity.current
     val fontSize = 16.sp
-    val underlineGap = with(density) { (fontSize.toPx() * DailyHeaderMetrics.underlineGapFraction).toDp() }
+    val underlineGapPx = with(density) { (fontSize.toPx() * DailyHeaderMetrics.underlineGapFraction) }
+    val lineHeightPx = with(density) { 3.dp.toPx().coerceAtLeast(1f) }
     val scope = rememberCoroutineScope()
     val tapFeedback = rememberCampusTapFeedback()
     val longPressFeedback = rememberCampusLongPressFeedback()
-    var firstWidth by remember(channels.firstOrNull()?.route) { mutableIntStateOf(0) }
+    // Stable size-only caches (never mutated inside layout/measure) so 120Hz swipes cause zero relayout loops.
+    val tabWidths = remember(channels) { mutableStateMapOf<Int, Int>() }
+    val labelWidths = remember(channels) { mutableStateMapOf<Int, Int>() }
+    val labelHeights = remember(channels) { mutableStateMapOf<Int, Int>() }
     val arrowSlotDp = 30.dp
     val arrowSlotPx = with(density) { arrowSlotDp.toPx() }
-    // Smoothly fade in the backgroundless left arrow as the leftmost tab scrolls off,
-    // reaching 100% visibility BEFORE the second tab reaches the arrow's right edge.
-    val backAlpha by remember(scroll, firstWidth, arrowSlotPx) {
+    val activeInk = CampusPalette.tabInk(dark, true, glass, ink)
+    val inactiveInk = CampusPalette.tabInk(dark, false, glass, ink)
+    val backAlpha by remember(scroll, arrowSlotPx, channels) {
         derivedStateOf {
-            if (firstWidth <= 0 || !scroll.canScrollBackward) 0f
+            val w0 = tabWidths[0] ?: 0
+            val l0 = labelWidths[0] ?: 0
+            if (w0 <= 0 || !scroll.canScrollBackward) 0f
             else {
-                val revealDistance = (firstWidth - arrowSlotPx).coerceAtLeast(arrowSlotPx * .75f)
-                (scroll.value.toFloat() / revealDistance).coerceIn(0f, 1f)
+                val firstTextRight = (w0 + l0) / 2f
+                val w1 = tabWidths[1] ?: 0
+                val l1 = labelWidths[1] ?: 0
+                val secondTextLeft = if (w1 > 0) w0 + (w1 - l1) / 2f else firstTextRight + arrowSlotPx * 1.5f
+                val revealStart = firstTextRight.coerceAtLeast(1f)
+                val idealEnd = secondTextLeft - arrowSlotPx
+                val revealEnd = if (idealEnd > revealStart + 8f) idealEnd else (revealStart + arrowSlotPx * 0.55f)
+                ((scroll.value.toFloat() - revealStart) / (revealEnd - revealStart)).coerceIn(0f, 1f)
             }
         }
     }
     val left = scroll.canScrollBackward
     val right = scroll.canScrollForward
     val leftOffsetPx = arrowSlotPx * backAlpha
+    val latestPosition by rememberUpdatedState(position)
 
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val count = channels.size.coerceAtLeast(1)
@@ -205,22 +239,50 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                 }
                 .dailyEdgeBlur(left, right, leftOffsetPx)
         ) {
+            // Draw the continuous sliding pill underline in the draw phase so swiping causes zero recomposition.
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup(),
+                Modifier.fillMaxWidth()
+                    .horizontalScroll(scroll)
+                    .selectableGroup()
+                    .drawWithContent {
+                        drawContent()
+                        val lastIdx = (channels.size - 1).coerceAtLeast(0)
+                        val p = latestPosition().coerceIn(0f, lastIdx.toFloat())
+                        val i0 = kotlin.math.floor(p).toInt().coerceIn(0, lastIdx)
+                        val i1 = (i0 + 1).coerceIn(0, lastIdx)
+                        val f = (p - i0).coerceIn(0f, 1f)
+                        val w0 = tabWidths[i0] ?: return@drawWithContent
+                        val l0 = labelWidths[i0] ?: return@drawWithContent
+                        val lh0 = labelHeights[i0] ?: return@drawWithContent
+                        val w1 = tabWidths[i1] ?: w0
+                        val l1 = labelWidths[i1] ?: l0
+                        val x0 = (0 until i0).sumOf { tabWidths[it] ?: 0 }
+                        val x1 = (0 until i1).sumOf { tabWidths[it] ?: 0 }
+                        val c0 = x0 + w0 / 2f
+                        val c1 = x1 + w1 / 2f
+                        val lw = ((l0 + (l1 - l0) * f) * 0.85f).coerceAtLeast(1f)
+                        val cx = c0 + (c1 - c0) * f
+                        val labelY = DailyHeaderMetrics.labelTop(CampusHeaderButtonSize.roundToPx(), lh0)
+                        val y = labelY + lh0 + underlineGapPx
+                        drawRoundRect(
+                            color = activeInk,
+                            topLeft = Offset(cx - lw / 2f, y),
+                            size = androidx.compose.ui.geometry.Size(lw, lineHeightPx),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(lineHeightPx / 2f, lineHeightPx / 2f)
+                        )
+                    },
                 verticalAlignment = Alignment.Top
             ) {
                 channels.forEachIndexed { index, item ->
                     val active = index == selected
-                    val color = CampusPalette.tabInk(dark, active, glass, ink)
                     val requester = remember(item.route) { BringIntoViewRequester() }
-                    // Plain interaction source + hapticFeedbackEnabled=false avoids 3x buzz on long-press.
                     val source = remember { MutableInteractionSource() }
                     LaunchedEffect(settled, channels) {
                         if (settled == index) requester.bringIntoView()
                     }
                     Layout(
                         modifier = Modifier
-                            .onSizeChanged { if (index == 0) firstWidth = it.width }
+                            .onSizeChanged { if (tabWidths[index] != it.width) tabWidths[index] = it.width }
                             .widthIn(min = minimum)
                             .bringIntoViewRequester(requester)
                             .semantics { this.selected = active }
@@ -244,31 +306,37 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                                 item.label,
                                 fontSize = fontSize,
                                 lineHeight = 22.sp,
-                                color = color,
+                                color = if (active) activeInk else inactiveInk,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .onSizeChanged {
+                                        if (labelWidths[index] != it.width) labelWidths[index] = it.width
+                                        if (labelHeights[index] != it.height) labelHeights[index] = it.height
+                                    }
+                                    .graphicsLayer {
+                                        val pos = latestPosition().coerceIn(0f, (channels.size - 1).coerceAtLeast(0).toFloat())
+                                        val focus = (1f - kotlin.math.abs(index - pos)).coerceIn(0f, 1f)
+                                        alpha = if (active) 0.72f + 0.28f * focus else 0.78f + 0.22f * focus
+                                    }
                             )
-                            Box(Modifier.clip(RoundedCornerShape(50)).background(if (active) color else Color.Transparent))
                         }
                     ) { measurables, constraints ->
                         val label = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
                         val labelY = DailyHeaderMetrics.labelTop(CampusHeaderButtonSize.roundToPx(), label.height)
-                        val underlineY = labelY + label.height + underlineGap.roundToPx()
-                        val lineHeight = 3.dp.roundToPx().coerceAtLeast(1)
-                        val lineWidth = (label.width * .85f).toInt().coerceAtLeast(1)
-                        val line = measurables[1].measure(Constraints.fixed(lineWidth, lineHeight))
+                        val underlineBottom = labelY + label.height + underlineGapPx.toInt() + lineHeightPx.toInt() + 4.dp.roundToPx()
                         val width = label.width.coerceIn(constraints.minWidth, constraints.maxWidth)
-                        val height = maxOf(CampusHeaderButtonSize.roundToPx(), underlineY + lineHeight + 4.dp.roundToPx())
+                        val height = maxOf(CampusHeaderButtonSize.roundToPx(), underlineBottom)
                             .coerceIn(constraints.minHeight, constraints.maxHeight)
                         layout(width, height) {
                             label.placeRelative((width - label.width) / 2, labelY)
-                            line.placeRelative((width - line.width) / 2, underlineY)
                         }
                     }
                 }
             }
         }
-        // Backgroundless circular arrow that fades in continuously with the leftmost tab scroll
+        // Backgroundless circular arrow: fades in strictly after leftmost tab exits left edge,
+        // and clicking it returns both scroll position and active pager page to the first channel.
         if (backAlpha > 0.01f) {
             Box(
                 Modifier.align(Alignment.TopStart)
@@ -276,11 +344,13 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                     .graphicsLayer { alpha = backAlpha }
                     .clip(CircleShape)
                     .campusClickable(enabled = backAlpha > 0.35f, role = Role.Button) {
+                        tapFeedback()
+                        onSelect(0)
                         scope.launch { scroll.animateScrollTo(0) }
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowLeft, "标签滚动到最左侧", tint = ink, modifier = Modifier.size(22.dp))
+                Icon(Icons.Default.KeyboardArrowLeft, "回到第一个频道", tint = ink, modifier = Modifier.size(22.dp))
             }
         }
     }

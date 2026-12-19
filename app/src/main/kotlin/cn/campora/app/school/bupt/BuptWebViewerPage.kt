@@ -1,10 +1,15 @@
 package cn.campora.app.school.bupt
 
+import android.app.Activity
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -13,6 +18,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.net.http.SslError
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -20,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -47,6 +55,7 @@ import cn.campora.app.school.*
     initialUrl: String,
     ssoCookies: List<PersistedSsoCookie>,
     teachingSession: TeachingSession? = null,
+    onEnsureFreshSession: (suspend (forceRefresh: Boolean) -> TeachingSession?)? = null,
     onOpenExternal: (String) -> Unit,
     onUcloudSessionCaptured: ((String, String) -> Unit)? = null,
     onDownload: ((url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, cookieHeader: String, referer: String) -> Unit)? = null,
@@ -60,34 +69,70 @@ import cn.campora.app.school.*
     val muted = CampusPalette.muted(dark)
     val accent = CampusPalette.accent(dark)
 
-    val effectiveUrl = remember(initialUrl, ssoCookies, teachingSession) {
+    val isUcloud = remember(initialUrl) { BuptWebSessionBridge.isUcloudUrl(initialUrl) }
+    var resolvedSession by remember(initialUrl) {
+        mutableStateOf(
+            teachingSession?.takeUnless { shouldRefreshTeachingSession(it.expiresAt, System.currentTimeMillis()) }
+        )
+    }
+    var sessionReady by remember(initialUrl) {
+        mutableStateOf(!isUcloud || resolvedSession != null || onEnsureFreshSession == null)
+    }
+    LaunchedEffect(initialUrl) {
+        if (!sessionReady && isUcloud && onEnsureFreshSession != null) {
+            val fresh = runCatching { onEnsureFreshSession(false) }.getOrNull()
+            resolvedSession = fresh?.takeUnless { shouldRefreshTeachingSession(it.expiresAt, System.currentTimeMillis()) }
+            sessionReady = true
+        }
+    }
+    val effectiveUrl = remember(initialUrl, ssoCookies, resolvedSession, sessionReady) {
         when {
-            BuptWebSessionBridge.isUcloudUrl(initialUrl) && teachingSession == null && ssoCookies.isNotEmpty() ->
+            isUcloud && resolvedSession == null && ssoCookies.isNotEmpty() ->
                 BuptWebSessionBridge.casWrappedUrl(initialUrl)
             initialUrl.contains("mymob.bupt.edu.cn", ignoreCase = true) && ssoCookies.isNotEmpty() ->
                 BuptWebSessionBridge.casWrappedUrl(initialUrl)
             else -> initialUrl
         }
     }
+    var pendingHashRoute by remember(initialUrl) {
+        mutableStateOf(if (isUcloud && initialUrl.contains('#') && effectiveUrl.startsWith("https://auth.bupt.edu.cn/")) initialUrl else "")
+    }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    val latestTeachingSession by rememberUpdatedState(teachingSession)
+    val latestTeachingSession by rememberUpdatedState(resolvedSession ?: teachingSession)
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf(effectiveUrl) }
     var canGoBack by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf("") }
+    var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+
+    val fileChooserLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cb = pendingFileCallback
+        pendingFileCallback = null
+        if (cb == null) return@rememberLauncherForActivityResult
+        if (result.resultCode != Activity.RESULT_OK) {
+            cb.onReceiveValue(null)
+            return@rememberLauncherForActivityResult
+        }
+        val uris = extractChooserUris(result.data)
+        cb.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+    }
 
     BackHandler(enabled = canGoBack) {
         webViewRef?.goBack()
     }
 
-    LaunchedEffect(ssoCookies, teachingSession) {
+    LaunchedEffect(ssoCookies, latestTeachingSession) {
         BuptWebSessionBridge.syncCookies(ssoCookies)
-        BuptWebSessionBridge.seedUcloudSession(teachingSession)
+        BuptWebSessionBridge.seedUcloudSession(latestTeachingSession)
     }
 
     DisposableEffect(Unit) {
         onDispose {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
             webViewRef?.stopLoading()
             webViewRef?.destroy()
             webViewRef = null
@@ -163,11 +208,15 @@ import cn.campora.app.school.*
         }
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
-        AndroidView(
+        if (!sessionReady) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            }
+        } else AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 BuptWebSessionBridge.syncCookies(ssoCookies)
-                BuptWebSessionBridge.seedUcloudSession(teachingSession)
+                BuptWebSessionBridge.seedUcloudSession(latestTeachingSession)
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
@@ -177,7 +226,7 @@ import cn.campora.app.school.*
                     settings.displayZoomControls = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                     settings.allowFileAccess = false
-                    settings.allowContentAccess = false
+                    settings.allowContentAccess = true
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     if (onDownload != null) {
@@ -191,6 +240,38 @@ import cn.campora.app.school.*
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
                             progress = newProgress
                             loading = newProgress < 100
+                        }
+
+                        override fun onShowFileChooser(
+                            webView: WebView?,
+                            filePathCallback: ValueCallback<Array<Uri>>?,
+                            fileChooserParams: FileChooserParams?
+                        ): Boolean {
+                            pendingFileCallback?.onReceiveValue(null)
+                            pendingFileCallback = filePathCallback
+                            val allowMultiple = fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                            val mimeTypes = resolveChooserMimeTypes(fileChooserParams?.acceptTypes)
+                            val baseIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+                                when (mimeTypes.size) {
+                                    0 -> type = "*/*"
+                                    1 -> type = mimeTypes.first()
+                                    else -> {
+                                        type = "*/*"
+                                        putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+                                    }
+                                }
+                            }
+                            val chooser = Intent.createChooser(baseIntent, "选择要上传的文件")
+                            return runCatching {
+                                fileChooserLauncher.launch(chooser)
+                                true
+                            }.getOrElse {
+                                pendingFileCallback?.onReceiveValue(null)
+                                pendingFileCallback = null
+                                false
+                            }
                         }
                     }
                     webViewClient = object : WebViewClient() {
@@ -222,6 +303,11 @@ import cn.campora.app.school.*
                                 }
                             }, 650L)
                             if (url?.contains("ucloud.bupt.edu.cn", ignoreCase = true) == true) {
+                                val nextHash = pendingHashRoute
+                                if (nextHash.isNotBlank()) {
+                                    pendingHashRoute = ""
+                                    view?.post { view.loadUrl(nextHash) }
+                                }
                                 val immediate = BuptWebSessionBridge.extractUcloudCookies()
                                 if (immediate != null) {
                                     onUcloudSessionCaptured?.invoke(immediate.first, immediate.second)
@@ -302,6 +388,51 @@ import cn.campora.app.school.*
         }
         }
     }
+}
+
+/** Resolves HTML input accept tokens into clean Android MIME types (returns empty for wildcard all). */
+internal fun resolveChooserMimeTypes(acceptTypes: Array<out String>?): List<String> {
+    if (acceptTypes.isNullOrEmpty()) return emptyList()
+    val tokens = acceptTypes
+        .flatMap { it.split(',') }
+        .map { it.trim().lowercase() }
+        .filter { it.isNotBlank() }
+    if (tokens.isEmpty() || tokens.any { it == "*/*" }) return emptyList()
+    return tokens.mapNotNull { token ->
+        when {
+            token.contains('/') -> token
+            token.startsWith('.') -> {
+                val ext = token.removePrefix(".")
+                runCatching { MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: when (ext) {
+                        "pdf" -> "application/pdf"
+                        "doc" -> "application/msword"
+                        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        "xls" -> "application/vnd.ms-excel"
+                        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        "ppt" -> "application/vnd.ms-powerpoint"
+                        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                        "zip" -> "application/zip"
+                        "txt" -> "text/plain"
+                        "csv" -> "text/csv"
+                        "png" -> "image/png"
+                        "jpg", "jpeg" -> "image/jpeg"
+                        else -> null
+                    }
+            }
+            else -> null
+        }
+    }.distinct()
+}
+
+private fun extractChooserUris(data: Intent?): List<Uri> {
+    if (data == null) return emptyList()
+    val clip = data.clipData
+    if (clip != null && clip.itemCount > 0) {
+        return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it)?.uri }
+    }
+    return data.data?.let(::listOf).orEmpty()
 }
 
 /** Scales desktop-only wide pages cleanly to fit screen width while leaving mobile pages and CAS logins untouched. */

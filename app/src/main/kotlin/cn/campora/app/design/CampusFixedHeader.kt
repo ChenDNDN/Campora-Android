@@ -8,7 +8,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -164,7 +167,9 @@ internal object CampusHeaderGeometry {
  * Drawer translation is deliberately retained for the separate push gesture. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFixedHeader(scene:CampusHeaderScene,motion:CampusMotionController,settings:SettingsHeaderBinding?,
-    cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,authOverlayProgress:()->Float={ 0f },onLeft:()->Unit,onGo:(String)->Unit) {
+    cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,authOverlayProgress:()->Float={ 0f },
+    downloadsProgress:()->Float={ 0f },downloadsHasItems:Boolean=false,downloadsOnRequestClearAll:()->Unit={},
+    onLeft:()->Unit,onGo:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val dark=LocalCampusDark.current
     fun fillFor(s:CampusHeaderScene)=when {
@@ -197,8 +202,10 @@ internal object CampusHeaderGeometry {
         authFrac
     )
     val right=scene.right
-    val showRight=source.right!=null || destination.right!=null
-    fun rightOpacity()=motion.value { if(it.header.right!=null) 1f else 0f } * (1f-authFrac)
+    val downloadsFrac=downloadsProgress().coerceIn(0f,1f)
+    val inDownloadsSlot=downloadsFrac>=0.5f
+    val showRight=source.right!=null || destination.right!=null || downloadsFrac>0.001f
+    fun rightOpacity()=if(downloadsFrac>0.001f) 1f else motion.value { if(it.header.right!=null) 1f else 0f } * (1f-authFrac)
     fun infoProgress():Float {
         // An appearing/disappearing slot fades its own glyph without morphing to an unrelated one.
         val a=source.right ?: destination.right
@@ -215,7 +222,9 @@ internal object CampusHeaderGeometry {
     val settingsMenu=settings?.menu
     val settingsEligible=right==HeaderRight.Info && settingsMenu!=null && !motion.busy
     if(settingsEligible && settingsMenu!=null) CampusOverflowSelectionEffect(settingsMenu)
-    val menuClosing=quickMenu.awaitingAction || settingsMenu?.awaitingAction==true
+    val downloadsMenu=remember(inDownloadsSlot) { CampusOverflowSelection() }
+    if(inDownloadsSlot && downloadsHasItems) CampusOverflowSelectionEffect(downloadsMenu)
+    val menuClosing=quickMenu.awaitingAction || settingsMenu?.awaitingAction==true || downloadsMenu.awaitingAction
     fun navigateFromMenu(destination:String) {
         quickMenu.select { onGo(destination) }
     }
@@ -228,24 +237,47 @@ internal object CampusHeaderGeometry {
             HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{ maxOf(motion.value { if(it.header.back) 1f else 0f },authOverlayProgress().coerceIn(0f,1f)) },ink)
         }
         if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
-            val label=when(right) {
-                HeaderRight.Plus -> if(quickMenu.state.targetState) "收起快捷操作" else "展开快捷操作"
-                HeaderRight.Info -> "应用菜单"
-                HeaderRight.AuthInfo -> "认证错误码说明"
-                null -> ""
+            val label=when {
+                inDownloadsSlot -> if(downloadsMenu.state.targetState) "收起下载菜单" else "下载菜单"
+                right==HeaderRight.Plus -> if(quickMenu.state.targetState) "收起快捷操作" else "展开快捷操作"
+                right==HeaderRight.Info -> "应用菜单"
+                right==HeaderRight.AuthInfo -> "认证错误码说明"
+                else -> ""
             }
-            FixedHeaderDisc(fill,discBorder,discElevated,right!=null && authFrac<0.05f && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
-                (right==HeaderRight.Plus || settings!=null),label,{
-                    when(right) {
+            val rightEnabled=if(inDownloadsSlot) {
+                downloadsHasItems && !menuClosing
+            } else {
+                right!=null && authFrac<0.05f && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
+                    (right==HeaderRight.Plus || settings!=null)
+            }
+            FixedHeaderDisc(fill,discBorder,discElevated,rightEnabled,label,{
+                    if(inDownloadsSlot) {
+                        if(downloadsHasItems) downloadsMenu.state.targetState=!downloadsMenu.state.targetState
+                    } else when(right) {
                         HeaderRight.Plus -> quickMenu.state.targetState=!quickMenu.state.targetState
                         HeaderRight.Info -> settings?.showInfo?.invoke()
                         HeaderRight.AuthInfo -> settings?.openSection?.invoke("认证错误码说明")
                         null -> Unit
                     }
                 },Modifier.graphicsLayer { alpha=rightOpacity() }) {
-                HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{quickReveal.value},{infoProgress()},ink)
+                if(inDownloadsSlot) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = null,
+                        tint = if(downloadsHasItems) ink else CampusPalette.disabled(dark),
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{quickReveal.value},{infoProgress()},ink)
+                }
             }
-            if(right==HeaderRight.Plus && menuEligible) {
+            if(inDownloadsSlot && downloadsHasItems) {
+                CampusOverflowMenu(downloadsMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("清空记录"))) {
+                    FloatingMenuRow("清空记录",Icons.Default.Delete,CampusPalette.danger(dark),first=true,last=true) {
+                        downloadsMenu.select { downloadsOnRequestClearAll() }
+                    }
+                }
+            } else if(right==HeaderRight.Plus && menuEligible) {
                 CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","下载内容","设置")),revealState=quickReveal) {
                     FloatingMenuRow("扫一扫",scanGlyph,ink,first=true) {
                         navigateFromMenu("scanner")
