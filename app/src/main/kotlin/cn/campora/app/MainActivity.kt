@@ -291,11 +291,19 @@ class MainActivity : ComponentActivity() {
     val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
     val dailyChannelKey=dailyChannels.joinToString(",") { it.route }
-    val dailyPager=key(dailyVisit,dailyChannelKey) { rememberPagerState(initialPage=0,pageCount={dailyChannels.size.coerceAtLeast(1)}) }
+    val latestDailyChannels by rememberUpdatedState(dailyChannels)
+    val dailyPager=key(dailyVisit) { rememberPagerState(initialPage=0,pageCount={latestDailyChannels.size.coerceAtLeast(1)}) }
     var dailyJumpJob by remember { mutableStateOf<Job?>(null) }
     val dailyJumpAlpha = remember { Animatable(1f) }
     val dailyIndicatorOverride = remember { Animatable(0f) }
     var useDailyIndicatorOverride by remember { mutableStateOf(false) }
+    LaunchedEffect(dailyChannelKey) {
+        dailyJumpJob?.cancel()
+        useDailyIndicatorOverride=false
+        dailyJumpAlpha.snapTo(1f)
+        val last=(latestDailyChannels.size-1).coerceAtLeast(0)
+        if(dailyPager.currentPage>last) dailyPager.scrollToPage(last)
+    }
     LaunchedEffect(dailyPager) {
         dailyPager.interactionSource.interactions.collect { interaction ->
             if(interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
@@ -308,9 +316,9 @@ class MainActivity : ComponentActivity() {
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     fun selectDailyChannel(targetPage:Int) {
-        val last=(dailyChannels.size-1).coerceAtLeast(0)
+        val last=(latestDailyChannels.size-1).coerceAtLeast(0)
         val clamped=targetPage.coerceIn(0,last)
-        val current=dailyPager.currentPage
+        val current=dailyPager.currentPage.coerceIn(0,last)
         if(clamped==current && kotlin.math.abs(dailyPager.currentPageOffsetFraction)<0.01f) return
         dailyJumpJob?.cancel()
         if(kotlin.math.abs(clamped-current)<=1) {
@@ -766,7 +774,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     campusPage("schedule") {
-                        key(dailyVisit,dailyChannelKey) {
+                        key(dailyVisit) {
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
                             DailyPager(dailyPager,dailyChannels) { dailyRoute ->
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {

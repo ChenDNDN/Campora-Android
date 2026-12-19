@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,7 +52,7 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
 internal class SettingsHeaderBinding(val section:String,val menu:CampusOverflowSelection,val canPreviewBack:Boolean,
     val back:()->Unit,val showInfo:()->Unit,val openSection:(String)->Unit,val open:(String)->Unit)
 
-internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info }
+internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info, MoreVert }
 
 /** Matching topology for all header glyphs: three contours, four cubics each.
  * Empty strokes are collapsed, not cross-faded. Same native interpolation
@@ -75,13 +73,23 @@ internal object CampusHeaderGeometry {
         16.418f,4f,20f,7.582f,20f,12f,
         20f,16.418f,16.418f,20f,12f,20f,
         7.582f,20f,4f,16.418f,4f,12f)
+    private fun dot(cx:Float,cy:Float,r:Float=0.72f):FloatArray {
+        val k=r*0.5522847f
+        return floatArrayOf(
+            cx-r,cy,
+            cx-r,cy-k,cx-k,cy-r,cx,cy-r,
+            cx+k,cy-r,cx+r,cy-k,cx+r,cy,
+            cx+r,cy+k,cx+k,cy+r,cx,cy+r,
+            cx-k,cy+r,cx-r,cy+k,cx-r,cy)
+    }
     private val shapes=mapOf(
         HeaderGlyph.Menu to listOf(line(4f,8f,20f,8f),line(4f,15.3f,14f,15.3f),point(4f,8f)),
         HeaderGlyph.Close to listOf(line(5.5f,5.5f,18.5f,18.5f),line(5.5f,18.5f,18.5f,5.5f),point(5.5f,5.5f)),
         HeaderGlyph.Back to listOf(line(5f,12f,20f,12f),line(5f,12f,12f,5f),line(5f,12f,12f,19f)),
         HeaderGlyph.Plus to listOf(line(5f,12f,19f,12f),line(12f,5f,12f,19f),point(12f,7.5f)),
         HeaderGlyph.Minus to listOf(line(5f,12f,19f,12f),point(12f,12f),point(12f,7.5f)),
-        HeaderGlyph.Info to listOf(ring(),line(12f,11f,12f,16f),line(12f,7.8f,12f,8.1f))
+        HeaderGlyph.Info to listOf(ring(),line(12f,11f,12f,16f),line(12f,7.8f,12f,8.1f)),
+        HeaderGlyph.MoreVert to listOf(dot(12f,12f),dot(12f,17.4f),dot(12f,6.6f))
     )
     fun morph(from:HeaderGlyph,to:HeaderGlyph):List<CampusMorphStroke> =
         shapes.getValue(from).zip(shapes.getValue(to)).map { (a,b) -> CampusMorphStroke(a,b) }
@@ -89,19 +97,26 @@ internal object CampusHeaderGeometry {
 }
 
 @Composable private fun HeaderMorphIcon(base:HeaderGlyph,alternate:HeaderGlyph,target:HeaderGlyph,
-    alternateProgress:()->Float,targetProgress:()->Float,ink:Color) {
+    alternateProgress:()->Float,targetProgress:()->Float,ink:Color,
+    overlay:HeaderGlyph?=null,overlayProgress:()->Float={ 0f }) {
     val first=remember(base,alternate) { CampusHeaderGeometry.morph(base,alternate) }
     val second=remember(base,target) { CampusHeaderGeometry.morph(base,target) }
+    val third=remember(base,overlay) { overlay?.let { CampusHeaderGeometry.morph(base,it) } }
     val path=remember { Path() }
     Canvas(Modifier.size(26.dp)) {
         val ap=alternateProgress()
         val tp=targetProgress()
+        val op=if(third!=null) overlayProgress().coerceIn(0f,1f) else 0f
         val sx=size.width/24f
         val sy=size.height/24f
         val stroke=Stroke(width=2.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round)
         first.forEachIndexed { index,a ->
             val b=second[index]
-            fun coord(i:Int)=CampusHeaderGeometry.blend(a.coordinate(i,ap),b.coordinate(i,1f),tp)
+            val c=third?.get(index)
+            fun coord(i:Int):Float {
+                val baseCoord=CampusHeaderGeometry.blend(a.coordinate(i,ap),b.coordinate(i,1f),tp)
+                return if(c!=null && op>0f) CampusHeaderGeometry.blend(baseCoord,c.coordinate(i,1f),op) else baseCoord
+            }
             val x=coord(0);val y=coord(1)
             if((2 until a.coordinateCount step 2).any { i -> coord(i)!=x || coord(i+1)!=y }) {
                 path.reset()
@@ -205,7 +220,9 @@ internal object CampusHeaderGeometry {
     val downloadsFrac=downloadsProgress().coerceIn(0f,1f)
     val inDownloadsSlot=downloadsFrac>=0.5f
     val showRight=source.right!=null || destination.right!=null || downloadsFrac>0.001f
-    fun rightOpacity()=if(downloadsFrac>0.001f) 1f else motion.value { if(it.header.right!=null) 1f else 0f } * (1f-authFrac)
+    val mainRightAlpha=motion.value { if(it.header.right!=null) 1f else 0f }
+    fun rightOpacity()=if(downloadsFrac>0.001f) CampusHeaderGeometry.blend(mainRightAlpha,1f,downloadsFrac)
+        else mainRightAlpha * (1f-authFrac)
     fun infoProgress():Float {
         // An appearing/disappearing slot fades its own glyph without morphing to an unrelated one.
         val a=source.right ?: destination.right
@@ -260,16 +277,18 @@ internal object CampusHeaderGeometry {
                         null -> Unit
                     }
                 },Modifier.graphicsLayer { alpha=rightOpacity() }) {
-                if(inDownloadsSlot) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = null,
-                        tint = if(downloadsHasItems) ink else CampusPalette.disabled(dark),
-                        modifier = Modifier.size(22.dp)
-                    )
-                } else {
-                    HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{quickReveal.value},{infoProgress()},ink)
-                }
+                val rightInk=if(downloadsHasItems || downloadsFrac<=0.001f) ink
+                    else androidx.compose.ui.graphics.lerp(ink,CampusPalette.disabled(dark),downloadsFrac)
+                HeaderMorphIcon(
+                    base=HeaderGlyph.Plus,
+                    alternate=HeaderGlyph.Minus,
+                    target=HeaderGlyph.Info,
+                    alternateProgress={ quickReveal.value },
+                    targetProgress={ infoProgress() },
+                    ink=rightInk,
+                    overlay=HeaderGlyph.MoreVert,
+                    overlayProgress={ downloadsFrac }
+                )
             }
             if(inDownloadsSlot && downloadsHasItems) {
                 CampusOverflowMenu(downloadsMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("清空记录"))) {

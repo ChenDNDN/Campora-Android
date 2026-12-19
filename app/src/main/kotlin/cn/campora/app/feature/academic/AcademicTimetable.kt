@@ -81,6 +81,8 @@ private val pointerFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MAX_VALUE) % classColors.size]
 
+internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
+
 @Composable internal fun AcademicTimetable(
     courses: List<JSONObject>,
     termStart: LocalDate?,
@@ -88,6 +90,9 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
     daily: Boolean,
     day: Int,
     now: ZonedDateTime,
+    dueBadgeText: String? = null,
+    dueBadgeTone: TimetableDueTone = TimetableDueTone.NEUTRAL,
+    onDueBadgeClick: (() -> Unit)? = null,
     onCourse: (String) -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -110,6 +115,7 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
     val pointerRow = TimetableLayout.pointerRow(now.hour * 60 + now.minute)
     val scroll = key(week) { rememberScrollState(initial = if ((todayColumn ?: 0) > 5) Int.MAX_VALUE else 0) }
     val containerShape = RoundedCornerShape(24.dp)
+    val badgeClearance = if (!dueBadgeText.isNullOrBlank()) 32.dp else 0.dp
 
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(
@@ -119,7 +125,7 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
                 .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, containerShape) else Modifier)
         ) {
             val colWidth = if (daily) (maxWidth - rail - .5.dp).coerceAtLeast(70.dp) else ((maxWidth - rail - .5.dp) / 5).coerceAtLeast(50.dp)
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(bottom = badgeClearance)) {
                 // Left period rail (no heavy boxes, just crisp numbers + horizontal hairlines)
                 Column(Modifier.width(rail)) {
                     Box(Modifier.fillMaxWidth().height(headerHeight), contentAlignment = Alignment.Center) {
@@ -276,6 +282,51 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
                                 }
                             }
                         }
+                    }
+                }
+            }
+            if (!dueBadgeText.isNullOrBlank()) {
+                val badgeFill = when (dueBadgeTone) {
+                    TimetableDueTone.WARNING -> CampusPalette.warning(dark).copy(alpha = if (dark) 0.18f else 0.12f)
+                    TimetableDueTone.SUCCESS -> CampusPalette.success(dark).copy(alpha = if (dark) 0.18f else 0.12f)
+                    TimetableDueTone.NEUTRAL -> CampusPalette.control(dark)
+                }
+                val badgeTextInk = when (dueBadgeTone) {
+                    TimetableDueTone.WARNING -> CampusPalette.warning(dark)
+                    TimetableDueTone.SUCCESS -> CampusPalette.success(dark)
+                    TimetableDueTone.NEUTRAL -> muted
+                }
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(badgeClearance)
+                        .border(width = 0.dp, color = Color.Transparent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(guideLine)
+                    )
+                    Box(
+                        Modifier.clip(CampusShapes.pill)
+                            .background(badgeFill)
+                            .then(
+                                if (onDueBadgeClick != null) Modifier.campusClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDueBadgeClick)
+                                else Modifier
+                            )
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = dueBadgeText,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = badgeTextInk,
+                            maxLines = 1
+                        )
                     }
                 }
             }
