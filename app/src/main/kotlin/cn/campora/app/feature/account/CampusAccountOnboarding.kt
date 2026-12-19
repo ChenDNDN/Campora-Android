@@ -7,8 +7,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -737,47 +735,30 @@ private fun CampusAuthFlowHost(
                         }
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
-                    // Floating bottom pill toast: never occupies form Column space so the layout stays completely static.
-                    var floatingText by remember { mutableStateOf("") }
-                    var floatingIsError by remember { mutableStateOf(false) }
-                    LaunchedEffect(statusMessage, statusIsError) {
+                    // Shared floating bottom pill toast: error 4s / non-error 2s, 8dp gap above IME.
+                    val authToast = remember(statusMessage, statusIsError) {
                         if (statusMessage.isNotBlank()) {
-                            floatingText = statusMessage
-                            floatingIsError = statusIsError
-                            if (!statusIsError) {
-                                delay(3_200L)
-                                if (floatingText == statusMessage) floatingText = ""
-                            }
-                        } else {
-                            floatingText = ""
+                            CampusToastEvent(
+                                id = (statusMessage.hashCode().toLong() shl 1) or if (statusIsError) 1L else 0L,
+                                message = statusMessage,
+                                isError = statusIsError
+                            )
+                        } else null
+                    }
+                    var dismissedToastId by remember { mutableStateOf<Long?>(null) }
+                    LaunchedEffect(authToast?.id) {
+                        if (authToast != null && dismissedToastId != authToast.id) {
+                            dismissedToastId = null
                         }
                     }
-                    AnimatedVisibility(
-                        visible = floatingText.isNotBlank(),
-                        enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 },
-                        exit = fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = safeBottom + 16.dp)
-                    ) {
-                        val toastFill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
-                        val toastBorder = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
-                        Box(
-                            Modifier.fillMaxWidth()
-                                .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 18.dp, strength = 0.8f) else Modifier)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(toastFill)
-                                .border(CampusSpacing.dividerThickness, toastBorder, RoundedCornerShape(18.dp))
-                                .campusClickable {
-                                    floatingText = ""
-                                    localError = ""
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        ) {
-                            AuthStatusHint(floatingText, floatingIsError, accent)
+                    CampusFloatingToastBar(
+                        event = authToast?.takeUnless { it.id == dismissedToastId },
+                        bottomRestingPadding = safeBottom + 16.dp,
+                        onDismiss = { id ->
+                            dismissedToastId = id
+                            localError = ""
                         }
-                    }
+                    )
                 }
             }
         }

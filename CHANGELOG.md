@@ -1,3 +1,30 @@
+# 1.3.31 / 125（日常频道切换与滑动优化、课表当天截止作业、全局悬浮提示条、网页上传与功能页栈修复）
+
+- **全站统一悬浮圆角提示条（`CampusFloatingToast.kt` / `MainActivity.kt` / `CampusDownloadsPage.kt` / `CampusAccountOnboarding.kt` / `CampusDownloadsRepository.kt`）**：
+  - 新增统一 `CampusFloatingToastBar` 与 `CampusToastController`：错误提示 **4 秒**自动收起，非错误提示 **2 秒**自动收起，键盘弹出时距键盘 **`8.dp`**（之前的一半且不叠加 `safeBottom`），支持点击收起与「查看」操作；替换主页、下载页与登录页原有提示条；
+  - `CampusDownloadsRepository` 改为结构化发出 `CampusDownloadNotice`，稳定触发「正在下载 / 下载完成 / 下载失败」悬浮提示。
+- **下载页右上角单圆钮衔接与清空确认弹窗（`CampusFixedHeader.kt` / `MainActivity.kt` / `CampusDownloadsPage.kt`）**：
+  - 在 `CampusFixedHeader` 内复用单一固定 `48dp` 右上角圆钮，主页 `+` 与下载页纯 `⋮`（空列表置灰不可点）原地切换，不做交叉渐变、无双圆钮阴影重叠；
+  - 将「清空记录」`SchoolConfirmationCard` 确认弹窗提升至 `MainActivity` 根层，确保稳定弹出且不被遮挡。
+- **教学云网页会话刷新与文件上传支持（`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` / `Data.kt` / `BuptUcloudAndSessionTest.kt`）**：
+  - `ucloudLocalStorageSeedJs` 改为覆盖过期/不一致的 `iClass-token` / `saber-access-token` / `iClass-uuid`；`seedUcloudSession` 检测到会话过期时清除旧 Cookie；`casWrappedUrl` 剥离 `#/` 哈希片段经 `ucloud` 根域完成 CAS 后再跳回目标路由；进入教学云前先静默刷新会话；
+  - 实现 `WebChromeClient.onShowFileChooser` 系统文件选择器上传（单选/多选、按 `accept` 过滤 MIME、启用 `allowContentAccess = true`、取消/失败/销毁安全释放回调）；补充 `webFileChooserResolvesExtensionsAndWildcards` 回归测试。
+- **日常页频道栏、流畅度、默认顺序与课表底部截止作业（`DailyPager.kt` / `MainActivity.kt` / `AcademicPages.kt` / `BusinessNavigationTest.kt` / `DailyChannelPolicyTest.kt`）**：
+  - 返回箭头严格等到左侧首频道文字完全淡出左边缘后再淡入，并在下一频道抵达箭头右边缘前完全显示；点击返回箭头同步滚回最左侧并切回首频道页；
+  - 频道下方横线改为 Draw 阶段绘制的单一连续滑动胶囊指示条（移除 `layout`/`measure` 阶段状态写入，消除滑动重排重组）；
+  - `HorizontalPager` 启用 `beyondViewportPageCount = 1`、`snapPositionalThreshold = 0.35f` 与手势结束卡滞吸附看门狗；跨多个频道点击改为 `scrollToPage` + 轻快淡入淡出（不经过中间页），仅真实手指拖拽（`DragInteraction.Start`）时打断跳转；
+  - 默认频道顺序调整为 **课程表、作业、考试、空教室、班车**，并同步更新对应单元测试；
+  - 课表最下方新增当天截止作业分组（周视图看今天、日视图随选中日期变化，展示全部当天截止作业并区分待提交 / 已提交，无数据与无截止明确区分）。
+- **「功能」页页面栈与导航一致性（`CampusHubPages.kt` / `MainActivity.kt` / `CampusMotionController.kt`）**：
+  - 已认证 BUPT 的「教学云」显示普通向右箭头 `>`（匹配进入内置网页），未认证 / 其他学校仍显示 `↗` 外链箭头；
+  - 所有非根级详情页顶栏居中显示页面标题；再次点击底部当前主标签可一键重置回根页；
+  - `CampusRouteStack.navigate` 增加栈内去重回退，避免详情页间重复压栈循环。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`（47 suites / 183 tests / 0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与 `:app:assembleDebug`；
+  - iQOO 13 真机验证 — **未验证**。
+
+---
+
 # 1.3.30 / 124（欢迎页转场统一与对勾停留修复、下载顶栏与文件名解码修复、云平台与校园通知网页修复）
 
 - **欢迎页、登录流程转场与提示条（`MainActivity.kt` / `AuthStepMotion.kt` / `CampusAccountOnboarding.kt`）**：

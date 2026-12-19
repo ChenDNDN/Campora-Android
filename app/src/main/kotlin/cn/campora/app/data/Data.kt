@@ -27,6 +27,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val buptUcloud=BuptUcloudRepository(app,viewModelScope)
     internal val downloads=CampusDownloadsRepository(app,viewModelScope)
     internal fun currentTeachingSession():TeachingSession?=teachingCoordinator.currentSession
+    internal suspend fun refreshTeachingSessionForWeb(forceRefresh:Boolean=false):TeachingSession?=
+        ensureFreshTeachingSession(forceRefresh)
     val data = repo.data
     private val schoolStore=SchoolIdentityStore(app)
     private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)

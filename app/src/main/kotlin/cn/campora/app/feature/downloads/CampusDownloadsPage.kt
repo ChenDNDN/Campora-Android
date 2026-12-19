@@ -14,15 +14,11 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,72 +36,6 @@ import cn.campora.app.school.SchoolConfirmationCard
 
 /** Full-screen in-app downloads manager aligned with Settings / Scanner blur header & 27dp grouped capsules. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusDownloadsTopRightOverflow(
-    visible: Boolean,
-    alpha: () -> Float,
-    onClearAll: () -> Unit
-) {
-    if (!visible) return
-    val dark = LocalCampusDark.current
-    val ink = CampusPalette.ink(dark)
-    val muted = CampusPalette.muted(dark)
-    val danger = CampusPalette.danger(dark)
-    val headerMenu = remember { MutableTransitionState(false) }
-    var confirmClearAll by remember { mutableStateOf(false) }
-
-    Box(
-        Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .height(68.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Box(Modifier.align(Alignment.TopEnd).graphicsLayer { this.alpha = alpha() }) {
-            val discFill = CampusPalette.card(dark)
-            val discBorder = CampusPalette.cardBorder(dark)
-            Box(
-                Modifier.size(CampusHeaderButtonSize)
-                    .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, CampusHeaderButtonSize / 2, strength = 0.85f) else Modifier)
-                    .clip(CircleShape)
-                    .background(discFill)
-                    .then(if (discBorder.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, discBorder, CircleShape) else Modifier)
-                    .campusClickable(enabled = alpha() > 0.85f, role = Role.Button) { headerMenu.targetState = !headerMenu.targetState }
-                    .semantics { contentDescription = "下载菜单" },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
-            }
-            CampusOverflowMenu(
-                state = headerMenu,
-                belowTrigger = true,
-                menuWidth = campusOverflowWidth(listOf("清空记录"))
-            ) {
-                FloatingMenuRow("清空记录", Icons.Default.Delete, danger, first = true, last = true) {
-                    headerMenu.targetState = false
-                    confirmClearAll = true
-                }
-            }
-        }
-    }
-
-    if (confirmClearAll) {
-        SchoolConfirmationCard(
-            title = "清空全部下载记录？",
-            message = "将同时移除列表记录与「下载 / Campora」中的对应文件，此操作无法撤销。",
-            confirmLabel = "确认清空",
-            panel = CampusPalette.panel(dark),
-            ink = ink,
-            muted = muted,
-            confirmInk = danger,
-            onDismiss = { confirmClearAll = false },
-            onConfirm = {
-                confirmClearAll = false
-                onClearAll()
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDownloadsPage(
     repo: CampusDownloadsRepository,
     active: Boolean,
@@ -114,8 +44,6 @@ import cn.campora.app.school.SchoolConfirmationCard
     onBack: () -> Unit
 ) {
     val items by repo.items.collectAsStateWithLifecycle()
-    val notice by repo.notice.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val dark = LocalCampusDark.current
     val bg = CampusPalette.background(dark)
@@ -124,14 +52,6 @@ import cn.campora.app.school.SchoolConfirmationCard
     val danger = CampusPalette.danger(dark)
     val headerMenu = remember { MutableTransitionState(false) }
     var confirmClearAll by remember { mutableStateOf(false) }
-
-    LaunchedEffect(notice, active) {
-        if (active && notice.isNotBlank()) {
-            val text = notice
-            repo.clearNotice()
-            snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
-        }
-    }
 
     val headerHeight = 78.dp
     val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
@@ -246,12 +166,6 @@ import cn.campora.app.school.SchoolConfirmationCard
             }
             CampusHeaderBackDisc(dark = dark, ink = ink, onClick = onBack)
         }
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = safeBottom + 16.dp)
-        )
     }
 
     if (confirmClearAll) {

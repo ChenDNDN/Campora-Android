@@ -292,8 +292,49 @@ class MainActivity : ComponentActivity() {
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
     val dailyChannelKey=dailyChannels.joinToString(",") { it.route }
     val dailyPager=key(dailyVisit,dailyChannelKey) { rememberPagerState(initialPage=0,pageCount={dailyChannels.size.coerceAtLeast(1)}) }
+    var dailyJumpJob by remember { mutableStateOf<Job?>(null) }
+    val dailyJumpAlpha = remember { Animatable(1f) }
+    val dailyIndicatorOverride = remember { Animatable(0f) }
+    var useDailyIndicatorOverride by remember { mutableStateOf(false) }
+    LaunchedEffect(dailyPager) {
+        dailyPager.interactionSource.interactions.collect { interaction ->
+            if(interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                dailyJumpJob?.cancel()
+                useDailyIndicatorOverride=false
+                if(dailyJumpAlpha.value<1f) dailyJumpAlpha.snapTo(1f)
+            }
+        }
+    }
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
+    fun selectDailyChannel(targetPage:Int) {
+        val last=(dailyChannels.size-1).coerceAtLeast(0)
+        val clamped=targetPage.coerceIn(0,last)
+        val current=dailyPager.currentPage
+        if(clamped==current && kotlin.math.abs(dailyPager.currentPageOffsetFraction)<0.01f) return
+        dailyJumpJob?.cancel()
+        if(kotlin.math.abs(clamped-current)<=1) {
+            useDailyIndicatorOverride=false
+            dailyJumpJob=scope.launch {
+                dailyJumpAlpha.snapTo(1f)
+                dailyPager.animateScrollToPage(clamped)
+            }
+        } else {
+            val startPos=(current+dailyPager.currentPageOffsetFraction).coerceIn(0f,last.toFloat())
+            dailyJumpJob=scope.launch {
+                useDailyIndicatorOverride=true
+                dailyIndicatorOverride.snapTo(startPos)
+                val slideJob=launch {
+                    dailyIndicatorOverride.animateTo(clamped.toFloat(), tween(220, easing = FastOutSlowInEasing))
+                }
+                dailyJumpAlpha.animateTo(0f, tween(95, easing = FastOutSlowInEasing))
+                dailyPager.scrollToPage(clamped)
+                dailyJumpAlpha.animateTo(1f, tween(145, easing = FastOutSlowInEasing))
+                slideJob.join()
+                useDailyIndicatorOverride=false
+            }
+        }
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
@@ -324,10 +365,12 @@ class MainActivity : ComponentActivity() {
             drawerProgress=if(open) 1f else 0f
         }
     }
-    val snackbar = remember { SnackbarHostState() }
+    val toast = remember { CampusToastController() }
+    val currentToast by toast.current.collectAsStateWithLifecycle()
+    var confirmClearDownloads by remember { mutableStateOf(false) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.export(it, archive) } }
-    fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
+    fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast.show("无法打开外部链接", isError = true) } }
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
     val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN
     var sheetCourseId by remember(business.scopeKey,archive,canViewCourse) { mutableStateOf<String?>(null) }
@@ -344,12 +387,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         if(!business.ready && (key.startsWith("my/") || key=="archive")) {
-            scope.launch { snackbar.showSnackbar("正在恢复学校状态，请稍后") }
+            toast.show("正在恢复学校状态，请稍后")
             return
         }
         if(key=="archive") {
             if(!business.provider.supportsMobileAcademic) {
-                scope.launch { snackbar.showSnackbar("离线备份仅适用于北京邮电大学，请先选择对应学校") }
+                toast.show("离线备份仅适用于北京邮电大学，请先选择对应学校", isError = true)
             } else if(!hasArchive) {
                 go("settings/data")
             } else archivePrompt=true
@@ -402,7 +445,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else open(external)
             }
-            else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
+            else toast.show("当前学校不支持该服务", isError = true)
         } else {
             val target=if(key.startsWith("bupt_web/ucloud_assignment/")) {
                 webAssignmentId=Uri.decode(key.removePrefix("bupt_web/ucloud_assignment/"))
@@ -488,22 +531,27 @@ class MainActivity : ComponentActivity() {
         goLatest(destination)
     }
     val downloadNotice by vm.downloads.notice.collectAsStateWithLifecycle()
-    LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
-    LaunchedEffect(downloadNotice, downloadsOpen) {
-        if(!downloadsOpen && downloadNotice.isNotBlank()) {
-            val text=downloadNotice
-            vm.downloads.clearNotice()
-            val result=snackbar.showSnackbar(
-                message=text,
-                actionLabel=if(text.startsWith("已开始下载") || text.startsWith("下载完成")) "查看" else null,
-                duration=SnackbarDuration.Short
-            )
-            if(result==SnackbarResult.ActionPerformed) {
+    LaunchedEffect(message) {
+        if(message.isNotBlank()) {
+            val isErr = listOf("失败","错误","无效","无法","不能","异常").any { message.contains(it) }
+            toast.show(message, isError = isErr)
+            vm.clearMessage()
+        }
+    }
+    LaunchedEffect(downloadNotice?.id, downloadsOpen) {
+        val notice = downloadNotice ?: return@LaunchedEffect
+        vm.downloads.clearNotice(notice.id)
+        val canView = notice.showViewAction && !downloadsOpen
+        toast.show(
+            message = notice.message,
+            isError = notice.isError,
+            actionLabel = if (canView) "查看" else null,
+            onAction = if (canView) ({
                 focusManager.clearFocus(force=true)
                 keyboard?.hide()
                 downloadsOpen=true
-            }
-        }
+            }) else null
+        )
     }
     fun webDownloadHandler(sourceLabel:String): (String, String, String, String, Long, String, String) -> Unit =
         { url, ua, cd, mime, len, cookie, referer ->
@@ -624,7 +672,6 @@ class MainActivity : ComponentActivity() {
                 modifier=Modifier.fillMaxSize(),
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
-                snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
                     val statusTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                     val topGuard=statusTop+MainChromeMetrics.topSolidExtraDp.dp
@@ -671,9 +718,34 @@ class MainActivity : ComponentActivity() {
                                                     channels=dailyChannels,
                                                     selected=dailyPager.currentPage,
                                                     settled=dailyPager.settledPage,
-                                                    onSelect={ page -> scope.launch { dailyPager.animateScrollToPage(page) } },
+                                                    onSelect=::selectDailyChannel,
+                                                    position={
+                                                        if(useDailyIndicatorOverride) dailyIndicatorOverride.value
+                                                        else dailyPager.currentPage + dailyPager.currentPageOffsetFraction
+                                                    },
                                                     onLongPressManage={ dailyChannelSheetOpen=true }
                                                 )
+                                            }
+                                            if(!root && tab==activeTab) {
+                                                val detailTitle = when {
+                                                    destination == "schedule/detail" -> "课程表"
+                                                    destination == "services/detail" -> "全部服务"
+                                                    else -> BusinessNavigation.titles[destination].orEmpty()
+                                                }
+                                                if(detailTitle.isNotBlank()) {
+                                                    Box(Modifier.fillMaxWidth().height(CampusHeaderButtonSize)) {
+                                                        Text(
+                                                            text = detailTitle,
+                                                            style = CampusTypography.topBarTitle,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                            modifier = Modifier
+                                                                .align(Alignment.Center)
+                                                                .padding(horizontal = 72.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -695,6 +767,7 @@ class MainActivity : ComponentActivity() {
                     }
                     campusPage("schedule") {
                         key(dailyVisit,dailyChannelKey) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
                             DailyPager(dailyPager,dailyChannels) { dailyRoute ->
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
                                     when(dailyRoute) {
@@ -717,6 +790,7 @@ class MainActivity : ComponentActivity() {
                                         else -> Unit
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -741,22 +815,22 @@ class MainActivity : ComponentActivity() {
                     }
                     campusPage("bupt_web/ucloud") {
                         GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,vm.currentTeachingSession(),vm::refreshTeachingSessionForWeb,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/ucloud_assignment") {
                         GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,vm.currentTeachingSession(),vm::refreshTeachingSessionForWeb,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/ucloud_home") {
                         GatedBusiness(business,"bupt_web/ucloud_home",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,vm.currentTeachingSession(),vm::refreshTeachingSessionForWeb,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/notices") {
                         GatedBusiness(business,"bupt_web/notices",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,null,::open,onDownload=webDownloadHandler("校园通知")) { nav.popBackStack() }
+                            BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,null,null,::open,onDownload=webDownloadHandler("校园通知")) { nav.popBackStack() }
                         }
                     }
                     campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.mobileAcademic) } }
@@ -771,7 +845,7 @@ class MainActivity : ComponentActivity() {
                         campusPage(group.route) {
                             GatedBusiness(business,group.route,archive,{goLatest(it)}) {
                                 val available=CampusBusinessPolicy.visibleGroups(business,archive).firstOrNull { it.route==group.route }
-                                if(available!=null) BusinessCategory(available,{goLatest(it)})
+                                if(available!=null) BusinessCategory(available,{goLatest(it)},business.school.id=="bupt" && business.identity!=null)
                             }
                         }
                     }
@@ -800,7 +874,12 @@ class MainActivity : ComponentActivity() {
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)
-                                else if(key=="schedule") dailyPager.requestScrollToPage(0)
+                                else if(key=="schedule") {
+                                    scheduleNav.reset("schedule")
+                                    dailyPager.requestScrollToPage(0)
+                                } else {
+                                    nav.reset(key)
+                                }
                             }
                         }
                     }
@@ -985,6 +1064,9 @@ class MainActivity : ComponentActivity() {
                     drawerProgress={ drawerProgress },
                     drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayShowing && !showOnboarding,
                     authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value) },
+                    downloadsProgress={ downloadsAnim.value },
+                    downloadsHasItems=downloadItems.isNotEmpty(),
+                    downloadsOnRequestClearAll={ confirmClearDownloads = true },
                     onLeft={
                         if(downloadsOpen) {
                             downloadsOpen = false
@@ -999,14 +1081,33 @@ class MainActivity : ComponentActivity() {
                     },
                     onGo=goLatest
                 )
-                if(downloadsActive && downloadItems.isNotEmpty()) {
-                    CampusDownloadsTopRightOverflow(
-                        visible = true,
-                        alpha = { downloadsAnim.value.coerceIn(0f, 1f) },
-                        onClearAll = vm.downloads::clearAll
-                    )
-                }
             }
+        }
+        val toastSafeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+        val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
+        if(!showOnboarding && !authOverlayShowing) {
+            CampusFloatingToastBar(
+                event = currentToast,
+                bottomRestingPadding = toastRestPadding,
+                onDismiss = toast::dismiss
+            )
+        }
+        if(confirmClearDownloads) {
+            val dark = LocalCampusDark.current
+            SchoolConfirmationCard(
+                title = "清空全部下载记录？",
+                message = "将同时移除列表记录与「下载 / Campora」中的对应文件，此操作无法撤销。",
+                confirmLabel = "确认清空",
+                panel = CampusPalette.panel(dark),
+                ink = CampusPalette.ink(dark),
+                muted = CampusPalette.muted(dark),
+                confirmInk = CampusPalette.danger(dark),
+                onDismiss = { confirmClearDownloads = false },
+                onConfirm = {
+                    confirmClearDownloads = false
+                    vm.downloads.clearAll()
+                }
+            )
         }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }
         if(forceUpdateInfo!=null) SchoolConfirmationCard(

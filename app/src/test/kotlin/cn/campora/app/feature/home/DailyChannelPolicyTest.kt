@@ -44,7 +44,7 @@ class DailyChannelPolicyTest {
         assertEquals(moved, DailyChannelPolicy.move(moved, 0, 10))
 
         val hidden = DailyChannelPolicy.hidden(moved)
-        assertEquals(listOf("rooms", "exams"), hidden.map { it.route })
+        assertEquals(listOf("exams", "rooms"), hidden.map { it.route })
         assertTrue(hidden.none { h -> moved.any { it.route == h.route } })
     }
 }
