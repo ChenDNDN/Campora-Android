@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,10 +32,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +66,7 @@ import java.time.ZonedDateTime
 import cn.campora.app.data.ints
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
+import cn.campora.app.design.CampusButton
 import cn.campora.app.design.CampusDivider
 import cn.campora.app.design.CampusHintNote
 import cn.campora.app.design.CampusListGroup
@@ -111,6 +117,7 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
     return courses to rules.size
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun Schedule(data: JSONObject, open: (String) -> Unit, go: (String) -> Unit) {
     val s = data.optJSONObject("academicSchedule")
     val start = runCatching { LocalDate.parse(s?.text("termStart")) }.getOrNull()
@@ -127,7 +134,33 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
     val activeWeek = week.coerceIn(1, total)
     var daily by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
+    var dueSheetOpen by remember { mutableStateOf(false) }
     val (courses, ruleCount) = visibleCourses(data, activeWeek)
+    val targetDate = if (daily && start != null) {
+        AcademicLogic.courseDate(start, activeWeek, day)
+    } else {
+        now.toLocalDate()
+    }
+    val isToday = targetDate == now.toLocalDate()
+    val snapshot = data.optJSONObject("assignmentSnapshot")
+    val dueRows = remember(snapshot, targetDate) {
+        snapshot?.optJSONArray("items")?.objects()?.filter { row ->
+            AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))?.toLocalDate() == targetDate
+        }.orEmpty().sortedBy { AcademicAssignmentsLogic.parseDueDateTime(it.text("due")) }
+    }
+    val pendingDueCount = remember(dueRows) {
+        dueRows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
+    }
+    val dueBadgeText = when {
+        snapshot == null -> "未获取作业"
+        dueRows.isEmpty() -> if (isToday) "今日无截止作业" else "当日无截止作业"
+        else -> "${dueRows.size} 项作业截止"
+    }
+    val dueBadgeTone = when {
+        snapshot == null || dueRows.isEmpty() -> TimetableDueTone.NEUTRAL
+        pendingDueCount > 0 -> TimetableDueTone.WARNING
+        else -> TimetableDueTone.SUCCESS
+    }
     Page {
         if (s == null) item { Heading("课程表"); CacheNotice(null, "schedule", open) }
         else {
@@ -218,53 +251,96 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
                 }
             }
             item {
-                AcademicTimetable(courses, start, activeWeek, daily, day, now, onCourse = { go("course/" + Uri.encode(it)) })
+                AcademicTimetable(
+                    courses = courses,
+                    termStart = start,
+                    week = activeWeek,
+                    daily = daily,
+                    day = day,
+                    now = now,
+                    dueBadgeText = dueBadgeText,
+                    dueBadgeTone = dueBadgeTone,
+                    onDueBadgeClick = { dueSheetOpen = true },
+                    onCourse = { go("course/" + Uri.encode(it)) }
+                )
             }
-            item(key = "schedule-due-assignments") {
-                val targetDate = if (daily && start != null) {
-                    AcademicLogic.courseDate(start, activeWeek, day)
-                } else {
-                    now.toLocalDate()
-                }
-                val isToday = targetDate == now.toLocalDate()
-                val headerLabel = if (isToday) "今日截止作业" else "${targetDate.monthValue}/${targetDate.dayOfMonth} 截止作业"
-                val snapshot = data.optJSONObject("assignmentSnapshot")
-                val dueRows = remember(snapshot, targetDate) {
-                    snapshot?.optJSONArray("items")?.objects()?.filter { row ->
-                        AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))?.toLocalDate() == targetDate
-                    }.orEmpty().sortedBy { AcademicAssignmentsLogic.parseDueDateTime(it.text("due")) }
-                }
-                val dark = LocalCampusDark.current
-                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            item {
+                val live = s.optBoolean("mobileLive")
+                val fetched = s.text("fetchedAt").ifBlank { "未提供" }
+                val meta = buildList {
+                    add(if (live) "学校移动教务 · 已查询" else "离线备份课表")
+                    if (s.text("termId").isNotBlank()) add(s.text("termId"))
+                    add("获取时间：$fetched")
+                    if (ruleCount > 0) add("含 ${ruleCount} 条隐藏规则")
+                }.joinToString(" · ")
+                CampusHintNote(
+                    text = "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+    if (dueSheetOpen) {
+        val dark = LocalCampusDark.current
+        val colors = MaterialTheme.colorScheme
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetTitle = if (isToday) "今日截止作业" else "${targetDate.monthValue}/${targetDate.dayOfMonth} 截止作业"
+        ModalBottomSheet(
+            onDismissRequest = { dueSheetOpen = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = CampusPalette.card(dark),
+            contentColor = colors.onSurface,
+            tonalElevation = 0.dp,
+            dragHandle = null,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .fillMaxHeight(0.5f)
+                    .navigationBarsPadding()
+            ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally)
+                        .padding(top = 10.dp, bottom = 10.dp)
+                        .size(36.dp, 4.dp)
+                        .background(colors.onSurface.copy(alpha = .22f), CircleShape)
+                )
+                Text(
+                    text = sheetTitle,
+                    style = CampusTypography.sectionTitle,
+                    color = colors.onSurface,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
+                )
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        headerLabel,
-                        Modifier.padding(start = 16.dp),
-                        style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
-                        color = muted
-                    )
-                    CampusListGroup {
-                        when {
-                            snapshot == null -> {
-                                CampusListRow(
-                                    icon = SettingsGlyphs.homework,
-                                    title = "暂未获取作业数据",
-                                    trailing = CampusRowTrailing.CHEVRON,
-                                    onClick = { go("assignments") }
-                                )
-                            }
-                            dueRows.isEmpty() -> {
-                                CampusListRow(
-                                    icon = SettingsGlyphs.homework,
-                                    title = if (isToday) "今日无截止作业" else "当日无截止作业",
-                                    trailing = CampusRowTrailing.CHEVRON,
-                                    onClick = { go("assignments") }
-                                )
-                            }
-                            else -> {
+                    when {
+                        snapshot == null -> {
+                            Text(
+                                "暂未获取作业数据，可前往作业页同步。",
+                                style = CampusTypography.secondaryBody,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                            )
+                        }
+                        dueRows.isEmpty() -> {
+                            Text(
+                                if (isToday) "今日无截止作业。" else "当日无截止作业。",
+                                style = CampusTypography.secondaryBody,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                            )
+                        }
+                        else -> {
+                            Column(Modifier.fillMaxWidth()) {
                                 dueRows.forEachIndexed { idx, row ->
                                     if (idx > 0) CampusDivider()
                                     val done = AcademicLogic.assignmentMatches(row.text("status"), "done")
@@ -285,30 +361,25 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
                                         statusColor = if (done) CampusPalette.success(dark) else CampusPalette.warning(dark),
                                         large = sub.isNotBlank(),
                                         trailing = CampusRowTrailing.CHEVRON,
-                                        onClick = { go("assignments") }
+                                        onClick = {
+                                            dueSheetOpen = false
+                                            go("assignments")
+                                        }
                                     )
                                 }
                             }
                         }
                     }
                 }
-            }
-            item {
-                val live = s.optBoolean("mobileLive")
-                val fetched = s.text("fetchedAt").ifBlank { "未提供" }
-                val meta = buildList {
-                    add(if (live) "学校移动教务 · 已查询" else "离线备份课表")
-                    if (s.text("termId").isNotBlank()) add(s.text("termId"))
-                    add("获取时间：$fetched")
-                    if (ruleCount > 0) add("含 ${ruleCount} 条隐藏规则")
-                }.joinToString(" · ")
-                CampusHintNote(
-                    text = "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    CampusButton(
+                        text = "查看全部作业",
+                        onClick = {
+                            dueSheetOpen = false
+                            go("assignments")
+                        }
+                    )
+                }
             }
         }
     }

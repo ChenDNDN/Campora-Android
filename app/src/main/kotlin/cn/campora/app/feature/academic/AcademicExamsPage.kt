@@ -162,7 +162,7 @@ internal object AcademicExamsLogic {
     val todayDate = now.toLocalDate()
     val nowTime = now.toLocalTime()
     val allItems = remember(rawRows, todayDate, nowTime) { AcademicExamsLogic.buildItems(rawRows, todayDate, nowTime) }
-    var filterMode by rememberSaveable { mutableStateOf("all") }
+    var filterMode by rememberSaveable { mutableStateOf("upcoming") }
     val visibleItems = remember(allItems, filterMode) { AcademicExamsLogic.filter(allItems, filterMode) }
     val upcomingCount = remember(allItems) { AcademicExamsLogic.pendingCount(allItems) }
     val undatedCount = remember(allItems) { allItems.count { it.phase == ExamPhase.UNDATED } }
@@ -179,7 +179,7 @@ internal object AcademicExamsLogic {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CampusSegmentedControl(
-                        options = listOf("all" to "全部", "upcoming" to "待考", "past" to "已结束"),
+                        options = listOf("upcoming" to "待考", "past" to "已结束", "all" to "全部"),
                         selectedOption = filterMode,
                         modifier = Modifier.weight(1f),
                         onSelect = { filterMode = it }

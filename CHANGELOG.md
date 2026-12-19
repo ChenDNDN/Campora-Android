@@ -1,3 +1,24 @@
+# 1.3.32 / 126（右上角连续矢量形变、日常频道点击修复、课表底部胶囊抽屉与作业/考试默认筛选优化）
+
+- **首页 → 下载页右上角无缝连续矢量形变（`CampusFixedHeader.kt`）**：
+  - 在 `CampusHeaderGeometry` 中新增 `HeaderGlyph.MoreVert`（三条匹配拓扑的圆形轮廓，与 `Plus`/`Info` 光学等高）；
+  - 为 `HeaderMorphIcon` 增加 `overlay` / `overlayProgress`，在单个固定 `48dp` 圆盘内将 `+`（含菜单展开态 `−` 及设置页 `i`）连续形变为竖向三点 `⋮`，返回主页时反向展开，不再使用交叉淡入双图标；
+  - 空记录时颜色随进度平滑插值至禁用灰；修复 `rightOpacity()` 计算，确保首页切到下载页时透明度恒为 `1f`，从无右上按钮的详情页进入时平滑淡入。
+- **日常频道切换修复与箭头平滑度恢复（`MainActivity.kt` / `DailyPager.kt`）**：
+  - 将 `dailyPager` 保持为单一稳定实例（仅随 `dailyVisit` 重建）并在 `dailyChannelKey` 变化时取消旧跳转任务、复位指示条覆盖状态及夹取页码，修复调整频道数量或顺序后点击无法切换的问题；
+  - 左侧返回箭头恢复 `1.3.30` 平滑淡入公式（`revealDistance = (firstWidth - arrowSlotPx).coerceAtLeast(arrowSlotPx * .75f)`），保留点击切回首频道并滚回最左的行为。
+- **课表底部截止作业胶囊与 50% 抽屉（`AcademicTimetable.kt` / `AcademicPages.kt`）**：
+  - 课表卡片底部新增 `32.dp` 净空区域、细分隔线与居中胶囊（`X 项作业截止` / `今日无截止作业` / `当日无截止作业` / `未获取作业`，按状态使用琥珀 warning / 成功绿 / 中性灰）；
+  - 点击胶囊弹出 50% 高度 `ModalBottomSheet`（行间 `CampusDivider`，无嵌套卡片），展示截止作业明细并提供「查看全部作业」入口；修正抽屉标题字体令牌为 `CampusTypography.sectionTitle`。
+- **作业与考试默认筛选与胶囊顺序（`AcademicAssignmentsPage.kt` / `AcademicExamsPage.kt`）**：
+  - 作业页默认选中「待完成」，顺序调整为 **待完成 → 已完成 → 全部**；
+  - 考试页默认选中「待考」，顺序调整为 **待考 → 已结束 → 全部**。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`（47 suites / 183 tests / 0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与 `:app:assembleDebug`；
+  - iQOO 13 真机验证 — **未验证**。
+
+---
+
 # 1.3.31 / 125（日常频道切换与滑动优化、课表当天截止作业、全局悬浮提示条、网页上传与功能页栈修复）
 
 - **全站统一悬浮圆角提示条（`CampusFloatingToast.kt` / `MainActivity.kt` / `CampusDownloadsPage.kt` / `CampusAccountOnboarding.kt` / `CampusDownloadsRepository.kt`）**：

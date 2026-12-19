@@ -278,7 +278,7 @@ internal object AcademicAssignmentsLogic {
 
     val snapshot = data.optJSONObject("assignmentSnapshot")
     val allRows = snapshot?.optJSONArray("items").objects()
-    var filterMode by rememberSaveable { mutableStateOf("all") }
+    var filterMode by rememberSaveable { mutableStateOf("pending") }
     var selectedCourse by rememberSaveable { mutableStateOf("") }
     val courseOptions = remember(ucloud?.courses, allRows) {
         AcademicAssignmentsLogic.courseOptions(ucloud?.courses.orEmpty(), allRows)
@@ -304,7 +304,7 @@ internal object AcademicAssignmentsLogic {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CampusSegmentedControl(
-                        options = listOf("all" to "全部", "pending" to "待完成", "done" to "已完成"),
+                        options = listOf("pending" to "待完成", "done" to "已完成", "all" to "全部"),
                         selectedOption = filterMode,
                         modifier = Modifier.weight(1f),
                         onSelect = { filterMode = it }

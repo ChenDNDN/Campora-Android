@@ -186,18 +186,11 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     val inactiveInk = CampusPalette.tabInk(dark, false, glass, ink)
     val backAlpha by remember(scroll, arrowSlotPx, channels) {
         derivedStateOf {
-            val w0 = tabWidths[0] ?: 0
-            val l0 = labelWidths[0] ?: 0
-            if (w0 <= 0 || !scroll.canScrollBackward) 0f
+            val firstWidth = tabWidths[0] ?: 0
+            if (firstWidth <= 0 || !scroll.canScrollBackward) 0f
             else {
-                val firstTextRight = (w0 + l0) / 2f
-                val w1 = tabWidths[1] ?: 0
-                val l1 = labelWidths[1] ?: 0
-                val secondTextLeft = if (w1 > 0) w0 + (w1 - l1) / 2f else firstTextRight + arrowSlotPx * 1.5f
-                val revealStart = firstTextRight.coerceAtLeast(1f)
-                val idealEnd = secondTextLeft - arrowSlotPx
-                val revealEnd = if (idealEnd > revealStart + 8f) idealEnd else (revealStart + arrowSlotPx * 0.55f)
-                ((scroll.value.toFloat() - revealStart) / (revealEnd - revealStart)).coerceIn(0f, 1f)
+                val revealDistance = (firstWidth - arrowSlotPx).coerceAtLeast(arrowSlotPx * .75f)
+                (scroll.value.toFloat() / revealDistance).coerceIn(0f, 1f)
             }
         }
     }
