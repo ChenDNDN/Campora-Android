@@ -21,6 +21,7 @@ import cn.campora.app.design.CampusDesignTheme
 import cn.campora.app.feature.home.DailyChannelPolicy
 import cn.campora.app.feature.home.DailyDestination
 import cn.campora.app.school.CampusSchools
+
 /** Drop just the obsolete override, including an explicit false, on first settings read. */
 internal object GlassSettingsMigration : DataMigration<Preferences> {
     private val obsoleteKey = booleanPreferencesKey("liquid_glass_reduce_transparency")

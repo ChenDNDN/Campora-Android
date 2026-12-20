@@ -68,8 +68,8 @@ internal class BuptTeachingServices(
     override fun setSession(session: TeachingSession?) = teachingCoordinator.setSession(session)
     override fun updateSession(session: TeachingSession?) = assignments.updateSession(session)
     override fun syncCookies(cookies: List<PersistedSsoCookie>) = BuptWebSessionBridge.syncCookies(cookies)
-    override fun clearUcloudCookies() = BuptWebSessionBridge.clearUcloudCookies()
-    override fun sessionFromUcloudCookies(id: SchoolIdentity, token: String, userId: String) =
+    override fun clearAssignmentCookies() = BuptWebSessionBridge.clearUcloudCookies()
+    override fun sessionFromAssignmentCookies(id: SchoolIdentity, token: String, userId: String) =
         BuptWebSessionBridge.sessionFromUcloudCookies(id, token, userId)
     override fun shouldRefresh(expiresAt: Long, now: Long) = shouldRefreshTeachingSession(expiresAt, now)
     override fun bind(identity: SchoolIdentity, session: TeachingSession?, autoSync: Boolean, onRefreshSession: SessionRefresh) =
@@ -78,7 +78,7 @@ internal class BuptTeachingServices(
     override fun loadDetail(assignmentId: String, refresh: SessionRefresh) = assignments.loadDetail(assignmentId, refresh)
     override fun clear() = assignments.clear()
     override fun clearLogin() = schoolFlow.clear()
-    override fun clearAll() = BuptWebSessionBridge.clearAll()
+    override suspend fun clearAll() = BuptWebSessionBridge.clearAll()
     override fun loginUrl(state: String, renew: Boolean) = SchoolCas.loginUrl(state, renew)
     override fun matchesCallback(uri: Uri) = SchoolCas.matchesCallback(uri)
     override suspend fun validate(ticket: String, state: String) = SchoolCas.validate(ticket, state)

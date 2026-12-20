@@ -1,11 +1,8 @@
 package cn.campora.app
 
-import android.os.Build
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.core.view.WindowCompat
-import androidx.compose.ui.platform.LocalView
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
@@ -24,7 +21,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,58 +54,6 @@ import cn.campora.app.navigation.*
 import cn.campora.app.reminder.*
 import cn.campora.app.school.*
 
-@Composable private fun CampusTheme(
-    mode:String,
-    design:CampusDesignTheme,
-    content:@Composable () -> Unit
-) {
-    val dark = mode == "dark" || mode == "system" && isSystemInDarkTheme()
-    val view = LocalView.current
-    val activity = LocalActivity.current
-    SideEffect {
-        activity?.window?.let { window ->
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
-            }
-            if (android.os.Build.VERSION.SDK_INT >= 29) {
-                window.isNavigationBarContrastEnforced = false
-                window.isStatusBarContrastEnforced = false
-            }
-        }
-    }
-    val accent=CampusPalette.accent(dark)
-    val onAccent=CampusPalette.onAccent(dark)
-    val accentContainer=CampusPalette.accentContainer(dark)
-    val onAccentContainer=CampusPalette.onAccentContainer(dark)
-    val colors = if(dark) darkColorScheme(
-        primary=accent,onPrimary=onAccent,primaryContainer=accentContainer,onPrimaryContainer=onAccentContainer,
-        secondary=accent,onSecondary=onAccent,secondaryContainer=accentContainer,onSecondaryContainer=onAccentContainer,
-        tertiary=accent,onTertiary=onAccent,tertiaryContainer=accentContainer,onTertiaryContainer=onAccentContainer,
-        background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkCard,
-        surfaceContainerLowest=CampusPalette.darkBackground,surfaceContainerLow=CampusPalette.darkCard,
-        surfaceContainer=CampusPalette.darkCard,surfaceContainerHigh=CampusPalette.darkPopup,
-        surfaceContainerHighest=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,
-        onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,
-        outline=CampusPalette.darkOutlineStrong,outlineVariant=CampusPalette.darkOutline,surfaceTint=accent
-    ) else lightColorScheme(
-        primary=accent,onPrimary=onAccent,primaryContainer=accentContainer,onPrimaryContainer=onAccentContainer,
-        secondary=accent,onSecondary=onAccent,secondaryContainer=accentContainer,onSecondaryContainer=onAccentContainer,
-        tertiary=accent,onTertiary=onAccent,tertiaryContainer=accentContainer,onTertiaryContainer=onAccentContainer,
-        background=CampusPalette.lightBackground,surface=CampusPalette.lightCard,surfaceVariant=CampusPalette.lightPanel,
-        surfaceContainerLowest=CampusPalette.lightBackground,surfaceContainerLow=CampusPalette.lightPanel,
-        surfaceContainer=CampusPalette.lightPanel,surfaceContainerHigh=CampusPalette.lightControl,
-        surfaceContainerHighest=CampusPalette.lightControl,onSurface=CampusPalette.lightInk,
-        onBackground=CampusPalette.lightInk,onSurfaceVariant=CampusPalette.lightMuted,
-        outline=CampusPalette.lightOutlineStrong,outlineVariant=CampusPalette.lightOutline,surfaceTint=accent
-    )
-    CompositionLocalProvider(
-        LocalCampusDesign provides design,
-        LocalCampusDark provides dark
-    ) {
-        MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
-    }
-}
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable internal fun CampusApp(vm:CampusViewModel,mode:String,design:CampusDesignTheme) {
     val business by vm.businessContext.collectAsStateWithLifecycle()
@@ -129,7 +73,7 @@ import cn.campora.app.school.*
     val reference=remember(business.ready,business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
     LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {
         if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null)
-            vm.schools.mobileAcademic.ensureCampus(campus)
+            vm.schools.academicFor(business.school.id)?.ensureCampus(campus)
     }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
@@ -298,8 +242,8 @@ import cn.campora.app.school.*
         val external=BusinessNavigation.external(key, business.provider)
         if(external!=null) {
             if(CampusBusinessPolicy.gate(business,key)==AccessGate.OPEN) {
-                if(key=="official_cloud" && business.provider.webRoutes.isNotEmpty() && business.identity!=null) {
-                    val target="school_web/ucloud_home"
+                if(key=="official_cloud" && "school_web/learning" in business.provider.webRoutes && business.identity!=null) {
+                    val target="school_web/learning"
                     if(CampusNavigationPolicy.shouldPush(route,target)) {
                         focusManager.clearFocus(force=true)
                         keyboard?.hide()
@@ -309,9 +253,9 @@ import cn.campora.app.school.*
             }
             else toast.show("当前学校不支持该服务", isError = true)
         } else {
-            val target=if(key.startsWith("school_web/ucloud_assignment/")) {
-                webAssignmentId=Uri.decode(key.removePrefix("school_web/ucloud_assignment/"))
-                "school_web/ucloud_assignment"
+            val target=if(key.startsWith("school_web/assignment_detail/")) {
+                webAssignmentId=Uri.decode(key.removePrefix("school_web/assignment_detail/"))
+                "school_web/assignment_detail"
             } else CampusNavigationPolicy.detailRoute(key)
             if(CampusNavigationPolicy.shouldPush(route,target)) {
                 focusManager.clearFocus(force=true)
@@ -632,12 +576,12 @@ import cn.campora.app.school.*
                     campusPage("services") { MorePage(business,{ goLatest(it) }) }
                     campusPage("services/detail") { MorePage(business,{ goLatest(it) }) }
                     campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) }) }
-                    campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},business.provider.webRoutes.isNotEmpty() && business.identity!=null) } }
+                    campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},"school_web/notices" in business.provider.webRoutes && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) {
                             GatedBusiness(business,group.route,{goLatest(it)}) {
                                 val available=CampusBusinessPolicy.visibleGroups(business).firstOrNull { it.route==group.route }
-                                if(available!=null) BusinessCategory(available,{goLatest(it)},business.provider.webRoutes.isNotEmpty() && business.identity!=null)
+                                if(available!=null) BusinessCategory(available,{goLatest(it)},"school_web/learning" in business.provider.webRoutes && business.identity!=null)
                             }
                         }
                     }

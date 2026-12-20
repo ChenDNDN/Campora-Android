@@ -125,7 +125,7 @@
     <main>
       <span class="eyebrow">Campora · 隐私保护说明</span>
       <h1>隐私政策</h1>
-      <p class="meta">更新日期：2026 年 12 月 18 日 · 适用版本：{{VERSION}}</p>
+      <p class="meta">更新日期：2026 年 12 月 20 日 · 适用版本：{{VERSION}}</p>
 
       <div class="highlights">
         <div class="hl-card">
@@ -155,9 +155,9 @@
         <ul>
           <li><strong>应用偏好与个性化设置：</strong>在本机 DataStore 中保存你选择的学校、常用校区、深浅外观、Classic / Liquid Glass 导航样式、日常 5 频道排序、触觉反馈开关、深/浅桌面图标样式及首页公告关闭状态，仅用于恢复你的界面体验。</li>
           <li><strong>学校统一身份认证：</strong>仅在你主动发起认证时，将学工号、密码及校方要求的二次验证信息直接发送至对应高校认证服务器（BUPT / TUST）。校方返回的姓名、学号、CAS 会话凭据（含 <code>CASTGC</code> Cookie）与校验时间通过 Android Keystore（AES-256-GCM）加密保存在本机私有空间；默认不保存统一身份密码，仅在你明确开启「保存统一认证密码」后于本机加密保存，用于会话过期自动续期。</li>
-          <li><strong>教学云（BUPT）与移动教务：</strong>在匹配的北京邮电大学身份下，直连校方移动教务接口（<code>jwglweixin.bupt.edu.cn</code>）与教学云接口（<code>apiucloud.bupt.edu.cn</code> / <code>ucloud.bupt.edu.cn</code>）。教学云采用 Cookie 优先会话模式，通过受控校内 <code>WebView</code> 自动或手动捕获 <code>iClass-token</code> 与 <code>iClass-uuid</code>（含必要时的 <code>localStorage</code> 会话同步），并按学号隔离以 AES-256-GCM 加密缓存在本机；移动教务查询结果与域名隔离的网关 Cookie 仅暂存于本机内存，绝不上传至 Campora 服务器。</li>
+          <li><strong>教学云（BUPT）与移动教务：</strong>在匹配的北京邮电大学身份下，直连校方移动教务接口（<code>jwglweixin.bupt.edu.cn</code>）与教学云接口（<code>apiucloud.bupt.edu.cn</code> / <code>ucloud.bupt.edu.cn</code>）。教学云采用 Cookie 优先会话模式，通过受控校内 <code>WebView</code> 自动或手动捕获 <code>iClass-token</code> 与 <code>iClass-uuid</code>（含必要时的 <code>localStorage</code> 会话同步），并按学号隔离以 AES-256-GCM 加密缓存在本机；移动教务的课表、成绩、考试、学期及分校区空教室结果按学校和学号加密缓存在本机，用于断网查看上次同步的数据。断开教务、退出学校认证或切换学校时会清除此缓存。网关 Cookie 仅保存在本机内存中。上述教务数据不上传至 Campora 服务器。</li>
           <li><strong>受控校内网页查看器：</strong>在已登录北邮统一认证时，仅面向受控的 <code>*.bupt.edu.cn</code> 校内页面提供会话注入直达能力；退出学校认证或切换学校时，立即一键清空对应 <code>WebView</code> Cookie 与 <code>WebStorage</code>。</li>
-          <li><strong>本机备份与提醒：</strong>导入或导出仅接受 <code>cn.campora.app</code> 生成的 <code>schemaVersion = 1</code> JSON 文件，不包含任何账号密码、Cookie、Token 或私钥。动态课程与作业提醒完全依据本机课表、教学云作业与班车数据在本地调度，不经云端推送。</li>
+          <li><strong>本机提醒</strong>　动态课程与作业提醒完全依据本机课表、教学云作业与班车数据在本地调度，不经云端推送。</li>
         </ul>
       </section>
 
@@ -182,7 +182,7 @@
       <section id="s4">
         <h2>四、信息保存期限与安全防护</h2>
         <ul>
-          <li><strong>严格本机隔离：</strong>不同学校、不同学号及离线备份模式的数据按作用域严格隔离；未登录或退出认证后，旧账户的延迟异步响应不会写回覆盖当前状态。</li>
+          <li><strong>严格本机隔离：</strong>应用按学校和学号隔离数据。未登录或退出认证后，旧账户的延迟异步响应不会写回覆盖当前状态。</li>
           <li><strong>加密与网络传输：</strong>全站业务通信均强制使用 HTTPS 传输；本地敏感会话与可选密码均采用 Android Keystore 硬件绑定密钥执行 AES-GCM 加密，退出登录、撤回授权或注销后立即彻底清理。</li>
           <li><strong>不收集与不共享：</strong>除完成 QQ 登录必需的官方接口调用外，我们不会向任何无关第三方出售、出租或共享你的个人数据。</li>
         </ul>

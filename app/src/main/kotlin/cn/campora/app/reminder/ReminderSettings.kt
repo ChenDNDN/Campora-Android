@@ -61,7 +61,8 @@ internal object ReminderSyncPolicy {
             scheduleAvailable=scheduleAvailable,
             examsAvailable=examsAvailable,
             homeworkAvailable=homeworkAvailable,
-            busCampus=busCampus
+            busCampus=busCampus,
+            schoolId=business.school.id
         )
         val input=if(mobileConnected || homeworkAvailable) data else JSONObject()
         val scope=when {
@@ -70,10 +71,10 @@ internal object ReminderSyncPolicy {
             else -> ""
         }
         val sourceLabels=buildList {
-                if((opt.before || opt.live) && scheduleAvailable || (opt.exams && examsAvailable)) {
-                    add("移动教务")
-                }
-                if(opt.homework && homeworkAvailable) add("教学云作业")
+            if((opt.before || opt.live) && scheduleAvailable || (opt.exams && examsAvailable)) {
+                add("移动教务")
+            }
+            if(opt.homework && homeworkAvailable) add("教学云作业")
             if(opt.bus && busCampus.isNotBlank()) add("校车班次")
         }
         return ReminderSyncPlanResult(scope,spec,input,sourceLabels)

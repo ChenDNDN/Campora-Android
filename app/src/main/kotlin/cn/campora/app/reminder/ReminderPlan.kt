@@ -2,7 +2,6 @@ package cn.campora.app.reminder
 
 import cn.campora.app.feature.academic.visibleCourses
 
-import cn.campora.app.school.registry.SchoolRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.*
@@ -56,7 +55,8 @@ internal data class ReminderSyncSpec(
     val scheduleAvailable: Boolean = false,
     val examsAvailable: Boolean = false,
     val homeworkAvailable: Boolean = false,
-    val busCampus: String = ""
+    val busCampus: String = "",
+    val schoolId: String = ""
 )
 
 internal object ReminderPlan {
@@ -122,8 +122,7 @@ internal object ReminderPlan {
             }
         }.filter { retain(it, now, opt) }.distinct().sortedBy { it.start }
     }
-    fun buses(reference: JSONObject, campus: String, day: LocalDate): List<ReminderEvent> =
-        SchoolRegistry.forCampus(campus)?.buses(reference, campus, day).orEmpty()
+
 
     fun course(events:List<ReminderEvent>,now:Long,opt:ReminderOptions):CourseCard? {
         val courses=events.filter { it.kind==ReminderKind.COURSE }

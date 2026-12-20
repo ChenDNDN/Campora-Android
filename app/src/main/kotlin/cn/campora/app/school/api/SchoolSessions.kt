@@ -44,15 +44,15 @@ internal interface TeachingServices {
     fun setSession(session: TeachingSession?)
     fun updateSession(session: TeachingSession?)
     fun syncCookies(cookies: List<PersistedSsoCookie>)
-    fun clearUcloudCookies()
-    fun sessionFromUcloudCookies(id: SchoolIdentity, token: String, userId: String): TeachingSession?
+    fun clearAssignmentCookies()
+    fun sessionFromAssignmentCookies(id: SchoolIdentity, token: String, userId: String): TeachingSession?
     fun shouldRefresh(expiresAt: Long, now: Long): Boolean
     fun bind(identity: SchoolIdentity, session: TeachingSession?, autoSync: Boolean, onRefreshSession: SessionRefresh)
     fun sync(refresh: SessionRefresh)
     fun loadDetail(assignmentId: String, refresh: SessionRefresh)
     fun clear()
     fun clearLogin()
-    fun clearAll()
+    suspend fun clearAll()
     fun loginUrl(state: String, renew: Boolean): String
     fun matchesCallback(uri: Uri): Boolean
     suspend fun validate(ticket: String, state: String): SchoolIdentity

@@ -216,7 +216,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val outline=CampusPalette.divider(dark)
     val ink=CampusPalette.ink(dark)
     val muted=CampusPalette.muted(dark)
-    var applyingTheme by remember { mutableStateOf(false) }
     fun back() {
         pendingInfoMenu=false
         pendingStack=null
@@ -324,10 +323,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         onDismiss={confirmSchoolLogout=false},
         onConfirm={confirmSchoolLogout=false;confirmSchoolSelection(true)})
     val displayed=if(query.isBlank()) groups else {
-        val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
-        val extra=buildList {
-        }
-        found+listOf(extra).filter{it.isNotEmpty()}
+        groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
     }
     val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
@@ -558,58 +554,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         }
                     }
                 }
-                "常规" -> {
-                    item(key="general-group") {
-                        AccountCard(panel,outline) {
-                            Row(Modifier.fillMaxWidth().settingsRowHeight()
-                                .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
-                                    indication=LocalIndication.current,onValueChange={vm.haptics(it)})
-                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text("触觉反馈",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                CampusToggle(hapticsEnabled)
-                            }
-                            if (dailyChannels.isNotEmpty()) {
-                                SettingsCapsuleDivider()
-                                Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
-                                    .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                    verticalAlignment=Alignment.CenterVertically) {
-                                    Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                    Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
-                                    Spacer(Modifier.width(7.dp))
-                                    Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
-                                }
-                            }
-                        }
-                    }
+                "常规" -> item(key = "general-group") {
+                    GeneralSettings(hapticsEnabled, dailyChannels.size, vm, panel, outline, ink, muted, ::openSection)
                 }
-                "个性化" -> {
-                    item(key="personalization-group") {
-                        AccountCard(panel,outline) {
-                            GeneralChoiceRow("外观",mode,
-                                listOf("system" to "系统","light" to "浅色","dark" to "深色"),
-                                ink,muted,onSelect={vm.theme(it)})
-                            SettingsCapsuleDivider()
-                            GeneralChoiceRow("标签栏",design.id,
-                                CampusDesignTheme.entries.map { it.id to it.label },
-                                ink,muted,onSelect={ id ->
-                                    val next=CampusDesignTheme.fromId(id)
-                                    if(!applyingTheme && next!=design) {
-                                        applyingTheme=true
-                                        vm.setDesignTheme(next,onSaved={applyingTheme=false},onFailure={applyingTheme=false})
-                                    }
-                                })
-                            SettingsCapsuleDivider()
-                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("应用图标") }
-                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text("应用图标",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                Text(androidx.compose.ui.res.stringResource(appIcon.labelRes),fontSize=14.sp,color=muted)
-                                Spacer(Modifier.width(7.dp))
-                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
-                            }
-                        }
-                    }
+                "个性化" -> item(key = "personalization-group") {
+                    AppearanceSettings(mode, design, appIcon, vm, panel, outline, ink, muted, ::openSection)
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
                     if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
@@ -664,7 +613,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
                 "教务查询" -> item(key="mobile-academic") {
                     val verified=identity
-                    if(!SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
+                    val academic = vm.schools.academicFor(selectedSchool.id)
+                    if(academic == null || !SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
                             Text("当前学校暂未接入移动教务。",color=muted)
@@ -686,7 +636,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                     } else key(verified.studentId) {
-                        MobileAcademicPage(vm.schools.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted,
+                        MobileAcademicPage(academic,verified.studentId,campus,bg,panel,outline,ink,muted,
                             school=selectedSchool,hideHeader=sharedSchoolHeader)
                     }
                 }

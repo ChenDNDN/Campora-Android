@@ -10,7 +10,7 @@
 
 - `school/api` 定义统一数据和服务约定。`school/registry/SchoolRegistry.kt` 是公共代码装配具体学校实现的唯一位置。学校之间不能互相导入。现有教学服务由北邮实现，天科大只注册已有认证和校区能力。
 - 新增学校先实现 `SchoolProvider` 并在注册中心登记。认证策略和实际服务必须匹配，不能将新学校凭据提交给已有学校。校区标识、偏好键和功能声明由学校提供。为新协议单独实现服务与验证，不得只打开能力开关。
-- `SchoolBoundaryTest` 随单元测试检查包路径、跨校引用、资源与能力。保留校区和频道偏好，退出或切校清理身份相关状态。脱敏标签仅供显示。备份 v1 显式指定北邮格式，不推断其他学校的备份归属。
+- `SchoolBoundaryTest` 随单元测试检查包路径、跨校引用、资源与能力。保留校区和频道偏好，退出或切校清理身份相关状态。脱敏标签仅供显示。按学校和完整学号恢复最近一次教务查询结果。
 - `MainActivity` 处理系统入口，`CampusApp` 负责应用根界面，`CampusViewModel` 持有 `SchoolSessionManager`。设置组件、作业与空教室逻辑、扫码图片解码、云端模型与元数据仓库分别维护。
 
 ## 核心模块与职责
@@ -22,11 +22,11 @@
   - `CamporaCloudApi`：对接 `https://api.campora.cn` 的统一 Campora ID（邮箱/密码 + QQ 登录、资料与头像同步、设备会话管理、版本检查与首页公告）。
   - `QqAccountRepository` / `QqSessionStore`：QQ Connect SDK 3.5.20 集成、合规勾选门控与 AndroidKeyStore AES-GCM 本地加密会话。
   - `CampusSchool`、`SchoolAuth`、`SchoolLoginPanel`、`school/bupt/`、`school/tust/`：多高校抽象与按学校英文缩写隔离的专属业务（BUPT 认证/移动教务/教学云作业/免密校内网页查看器/班车；TUST 认证与校区管理）。
-- **本地数据、备份与提醒**：`Data` / `CampusBackupRepository`（DataStore 偏好与严格校验 `app = "cn.campora.app"` / `schemaVersion = 1` 的 `BackupCodec`）、`AcademicLogic`、`ReminderEngine` / `ReminderPlan` / `ReminderSettings` / `VivoReminder`（课程动态通知、OriginOS SuperX 适配与考试/作业/班车本地调度）。
+- **本地数据与提醒**由 `CampusRepository` 管理偏好，北邮的 `MobileAcademicStore` 按账号加密保存教务会话和查询结果。`ReminderEngine`、`ReminderPlan` 与 `ReminderSettings` 负责课程、考试、作业和班车提醒。
 
 ## 本地提醒机制
 
-`ReminderCoordinator` 在业务状态就绪后按学校和身份隔离计划，使用独立的离线授权。`ReminderPlan` 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 `ReminderEvent`。`ReminderEngine` 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。课程卡使用固定标识，其他提醒按事件去重。当前版本未实现远程推送。
+`ReminderCoordinator` 在业务状态就绪后按学校和身份隔离计划，校区与学校 ID 一起保存。`ReminderPlan` 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 `ReminderEvent`。`ReminderEngine` 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。课程卡使用固定标识，其他提醒按事件去重。当前版本未实现远程推送。
 
 ## 现行包结构（`cn.campora.app`）
 
@@ -36,7 +36,7 @@
 - `cn.campora.app.design` — 主题、色板、阴影、顶栏、底栏、图标与触觉
 - `cn.campora.app.motion` — 转场控制器、矢量形变、抽屉、搜索动效与滚动记忆
 - `cn.campora.app.navigation` — 主标签与业务/个人管理导航
-- `cn.campora.app.data` — DataStore、本机备份编解码（`CampusBackupRepository`）、Campora Cloud API、QQ 会话加密存储（`QqSessionStore`）与 QQ 账户仓库
+- `cn.campora.app.data` — DataStore、校园偏好（`CampusRepository`）、Campora Cloud API、QQ 会话加密存储（`QqSessionStore`）与 QQ 账户仓库
 - `cn.campora.app.school` — 多高校抽象、通用认证/登录/诊断面板，以及 `school.bupt`、`school.tust` 各高校专属实现
 - `cn.campora.app.feature.academic` — 课程表（`AcademicPages`）、考试（`AcademicExamsPage`）、课程详情抽屉与教务逻辑
 - `cn.campora.app.feature.home` — 首页仪表盘、日常频道页、通用页面原语（`CampusPagePrimitives`）、校园服务枢纽（`CampusHubPages`）与地图灯箱

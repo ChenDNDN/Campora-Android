@@ -53,9 +53,8 @@ import cn.campora.app.motion.rememberCampusListState
 
 internal val LocalSchoolProvider = staticCompositionLocalOf<SchoolProvider> { SchoolProviders.resolve("none") }
 
-internal fun campusName(value: String): String =
-    cn.campora.app.school.registry.SchoolRegistry.forCampus(value)?.school?.campuses
-        ?.firstOrNull { it.first == value }?.second ?: "未选择校区"
+internal fun campusName(provider: SchoolProvider, value: String): String =
+    provider.school.campuses.firstOrNull { it.first == value }?.second ?: "未选择校区"
 internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 
 @Composable internal fun Page(

@@ -51,10 +51,21 @@ class CampusBusinessTest {
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"official_cloud"))
         assertEquals(AccessGate.VERIFY_IDENTITY,CampusBusinessPolicy.gate(guest,"assignments"))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"assignments"))
-        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"school_web/ucloud"))
-        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.resolve("tust"),identity.copy(schoolId="tust"),live,campus="tust_binhai"),"school_web/ucloud"))
+        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"school_web/assignments"))
+        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.resolve("tust"),identity.copy(schoolId="tust"),live,campus="tust_binhai"),"school_web/assignments"))
         assertEquals(AccessGate.SELECT_CAMPUS,CampusBusinessPolicy.gate(context(campus=""),"rooms"))
     }
+    @Test fun coldStartRevealsReferenceOnlyWhenReadyAndCacheIsRouteSpecific() {
+        val reference = JSONObject().put("places", JSONArray())
+        val cached = context(mobile = live.copy(connected = false))
+        assertEquals(0, CampusBusinessPolicy.reference(cached.copy(ready = false), reference).length())
+        assertTrue(CampusBusinessPolicy.reference(cached, reference).has("places"))
+        assertEquals(AccessGate.OPEN, CampusBusinessPolicy.gate(cached, "schedule"))
+        assertEquals(AccessGate.OPEN, CampusBusinessPolicy.gate(cached, "rooms"))
+        assertEquals(AccessGate.CONNECT_ACADEMIC, CampusBusinessPolicy.gate(cached, "grades"))
+        assertEquals(AccessGate.CONNECT_ACADEMIC, CampusBusinessPolicy.gate(cached.copy(campus = "missing"), "rooms"))
+    }
+
     @Test fun dataIsScopedToTheSelectedIdentityAndSchool() {
         assertEquals(0, CampusBusinessPolicy.data(context(CampusSchools.none)).length())
         assertEquals(0, CampusBusinessPolicy.data(context(CampusSchools.resolve("tust"))).length())

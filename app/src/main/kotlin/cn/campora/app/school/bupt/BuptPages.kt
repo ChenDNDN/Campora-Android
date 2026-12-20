@@ -19,9 +19,9 @@ internal object BuptPages : SchoolPages {
         webDownloadHandler: (String) -> SchoolDownload, close: () -> Unit
     ) {
         when (route) {
-            "school_web/ucloud" -> BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
-            "school_web/ucloud_assignment" -> BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
-            "school_web/ucloud_home" -> BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
+            "school_web/assignments" -> BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
+            "school_web/assignment_detail" -> BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
+            "school_web/learning" -> BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,session.currentTeachingSession(),session::refreshTeachingSessionForWeb,open,session.assignmentCookieReceiver(),webDownloadHandler("教学云")) { close() }
             "school_web/notices" -> BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,null,null,open,onDownload=webDownloadHandler("校园通知")) { close() }
         }
     }

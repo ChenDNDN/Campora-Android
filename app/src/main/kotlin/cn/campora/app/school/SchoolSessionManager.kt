@@ -39,13 +39,15 @@ internal class SchoolSessionManager(
     private val schoolContextReady=MutableStateFlow(false)
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
-    private val teaching = SchoolRegistry.teaching(
+    private val services = SchoolRegistry.teaching(
         app, viewModelScope, schoolStore, _schoolIdentity, _schoolSsoCookies, _schoolSessionState
     ) { schoolGeneration }
     private val challenges = SchoolRegistry.challenges(app)
     private val challenge get() = challenges[selectedSchool.value.id]
-    val mobileAcademic: AcademicProvider = teaching.academic
-    internal fun currentTeachingSession():TeachingSession?=teaching.currentSession
+    private val currentServices get() = services[selectedSchool.value.id]
+    internal fun academicFor(schoolId: String): AcademicProvider? =
+        services[schoolId]?.academic?.takeIf { selectedSchool.value.id == schoolId }
+    internal fun currentTeachingSession(): TeachingSession? = currentServices?.currentSession
     internal suspend fun refreshTeachingSessionForWeb(forceRefresh:Boolean=false):TeachingSession?=
         ensureFreshTeachingSession(forceRefresh)
     private val _challengePending=MutableStateFlow(false)
@@ -56,7 +58,14 @@ internal class SchoolSessionManager(
         if(_schoolBusy.value) return
         challenges.values.forEach { it.clear() };_challengePending.value=false;_verificationMethod.value=null;_schoolStatus.value=""
     }
+    private val inForeground = MutableStateFlow(false)
+
     init {
+        viewModelScope.launch {
+            combine(selectedSchool, inForeground) { school, active -> school.id to active }.collect { (id, active) ->
+                services.forEach { (key, service) -> service.academic.foreground(active && key == id) }
+            }
+        }
         viewModelScope.launch {
             val generation=schoolGeneration
             val restored=withContext(Dispatchers.IO) { runCatching {
@@ -64,7 +73,7 @@ internal class SchoolSessionManager(
                 if(stored!=null && generation==schoolGeneration) repo.migrateVerifiedSchool(stored.schoolId)
                 val school=repo.school.first()
                 if(stored?.schoolId==school.id) {
-                    val session = if (school.id == teaching.schoolId) schoolStore.readSession(school.id) else null
+                    val session = if (school.id in services) schoolStore.readSession(school.id) else null
                     val cookies=schoolStore.readSsoCookies(school.id)
                     val hasPwd=schoolStore.hasSavedAuthPassword(school.id,stored.studentId)
                     Triple(stored to session,cookies,hasPwd)
@@ -78,21 +87,20 @@ internal class SchoolSessionManager(
                 _schoolIdentity.value=id
                 _schoolSsoCookies.value=cookies
                 _schoolSavedPassword.value=hasPwd
-                mobileAcademic.bind(id)
-                teaching.setSession(session)
-                if(id?.schoolId==teaching.schoolId && cookies.isNotEmpty()) {
-                    teaching.syncCookies(cookies)
-                }
+                val teaching = id?.let { services[it.schoolId] }
+                teaching?.academic?.bind(id)
+                teaching?.setSession(session)
+                if (cookies.isNotEmpty()) teaching?.syncCookies(cookies)
                 _schoolSessionState.value=when {
                     id==null -> "未认证"
                     session!=null -> "教学云会话已恢复"
                     cookies.isNotEmpty() -> "CAS 单点会话已保存"
                     else -> "身份已记录"
                 }
-                if(id?.schoolId==teaching.schoolId) {
+                if (id != null && teaching != null) {
                     teaching.bind(id,session,autoSync=(session!=null || cookies.isNotEmpty()),onRefreshSession=::ensureFreshTeachingSession)
                 }
-                if(teaching.currentSession!=null) refreshSchoolSession()
+                if(teaching?.currentSession!=null) refreshSchoolSession()
             }
             schoolContextReady.value=true
         }
@@ -109,8 +117,9 @@ internal class SchoolSessionManager(
                 launchChallenge { login.start(username,password) }
                 return
             }
-            SchoolAuthMode.SINGLE_SIGN_ON -> if (selectedSchool.value.id != teaching.schoolId) return
+            SchoolAuthMode.SINGLE_SIGN_ON -> Unit
         }
+        val teaching = currentServices ?: return
         _schoolBusy.value=true
         _schoolStatus.value=""
         val gen=++schoolGeneration
@@ -142,7 +151,7 @@ internal class SchoolSessionManager(
                 kotlinx.coroutines.delay(650)
                 if(gen!=schoolGeneration) return@launch
                 _schoolIdentity.value=identity
-                mobileAcademic.bind(identity)
+                teaching.academic.bind(identity)
                 teaching.bind(identity,session,autoSync=(session!=null || ssoCookies.isNotEmpty()),onRefreshSession=::ensureFreshTeachingSession)
                 _schoolSessionState.value=when {
                     session!=null -> "教学云会话已获取"
@@ -158,6 +167,7 @@ internal class SchoolSessionManager(
     }
     internal fun saveSchoolAuthPassword(password:String) {
         val current=_schoolIdentity.value ?: return
+        val teaching = currentServices ?: return
         if(_schoolBusy.value || current.schoolId!=teaching.schoolId || password.isEmpty()) return
         _schoolBusy.value=true
         _schoolStatus.value=""
@@ -201,10 +211,12 @@ internal class SchoolSessionManager(
         }
     }
     internal fun syncAssignments() {
+        val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
         teaching.sync(::ensureFreshTeachingSession)
     }
     internal fun loadAssignmentDetail(assignmentId:String) {
+        val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
         teaching.loadDetail(assignmentId,::ensureFreshTeachingSession)
     }
@@ -216,8 +228,9 @@ internal class SchoolSessionManager(
     }
 
     private fun captureAssignmentsCookies(token:String,userId:String) {
+        val teaching = currentServices ?: return
         val id=_schoolIdentity.value?.takeIf { it.schoolId==teaching.schoolId } ?: return
-        val session=teaching.sessionFromUcloudCookies(id,token,userId) ?: return
+        val session=teaching.sessionFromAssignmentCookies(id,token,userId) ?: return
         val existing=teaching.currentSession
         if(existing?.access==session.access && existing.userId==session.userId) return
         val gen=schoolGeneration
@@ -239,8 +252,9 @@ internal class SchoolSessionManager(
         forceRefresh:Boolean=false,
         rejectedAccessToken:String?=null
     ):TeachingSession? {
+        val teaching = currentServices ?: return null
         if(forceRefresh && rejectedAccessToken!=null) {
-            teaching.clearUcloudCookies()
+            teaching.clearAssignmentCookies()
         }
         return teaching.ensureFreshSession(forceRefresh,rejectedAccessToken)
     }
@@ -276,11 +290,11 @@ internal class SchoolSessionManager(
                     try { withContext(Dispatchers.IO) { schoolStore.save(identity) } }
                     catch(e:kotlinx.coroutines.CancellationException) { throw e }
                     catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
-                    teaching.setSession(null);teaching.updateSession(null);_challengePending.value=false;_verificationMethod.value=null
+                    _challengePending.value=false;_verificationMethod.value=null
                     _schoolLoginSucceeded.value=true
                     kotlinx.coroutines.delay(650)
                     _schoolIdentity.value=identity
-                    mobileAcademic.bind(identity)
+                    currentServices?.academic?.bind(identity)
                     _schoolSessionState.value="学校身份已校验";_schoolStatus.value=""
                     challenges.values.forEach { it.clear() }
                 }
@@ -294,13 +308,14 @@ internal class SchoolSessionManager(
         }
     }
     internal fun schoolForeground(active:Boolean) {
-        mobileAcademic.foreground(active)
+        inForeground.value = active
         schoolForegroundJob?.cancel()
         schoolForegroundJob=null
         if(active) schoolForegroundJob=viewModelScope.launch {
             while(true) {
-                val session=teaching.currentSession
-                if(session!=null && !_schoolBusy.value &&
+                val teaching = currentServices
+                val session = teaching?.currentSession
+                if(teaching != null && session!=null && !_schoolBusy.value &&
                     teaching.shouldRefresh(session.expiresAt,System.currentTimeMillis())) {
                     refreshSchoolSession()
                 }
@@ -309,6 +324,7 @@ internal class SchoolSessionManager(
         }
     }
     internal fun refreshSchoolSession() {
+        val teaching = currentServices ?: return
         val session=teaching.currentSession?:return
         if(_schoolBusy.value) return
         val gen=schoolGeneration
@@ -340,6 +356,7 @@ internal class SchoolSessionManager(
         }
     }
     internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
+        val teaching = currentServices ?: return
         if(selectedSchool.value.id!=teaching.schoolId) return
         if(!teaching.configured) {
             _schoolStatus.value="尚未配置学校批准的 Campora 回调地址。"
@@ -355,6 +372,7 @@ internal class SchoolSessionManager(
         }
     }
     internal fun acceptSchoolCallback(uri:Uri) {
+        val teaching = currentServices ?: return
         if(selectedSchool.value.id!=teaching.schoolId || !teaching.matchesCallback(uri) || _schoolBusy.value) return
         val state=uri.getQueryParameters("state").singleOrNull()?:return
         val ticket=uri.getQueryParameters("ticket").singleOrNull()?:return
@@ -373,7 +391,7 @@ internal class SchoolSessionManager(
                     _schoolSsoCookies.value = emptyList()
                     _schoolSavedPassword.value = false
                     _schoolIdentity.value=identity
-                    mobileAcademic.bind(identity)
+                    teaching.academic.bind(identity)
                     teaching.setSession(null)
                     teaching.bind(identity, null, false, ::ensureFreshTeachingSession)
                     _schoolSessionState.value="学校身份已校验"
@@ -407,15 +425,16 @@ internal class SchoolSessionManager(
         viewModelScope.launch {
             try {
                 invalidateSession()
-                mobileAcademic.disconnect(clearIdentity = true)
-                teaching.clear()
-                teaching.clearAll()
+                val teaching = currentServices
+                teaching?.academic?.disconnect(clearIdentity = true)
+                teaching?.clear()
+                teaching?.clearAll()
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value = null
                 _schoolSsoCookies.value = emptyList()
                 _schoolSavedPassword.value = false
-                teaching.setSession(null)
-                teaching.clearLogin()
+                teaching?.setSession(null)
+                teaching?.clearLogin()
                 challenges.values.forEach { it.clear() }
                 _challengePending.value = false
                 _verificationMethod.value = null
@@ -434,12 +453,18 @@ internal class SchoolSessionManager(
         }
     }
     internal val schoolCampus = repo.campus.stateIn(viewModelScope, SharingStarted.Eagerly, "")
-    internal val businessContext=combine(repo.school,schoolCampus,schoolIdentity,qqAccount.state,mobileAcademic.state) {
-        school,campus,identity,qq,mobile ->
-        CampusBusinessContext.resolve(school,campus,identity,qq.profile!=null,"身份已记录",mobile)
-    }.combine(teaching.state) { context,ucloud ->
-        val scopedUcloud=if(context.school.id==teaching.schoolId && context.identity!=null && ucloud.account==context.identity.studentId) ucloud else AssignmentState()
-        context.copy(ucloud=scopedUcloud)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val serviceState = selectedSchool.flatMapLatest { school ->
+        val teaching = services[school.id]
+        if (teaching == null) flowOf(Triple(school, MobileAcademicState(), AssignmentState()))
+        else combine(teaching.academic.state, teaching.state) { mobile, assignments ->
+            Triple(school, mobile, assignments)
+        }
+    }
+
+    internal val businessContext = combine(serviceState, schoolCampus, schoolIdentity, qqAccount.state) {
+        (school, mobile, assignments), campus, identity, qq ->
+        CampusBusinessContext.resolve(school, campus, identity, qq.profile != null, "身份已记录", mobile, assignments)
     }.combine(schoolSessionState) { context,label ->
         context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
     }.combine(schoolContextReady) { context,ready ->

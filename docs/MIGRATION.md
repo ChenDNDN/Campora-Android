@@ -11,12 +11,11 @@
 
 这五项身份必须保持一致。工程中不保留第二套 Android/Kotlin 命名空间。
 
-## 备份规则
+## 本机缓存
 
-- 当前备份协议使用 `schemaVersion = 1`，顶层 `app` 必须严格等于 `cn.campora.app`。
-- 导出文件只写入当前 Campora 身份；导入器只接受当前 Campora 身份，其他应用标识一律拒绝。
-- 不提供其他应用身份或旧版本导出文件的兼容迁移；当前 Campora 备份导入后作为离线归档独立查看，不与实时教务数据混合。
-- 备份文件只包含明确列入导出数据结构的应用数据，不包含 QQ 登录会话、学校认证密码、Cookie 或 Android Keystore 私钥。
+- 1.3.34 起取消 JSON 文件导入导出与旧归档浏览。升级时不读取、迁移或删除用户文件。
+- 仅在已恢复的学校身份与缓存的学校、完整学号一致时读取教务结果。断开教务清除该校教务会话与结果，教学云作业独立管理。
+- 缓存与凭据分开加密。切换学校或退出学校身份时撤销会话相关下载、清理日程及本机学校数据。
 
 ## 校园业务数据
 
@@ -31,4 +30,4 @@ Android 资源按 `res/{brand,launcher,notification,school,theme,system}` 6 域�
 - 确认 applicationId、namespace、Kotlin package 和源码目录全部一致。
 - 全仓搜索不得出现旧 Android/Kotlin 命名空间。
 - 执行完整单元测试、Lint、Debug APK 和 Release 签名校验。
-- 在 iQOO 13 / OriginOS 上验证首次安装、QQ 登录、学校认证、通知、图标切换与当前版本备份导入/导出。
+- 在 iQOO 13 / OriginOS 上验证首次安装、QQ 登录、学校认证、通知、图标切换与断网后查看上次同步结果。

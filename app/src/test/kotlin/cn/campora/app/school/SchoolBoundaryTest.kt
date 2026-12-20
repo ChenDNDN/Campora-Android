@@ -14,6 +14,10 @@ class SchoolBoundaryTest {
         val root = File("src/main/kotlin/cn/campora/app")
         assertTrue(root.isDirectory)
         val schools = SchoolRegistry.byId.keys
+        val implementationDirs = File(root, "school").listFiles().orEmpty()
+            .filter { it.isDirectory && it.name !in setOf("api", "registry") }
+            .map { it.name }.toSet()
+        assertEquals(schools, implementationDirs)
         val files = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         for (file in files) {
             val path = file.relativeTo(root).invariantSeparatorsPath
@@ -44,11 +48,12 @@ class SchoolBoundaryTest {
                 assertTrue(File("src/main/assets", it).isFile)
             }
             for ((id, label) in provider.school.campuses) {
-                assertSame(provider, SchoolRegistry.forCampus(id))
-                assertEquals(label, campusName(id))
+                assertSame(provider, SchoolRegistry.forCampus(provider.school.id, id))
+                assertEquals(label, campusName(provider, id))
+                assertNull(SchoolRegistry.forCampus("none", id))
             }
         }
-        assertEquals("未选择校区", campusName("unknown"))
+        assertEquals("未选择校区", campusName(SchoolProviders.resolve("none"), "unknown"))
     }
 
     @Test fun authenticationAndChannelsFailClosed() {

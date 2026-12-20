@@ -42,7 +42,7 @@ internal object ReminderEngine {
     suspend fun sync(c:Context,opt:ReminderOptions,scope:String,spec:ReminderSyncSpec,data:JSONObject):Int=lock.withLock {
         val campus=spec.busCampus
         val p=prefs(c)
-        val same=p.getString("scope","")==scope
+        val same=p.getString("scope","")==scope && p.getString("school", "") == spec.schoolId
         if(!opt.enabled && options(c)==opt && !p.contains("events")) return@withLock 0
         val old=if(same && opt.enabled) events(p) else emptyList()
         val now=System.currentTimeMillis()
@@ -57,16 +57,17 @@ internal object ReminderEngine {
         val encoded=JSONArray()
         list.forEach { encoded.put(it.encode()) }
         p.edit().remove("archive").putString("options",opt.json()).putString("campus",campus)
-            .putString("scope",scope)
+            .putString("scope",scope).putString("school", spec.schoolId)
             .putString("events",encoded.toString()).apply()
         render(c)
-        val asset = cn.campora.app.school.registry.SchoolRegistry.forCampus(campus)?.referenceAsset
-        val busCount=if(opt.bus && asset != null) {
+        val provider = cn.campora.app.school.registry.SchoolRegistry.forCampus(spec.schoolId, campus)
+        val asset = provider?.referenceAsset
+        val busCount=if(opt.bus && provider != null && asset != null) {
             val localDate=Instant.ofEpochMilli(now).atZone(reminderZone).toLocalDate()
             val ref=runCatching {
                 c.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) }
             }.getOrNull()
-            if(ref!=null) ReminderPlan.buses(ref,campus,localDate).count { it.end>now } else 0
+            if(ref!=null) provider.buses(ref,campus,localDate).count { it.end>now } else 0
         } else 0
         list.count { it.end>now }+busCount
     }
@@ -130,10 +131,11 @@ internal object ReminderEngine {
         val local=Instant.ofEpochMilli(now).atZone(reminderZone)
         val items=events(p).toMutableList()
         val campus=p.getString("campus","").orEmpty()
-        val asset = cn.campora.app.school.registry.SchoolRegistry.forCampus(campus)?.referenceAsset
-        if(opt.bus && asset != null) {
+        val provider = cn.campora.app.school.registry.SchoolRegistry.forCampus(p.getString("school", "").orEmpty(), campus)
+        val asset = provider?.referenceAsset
+        if(opt.bus && provider != null && asset != null) {
             val ref=c.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) }
-            items.addAll(ReminderPlan.buses(ref,campus,local.toLocalDate()))
+            items.addAll(provider.buses(ref,campus,local.toLocalDate()))
         }
         val quiet=opt.quiet && local.hour !in 7..22
         val card=if(quiet) null else ReminderPlan.course(items,now,opt)

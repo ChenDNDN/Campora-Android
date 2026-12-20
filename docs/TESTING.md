@@ -201,13 +201,13 @@ PageMotion 正反向位移测试覆盖 1080px、1440px 和取整。检查设置�
 # 1.2.7 验收
 
 - ReminderPlanTest 覆盖 1080px 对应 918px、课前与上课、短长课间、重新同步、结束撤回、跨夜、缺失时间、已交作业、二维码与六种其他码制的编解码、低对比度反色与双码。
-- 设备检查从 1.2.6 保留数据升级，通知默认关闭。允许后验证课中单卡与点击详情、关闭清理、系统拒绝后关闭开关。离线课表另需授权。检查切学校、退出认证、退出备份后清除旧计划。
+- 设备检查从 1.2.6 保留数据升级，通知默认关闭。允许后验证课中单卡与点击详情、关闭清理、系统拒绝后关闭开关。检查切学校、退出认证和升级后旧归档计划的清理。
 - 快速切主标签，窄屏将日常栏滑至末端再回到最左。分别检查实拍和相册多码。iQOO 13 另测原子通知、熄屏调度与普通通知回退。自动测试不能证明真机时序。
 
 # 1.2.6 验收
 
 - 放慢动画切换四个主标签，检查按钮不移动、不消失。进入详情后顶栏随页面滑动。对照浅色、深色、扫码返回的静止及按下边缘。
-- 用测试备份检查 14 节、起止时间、当天指针、课间和周末，切周、日视图、课程详情、重叠课程及其他周无指针。
+- 用测试课表检查 14 节、起止时间、当天指针、课间和周末，切周、日视图、课程详情、重叠课程及其他周无指针。
 - 对照 2026 年 8 月 19 日后勤部四张表，检查 9 月 7 日起与 8 月 27 日至 9 月 4 日两组，均先西土城路后沙河。大字模式左右滑动时首列保留。
 - 选择学校、认证错误码索引长按并滑动 A、B、T、Z，气泡尖端跟随字母，无对应项时不误跳，释放即消失。
 
@@ -235,7 +235,7 @@ PageMotion 正反向位移测试覆盖 1080px、1440px 和取整。检查设置�
 
 - Drawer: compare light/dark at full 80% open; scrim now 20% black; swipe-close and tap-scrim unchanged.
 - Classic: tap the gap above bar and the whole 124dp+system inset blurred region over actionable content; no underlying page click. Verify keyboard shown/hidden and top blur. Tap each 62dp slot outside the 48dp visible pill; correct tab only, no overlap/duplicate feedback. Test with narrow screen and both appearance modes.
-- Daily: the text strip must be between the two top floating buttons, without a duplicate strip below; independently scroll the center viewport and verify both buttons remain reachable. Both nav styles label the second tab 日常. Enter/reselect shows 课程表; click/swipe through five tabs in exact order, no main tab changes. Keep timetable's own horizontal scrolling and nested gestures. At larger fonts or narrow width, scroll header independently and verify edge fades/blur; active underline is 85% of measured text width, with 8sp-equivalent separation. Return from a course detail to the same daily subpage. No school/identity permission bypass, no fabricated data; assignment remains old archive only.
+- Daily: the text strip must be between the two top floating buttons, without a duplicate strip below; independently scroll the center viewport and verify both buttons remain reachable. Both nav styles label the second tab 日常. Enter/reselect shows 课程表; click/swipe through five tabs in exact order, no main tab changes. Keep timetable's own horizontal scrolling and nested gestures. At larger fonts or narrow width, scroll header independently and verify edge fades/blur; active underline is 85% of measured text width, with 8sp-equivalent separation. Return from a course detail to the same daily subpage. No school/identity permission bypass, no fabricated data. Verify assignment sync with and without mobile academic access.
 - Home shortcuts, More, course details, and categories open full-screen with no main nav; visible/system back restores actual opener and its scroll. From Home “查看课表” opens standalone timetable, not the daily root; “全部服务” opens standalone service page. Management and external browser still follow existing rules. Check both styles, interrupted transitions, system back gesture and process restoration.
 - 1.2.1 signed CI success #114; 1.2.2 unit/Lint/build/device results pending.
 
@@ -250,13 +250,14 @@ PageMotion 正反向位移测试覆盖 1080px、1440px 和取整。检查设置�
 
 - Verify cold launch while preferences and identity restore; no old-school data before readiness. Select each school, with and without QQ; QQ does not unlock school services. BUPT public services remain usable before authentication, academic routes show the correct authentication/connection action, TUST and guest never open BUPT business pages or URLs.
 - Verify Home G adapts to guest, selected, recorded identity and connected states; all More entries are filtered by actual school capabilities; restored inaccessible routes show a gate. Real school API behavior still requires account/device testing.
-- Import legacy backup; normal pages must not auto-display it. Explicitly confirm ownership via More, ensure archive badge and independent offline results, no online refresh action on archive pages. Exit view, switch school/identity, reimport or restart: grant expires; original backup remains intact.
+- 升级时检查设置、搜索、功能和我的页面无文件交换入口。用同尾号的两个测试账号分别同步，验证断网冷启动可读取同校同账号结果。断开教务、切换学校或更换账号后确认无法读取之前的缓存。
+- 重新下载已完成文件后模拟断网，验证原文件仍能打开和分享。
 - First authentication must preserve its real caller. Switching accounts/schools resets old business detail stacks; deselect after confirmation returns Home, including from authentication. Declining confirmation does not change school. Verify both themes and actual back gestures.
 - Existing automatic sync, signing, permissions and legal pages retained. Run unit tests, lint, signed release, and device acceptance before release.
 
 # 1.2.0 school deselection acceptance
 
-- Select a supported school, open switch school from overview or auth, select "未选择", confirm any required logout prompt. After successful preference write, close management and show Home root, without reopening the picker. All four tab stacks reset to their roots. QQ account and imported backups are unchanged.
+- Select a supported school, open switch school from overview or auth, select "未选择", confirm any required logout prompt. After successful preference write, close management and show Home root, without reopening the picker. All four tab stacks reset to their roots. The QQ account remains unchanged.
 - Cancelling the confirmation or a failed persistence operation must not navigate Home. Ordinary supported-school changes preserve the original management page.
 - Verify on device after the 1.2.0 build.
 
