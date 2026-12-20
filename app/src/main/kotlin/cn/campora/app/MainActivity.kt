@@ -18,6 +18,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 import cn.campora.app.reminder.*
+import cn.campora.app.widget.CourseWidgetEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
@@ -26,7 +30,7 @@ class MainActivity : ComponentActivity() {
         value?.data?.let { campusVm.schools.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
             val route=value.getStringExtra("destination").orEmpty()
-            if(route in setOf("bus","assignments","exams","schedule") || route.startsWith("course/")) {
+            if(route in setOf("bus","assignments","exams","schedule","my/academic","my/school","my/auth") || route.startsWith("course/")) {
                 campusVm.reminders.target.value=ReminderTarget(route)
             }
             setIntent(Intent(this,MainActivity::class.java))
@@ -112,6 +116,9 @@ class MainActivity : ComponentActivity() {
         campusVm.schools.schoolForeground(true)
         campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { CourseWidgetEngine.tick(applicationContext) }
+        }
     }
     @Deprecated("QQ SDK requires the legacy activity result callback")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
