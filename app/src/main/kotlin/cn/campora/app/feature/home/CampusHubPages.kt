@@ -222,7 +222,7 @@ import cn.campora.app.navigation.BusinessNavigation
         Heading("校园通知", "内置参考通知，非实时列表")
         Spacer(Modifier.height(10.dp))
         if (webAuthenticated) {
-            CampusButton(text = "免密查看学校官方通知") { go("bupt_web/notices") }
+            CampusButton(text = "免密查看学校官方通知") { go("school_web/notices") }
             Spacer(Modifier.height(8.dp))
         }
         External(LocalSchoolProvider.current.noticesUrl, "浏览器打开官方通知", open)

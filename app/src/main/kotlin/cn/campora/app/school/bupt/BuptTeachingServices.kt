@@ -1,0 +1,90 @@
+package cn.campora.app.school.bupt
+
+import android.app.Application
+import android.net.Uri
+import cn.campora.app.school.*
+import cn.campora.app.school.api.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+
+internal class BuptTeachingServices(
+    app: Application,
+    scope: CoroutineScope,
+    schoolStore: SchoolIdentityStore,
+    private val _schoolIdentity: MutableStateFlow<SchoolIdentity?>,
+    private val _schoolSsoCookies: MutableStateFlow<List<PersistedSsoCookie>>,
+    private val _schoolSessionState: MutableStateFlow<String>,
+    generation: () -> Int
+) : TeachingServices {
+    override val schoolId = BuptSchoolProvider.school.id
+    override val academic = MobileAcademicRepository(app, scope)
+    private val assignments = BuptUcloudRepository(app, scope)
+    override val state = assignments.state
+    private val schoolFlow=SchoolLoginFlow()
+    private val teachingCoordinator=TeachingSessionCoordinator(
+        configured={ true },
+        currentIdentity={ _schoolIdentity.value },
+        currentGeneration=generation,
+        currentSsoCookies={ _schoolSsoCookies.value },
+        refreshWithSession={ existing ->
+            if(TeachingCloud.configured && existing.refresh.isNotBlank()) TeachingCloud.refresh(existing) else null
+        },
+        mintFromCookies={ cookies ->
+            val oauth=if(TeachingCloud.configured) schoolFlow.mintFromSavedCookies(cookies) else null
+            if(oauth!=null) {
+                TeachingAuthOutcome(oauth.identity,oauth.session,oauth.ssoCookies)
+            } else {
+                val id=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" }
+                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies) else null
+                if(id!=null && bridged!=null) TeachingAuthOutcome(id,bridged,cookies) else null
+            }
+        },
+        readSavedPassword={ studentId -> withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",studentId) } },
+        loginWithPassword={ studentId,pwd ->
+            schoolFlow.prepare()
+            schoolFlow.login(studentId,pwd).let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
+        },
+        persistSession={ identity,session,cookies ->
+            withContext(Dispatchers.IO) { schoolStore.save(identity,session,cookies) }
+        },
+        onSessionUpdated={ updated,newCookies,label ->
+            if(newCookies!=null) {
+                _schoolSsoCookies.value=newCookies
+                BuptWebSessionBridge.syncCookies(newCookies)
+            }
+            updated?.let { _schoolIdentity.value=it.identity }
+            assignments.updateSession(updated)
+            label?.let { _schoolSessionState.value=it }
+        }
+    )
+
+    override val currentSession get() = teachingCoordinator.currentSession
+    override val configured get() = SchoolCas.configured
+    override fun setSession(session: TeachingSession?) = teachingCoordinator.setSession(session)
+    override fun updateSession(session: TeachingSession?) = assignments.updateSession(session)
+    override fun syncCookies(cookies: List<PersistedSsoCookie>) = BuptWebSessionBridge.syncCookies(cookies)
+    override fun clearUcloudCookies() = BuptWebSessionBridge.clearUcloudCookies()
+    override fun sessionFromUcloudCookies(id: SchoolIdentity, token: String, userId: String) =
+        BuptWebSessionBridge.sessionFromUcloudCookies(id, token, userId)
+    override fun shouldRefresh(expiresAt: Long, now: Long) = shouldRefreshTeachingSession(expiresAt, now)
+    override fun bind(identity: SchoolIdentity, session: TeachingSession?, autoSync: Boolean, onRefreshSession: SessionRefresh) =
+        assignments.bind(identity, session, autoSync, onRefreshSession)
+    override fun sync(refresh: SessionRefresh) = assignments.sync(refresh)
+    override fun loadDetail(assignmentId: String, refresh: SessionRefresh) = assignments.loadDetail(assignmentId, refresh)
+    override fun clear() = assignments.clear()
+    override fun clearLogin() = schoolFlow.clear()
+    override fun clearAll() = BuptWebSessionBridge.clearAll()
+    override fun loginUrl(state: String, renew: Boolean) = SchoolCas.loginUrl(state, renew)
+    override fun matchesCallback(uri: Uri) = SchoolCas.matchesCallback(uri)
+    override suspend fun validate(ticket: String, state: String) = SchoolCas.validate(ticket, state)
+    override suspend fun login(username: String, password: String): TeachingAuthOutcome {
+        schoolFlow.prepare()
+        val result = schoolFlow.login(username, password)
+        return TeachingAuthOutcome(result.identity, result.session, result.ssoCookies)
+    }
+    override suspend fun ensureFreshSession(forceRefresh: Boolean, rejectedAccessToken: String?) =
+        teachingCoordinator.ensureFreshSession(forceRefresh, rejectedAccessToken)
+    override suspend fun refreshExplicitly() = teachingCoordinator.refreshExplicitly()
+}

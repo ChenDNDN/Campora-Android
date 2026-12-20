@@ -38,7 +38,7 @@ class BuptUcloudAndSessionTest {
                     "MobileAcademic.kt",
                     "MobileAcademicModels.kt",
                     "MobileAcademicRepository.kt",
-                    "MobileAcademicPage.kt",
+                    "BuptSchoolProvider.kt", "BuptTeachingServices.kt", "BuptPages.kt", "BusAndMapPages.kt",
                     "BusSchedule.kt",
                     "BusWeekTable.kt"
                 )

@@ -32,11 +32,12 @@ internal object BuptSchoolProvider : SchoolProvider {
     override val channelKey = "daily_channels"
     override val referenceAsset = "school/bupt/campus_reference.json"
     override val slots get() = MobileAcademicModels.slots
+    override val pages get() = BuptPages
     override val webRoutes = mapOf(
-        "bupt_web/ucloud" to "教学云作业",
-        "bupt_web/ucloud_assignment" to "作业详情",
-        "bupt_web/ucloud_home" to "北邮教学云",
-        "bupt_web/notices" to "北邮校园通知"
+        "school_web/ucloud" to "教学云作业",
+        "school_web/ucloud_assignment" to "作业详情",
+        "school_web/ucloud_home" to "北邮教学云",
+        "school_web/notices" to "北邮校园通知"
     )
     override val externalLinks = mapOf(
         "official_academic" to academicPortals.getValue("schedule"),

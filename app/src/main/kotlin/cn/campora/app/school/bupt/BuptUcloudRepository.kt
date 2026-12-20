@@ -61,19 +61,7 @@ internal interface BuptUcloudCacheStore {
     suspend fun clear()
 }
 
-internal data class TeachingAuthOutcome(
-    val identity: SchoolIdentity,
-    val session: TeachingSession?,
-    val ssoCookies: List<PersistedSsoCookie> = emptyList()
-)
 
-internal sealed interface RefreshSchoolSessionOutcome {
-    data class Refreshed(val session: TeachingSession) : RefreshSchoolSessionOutcome
-    data class Recovered(val session: TeachingSession) : RefreshSchoolSessionOutcome
-    data object Expired : RefreshSchoolSessionOutcome
-    data object NetworkError : RefreshSchoolSessionOutcome
-    data object Ignored : RefreshSchoolSessionOutcome
-}
 
 internal class TeachingSessionCoordinator(
     private val configured: () -> Boolean,

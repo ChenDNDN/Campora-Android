@@ -20,6 +20,7 @@ internal interface SchoolProvider {
     val capabilities: Map<String, ServiceKind> get() = emptyMap()
     val academicPortals: Map<String, String> get() = emptyMap()
     val externalLinks: Map<String, String> get() = emptyMap()
+    val pages: cn.campora.app.school.api.SchoolPages? get() = null
     val webRoutes: Map<String, String> get() = emptyMap()
     val supportsMobileAcademic: Boolean get() = false
     val campusKey: String get() = "campus_" + school.id
@@ -105,7 +106,7 @@ internal object CampusBusinessPolicy {
         if(key in setOf("home","services","my")) return AccessGate.OPEN
         if(!context.ready) return AccessGate.LOADING
         if(context.stage==CampusStage.NO_SCHOOL) return AccessGate.SELECT_SCHOOL
-        if(key.startsWith("bupt_web/")) return if(key in context.provider.webRoutes) AccessGate.OPEN else AccessGate.UNSUPPORTED
+        if(key.startsWith("school_web/")) return if(key in context.provider.webRoutes) AccessGate.OPEN else AccessGate.UNSUPPORTED
         val group=BusinessNavigation.groups.firstOrNull { it.route==key }
         if(group!=null) return if(visibleGroups(context,archive).any { it.route==key }) AccessGate.OPEN else AccessGate.UNSUPPORTED
         if(key in setOf("rooms","map","bus","weather") && context.provider.capabilities.containsKey(key) && context.campus.isBlank())

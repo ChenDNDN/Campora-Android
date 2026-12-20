@@ -1,4 +1,6 @@
-package cn.campora.app.feature.home
+package cn.campora.app.school.bupt
+
+import cn.campora.app.feature.home.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,12 +29,6 @@ import org.json.JSONObject
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
 import cn.campora.app.design.*
-import cn.campora.app.school.bupt.BusWeekTable
-import cn.campora.app.school.bupt.busTrips
-import cn.campora.app.school.bupt.formatBusCountdown
-import cn.campora.app.school.bupt.nextBusTrip
-import cn.campora.app.school.bupt.noticeRows
-import cn.campora.app.school.bupt.parseBusMinutes
 
 @Composable internal fun CampusMap(ref: JSONObject, campus: String) {
     var viewing by rememberSaveable(campus) { mutableStateOf(false) }

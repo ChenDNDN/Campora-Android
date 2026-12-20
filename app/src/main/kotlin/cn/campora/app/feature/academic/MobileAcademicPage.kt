@@ -1,4 +1,4 @@
-package cn.campora.app.school.bupt
+package cn.campora.app.feature.academic
 
 import cn.campora.app.school.api.*
 

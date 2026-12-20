@@ -51,8 +51,8 @@ class CampusBusinessTest {
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"official_cloud",false))
         assertEquals(AccessGate.VERIFY_IDENTITY,CampusBusinessPolicy.gate(guest,"assignments",false))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"assignments",false))
-        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"bupt_web/ucloud",false))
-        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.tust,identity.copy(schoolId="tust"),live,campus="tust_binhai"),"bupt_web/ucloud",false))
+        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"school_web/ucloud",false))
+        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.tust,identity.copy(schoolId="tust"),live,campus="tust_binhai"),"school_web/ucloud",false))
         assertEquals(AccessGate.SELECT_CAMPUS,CampusBusinessPolicy.gate(context(campus=""),"rooms",false))
     }
     @Test fun archiveNeverAutoMergesIntoLiveOrLeaksAcrossSchool() {
