@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import cn.campora.app.data.*
 import cn.campora.app.design.*
+import cn.campora.app.widget.CourseWidgetEngine
 import cn.campora.app.feature.academic.*
 import cn.campora.app.feature.account.*
 import cn.campora.app.feature.downloads.*
@@ -69,6 +70,26 @@ import cn.campora.app.school.*
         val options=opt ?: return@LaunchedEffect
         if(!business.ready) return@LaunchedEffect
         vm.reminders.sync(options,business,data)
+    }
+    val widgetContext = LocalContext.current.applicationContext
+    LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,business.mobile.schedule,data) {
+        if(!business.ready) return@LaunchedEffect
+        val hasAcademic = business.provider.supportsMobileAcademic
+        val hasIdentity = hasAcademic && business.identity?.schoolId == business.school.id
+        val connected = hasIdentity && (business.mobile.connected || business.mobile.schedule != null) && data.has("academicSchedule")
+        val keepWhileBusy = hasIdentity && business.mobile.busy && !connected
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                CourseWidgetEngine.sync(
+                    context = widgetContext,
+                    schoolId = business.school.id,
+                    scopeKey = business.scopeKey,
+                    connected = connected,
+                    keepWhileBusy = keepWhileBusy,
+                    data = data
+                )
+            }
+        }
     }
     val reference=remember(business.ready,business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
     LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {

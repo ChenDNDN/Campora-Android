@@ -96,7 +96,7 @@ app/src/main/assets/
 | `res/school/drawable*/` | `school_` | 按 `school_<类型>_<schoolId>` 命名 |
 | `res/ui/xml/` | `ui_ic_` | 自定义 `<glyph>` XML 控件图标，打包进 APK `res/` 但不可直接预览图像 |
 | `res/theme/values*/` | `theme_` | 主题色板令牌与深浅色窗口样式 |
-| `res/system/{raw,xml}/` | `system_` | FileProvider、资源裁剪规则等系统配置 |
+| `res/system/{raw,xml,layout,drawable,values}/` | `system_` | FileProvider、资源裁剪规则与桌面组件元数据/布局/资源 |
 
 ---
 

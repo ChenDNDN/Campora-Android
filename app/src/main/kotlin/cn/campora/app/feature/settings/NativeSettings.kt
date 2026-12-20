@@ -67,6 +67,7 @@ import cn.campora.app.motion.*
 import cn.campora.app.navigation.*
 import cn.campora.app.reminder.*
 import cn.campora.app.school.*
+import cn.campora.app.widget.*
 
 internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
@@ -119,6 +120,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     var updateCheckNote by remember { mutableStateOf("") }
     var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var applyingIcon by remember { mutableStateOf(false) }
+    var widgetConfigTarget by rememberSaveable { mutableStateOf<Int?>(null) }
+    var widgetPinNote by remember { mutableStateOf("") }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val density=LocalDensity.current
@@ -309,6 +312,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
             SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("个性化")},
+            SettingEntry("桌面组件",SettingsGlyphs.classroom,keywords="桌面 小组件 Widget 课程动态 倒计时 透明度 预览"){openSection("桌面组件")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
@@ -610,6 +614,53 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
+                "桌面组件" -> item(key="widgets-list") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        CourseWidgetSettingsList(
+                            panel=panel,
+                            outline=outline,
+                            ink=ink,
+                            muted=muted,
+                            onEditInstance={ id ->
+                                widgetConfigTarget=id
+                                openSection("配置课程动态")
+                            },
+                            onMessage={ widgetPinNote=it }
+                        )
+                        if(widgetPinNote.isNotBlank()) {
+                            CampusHintNote(widgetPinNote, color=muted, modifier=Modifier.padding(horizontal=6.dp))
+                        }
+                    }
+                }
+                "配置课程动态" -> item(key="widget-course-config") {
+                    val ctx=androidx.compose.ui.platform.LocalContext.current
+                    val targetId=widgetConfigTarget
+                    val snapshot=remember(targetId) { CourseWidgetStore.readSnapshot(ctx) }
+                    var draft by remember(targetId) {
+                        mutableStateOf(
+                            if(targetId!=null) CourseWidgetStore.readConfig(ctx, targetId)
+                            else CourseWidgetStore.readDefaultConfig(ctx)
+                        )
+                    }
+                    LaunchedEffect(draft, targetId) {
+                        kotlinx.coroutines.delay(100)
+                        if(targetId!=null) CourseWidgetEngine.renderInstanceNow(ctx, targetId)
+                        else CourseWidgetEngine.renderAllNow(ctx)
+                    }
+                    CourseWidgetConfigContent(
+                        config=draft,
+                        snapshot=snapshot,
+                        panel=panel,
+                        outline=outline,
+                        ink=ink,
+                        muted=muted,
+                        onChange={ next ->
+                            draft=next
+                            if(targetId!=null) CourseWidgetStore.writeConfig(ctx, targetId, next)
+                            else CourseWidgetStore.writeDefaultConfig(ctx, next)
+                        }
+                    )
+                }
                 "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
                 "教务查询" -> item(key="mobile-academic") {
                     val verified=identity

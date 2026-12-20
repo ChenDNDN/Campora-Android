@@ -1,3 +1,22 @@
+# 1.3.35 / 129（课程动态桌面组件首版）
+
+- **原生「课程动态」桌面组件（2×2 / 4×2，`cn.campora.app.widget` / `CourseWidgetProvider` / `CourseWidgetConfigActivity`）**：
+  - 采用零新增依赖的原生 `AppWidgetProvider` + `RemoteViews`（API 31+ `SizeF` 响应式布局），跟随系统圆角、无阴影无描边；
+  - 嵌入系统原生 `Chronometer` 动态倒计时（仅在即将上课 / 正在上课 / 课间且距目标 `<= 90` 分钟时启用）与 `ProgressBar` 课堂进度条（`IN_CLASS` 显示）；
+  - 仅通过 `AlarmManager` 在课程开始/结束、进入倒计时窗口、跨天、进度步进及数据同步时刷新（不依赖动态提醒开关）；
+  - 严格基于真实数据区分正在上课、课间换教室（琥珀胶囊高亮）、下一节课、明日首节、后续排课、当前无待上课程（不虚构假期日期）及未连接教务状态；
+  - 退出学校认证、切换学校或断开教务时通过 `SchoolSessionManager` 回调立即清空组件快照并回到未连接态。
+- **配置与实时预览（`NativeSettings.kt` / `CourseWidgetSettingsUi.kt` / `CourseWidgetConfigActivity.kt`）**：
+  - 「设置 → 桌面组件」列表页提供实时预览、「添加到桌面」（`requestPinAppWidget`）、默认样式与已安装单实例配置入口；桌面长按组件可重新配置（`reconfigurable`），共用同一套 Compose 配置页；
+  - 支持外观（跟随系统 / 浅色 / 深色、背景透明度 `0%–100%`、文字颜色自动 / 浅色 / 深色）、内容（课程进度条、倒计时、明日第一节课）与隐私（隐藏课程名称、隐藏教室位置，自动抑制换教室高亮）；
+  - 点击组件按当前状态直达课程详情（`course/<id>`）、课表（`schedule`）或教务连接（`my/academic`）。
+- **资源与测试**：
+  - 所有组件资源归入 `res/system/`（`system_widget_*`）并同步 `system_keep.xml` 与 `docs/RESOURCES.md`；
+  - 新增 `CourseWidgetLogicTest`（10 组单测覆盖全部状态、换教室、隐私遮罩、时间调度、配置序列化与课表 JSON 提取）。
+  - 真机验证（iQOO 13 / OriginOS 桌面添加、透明度与 Chronometer 倒计时、后台限制及覆盖安装）— **未验证**。
+
+---
+
 # 1.3.34 / 128 · 自动缓存与学校服务隔离
 
 基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/ChenDNDN/Campora-Android/issues/108)、[PR #109](https://github.com/ChenDNDN/Campora-Android/pull/109) 和 [构建及测试](https://github.com/ChenDNDN/Campora-Android/pull/109/checks)。

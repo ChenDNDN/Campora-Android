@@ -14,6 +14,7 @@ import cn.campora.app.feature.home.*
 import cn.campora.app.motion.*
 import cn.campora.app.reminder.*
 import cn.campora.app.school.*
+import cn.campora.app.widget.CourseWidgetEngine
 
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
@@ -26,6 +27,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         downloads.endSchoolSession()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             ReminderEngine.endSession(app)
+            CourseWidgetEngine.endSession(app)
         }
     }
     internal val businessContext get() = schools.businessContext
