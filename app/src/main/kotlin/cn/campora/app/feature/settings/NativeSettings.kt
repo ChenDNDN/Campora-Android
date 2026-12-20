@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.json.JSONObject
 import cn.campora.app.BuildConfig
 import cn.campora.app.data.*
 import cn.campora.app.design.*
@@ -73,8 +72,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
-    data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
-    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
+    mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
+    open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
     motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
     onOpenAuthFlow:()->Unit={},onAccountLoggedOut:()->Unit={}
 ) {
@@ -314,9 +313,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
-            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
-        ),
-        listOf(
             SettingEntry("关于",SettingsGlyphs.info,keywords="版本 检查更新 官网 隐私政策 使用条款 开源许可 帮助"){openSection("关于")}
         )
     )
@@ -330,8 +326,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val displayed=if(query.isBlank()) groups else {
         val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
-            if("导入备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入备份",SettingsGlyphs.download,action=importBackup))
-            if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",SettingsGlyphs.upload,action=exportBackup))
         }
         found+listOf(extra).filter{it.isNotEmpty()}
     }
@@ -575,14 +569,16 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 Text("触觉反馈",Modifier.weight(1f),fontSize=16.sp,color=ink)
                                 CampusToggle(hapticsEnabled)
                             }
-                            SettingsCapsuleDivider()
-                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
-                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
-                                Spacer(Modifier.width(7.dp))
-                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+                            if (dailyChannels.isNotEmpty()) {
+                                SettingsCapsuleDivider()
+                                Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
+                                    .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                    verticalAlignment=Alignment.CenterVertically) {
+                                    Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                    Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
+                                    Spacer(Modifier.width(7.dp))
+                                    Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+                                }
                             }
                         }
                     }
@@ -693,12 +689,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         MobileAcademicPage(vm.schools.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted,
                             school=selectedSchool,hideHeader=sharedSchoolHeader)
                     }
-                }
-                "数据管理" -> item {
-                    SettingsGroup(listOf(
-                        SettingEntry("导入备份",SettingsGlyphs.download,"支持 schemaVersion 1",action=importBackup),
-                        SettingEntry("导出本机备份",SettingsGlyphs.upload,"包含个人数据，请妥善保存",action=exportBackup)
-                    ),panel,outline,ink,muted)
                 }
                 "关于" -> {
                     item(key="about-hero") {

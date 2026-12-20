@@ -21,7 +21,7 @@ class CampusMotionTest {
 
     @Test fun previousSceneUsesActualBackStack() {
         val root=CampusMotionScene("home",CampusMainPage("home",1))
-        val detail=root.copy(page=CampusMainPage("weather",2))
+        val detail=root.copy(page=CampusMainPage("map",2))
         val settings=root.copy(settings=listOf("","常规","外观"))
         assertEquals(root,detail.back(root.page))
         assertEquals(settings.copy(settings=listOf("","常规")),settings.back(null))
@@ -36,7 +36,7 @@ class CampusMotionTest {
 
     @Test fun fadeThroughIsAnExactReverseWithoutContentOverlap() {
         val root=CampusMotionScene("home",CampusMainPage("home",1))
-        val detail=root.copy(page=CampusMainPage("weather",2))
+        val detail=root.copy(page=CampusMainPage("map",2))
         val settings=root.copy(settings=listOf(""))
         val child=settings.copy(settings=listOf("","常规"))
         val pairs=listOf(root to detail,settings to child,root to settings)
@@ -96,7 +96,7 @@ class CampusMotionTest {
             }
         }
         val root=CampusMotionScene("home",CampusMainPage("home",1))
-        val detail=root.copy(page=CampusMainPage("weather",2))
+        val detail=root.copy(page=CampusMainPage("map",2))
         val push=CampusMotionLeg(root,detail)
         val pop=CampusMotionLeg(detail,root)
         val gesture=CampusMotionLeg(detail,root,predictive=true)
@@ -161,13 +161,13 @@ class CampusMotionTest {
     @Test fun tabStacksAreIndependentAndPreviewDoesNotPop() {
         val home=CampusRouteStack(listOf("home"))
         val daily=CampusRouteStack(listOf("schedule"))
-        home.navigate("weather")
+        home.navigate("map")
         home.navigate("notices")
-        assertEquals(CampusMainPage("weather",2),home.previous)
+        assertEquals(CampusMainPage("map",2),home.previous)
         assertEquals("notices",home.page.route)
         assertEquals("schedule",daily.page.route)
         assertTrue(home.popBackStack())
-        assertEquals("weather",home.page.route)
+        assertEquals("map",home.page.route)
         home.reset("home")
         assertNull(home.previous)
     }

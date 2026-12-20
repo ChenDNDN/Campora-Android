@@ -18,7 +18,6 @@ internal object SettingsGlyphs {
     val classroom: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_classroom)
     val map: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_map)
     val bus: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_bus)
-    val exchange: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_exchange)
     val database: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_database)
     val info: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_info)
     val download: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_download)

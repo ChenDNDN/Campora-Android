@@ -8,7 +8,6 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.BufferedReader
-import java.io.File
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -19,34 +18,6 @@ import cn.campora.app.feature.academic.AcademicAssignmentsLogic
 import cn.campora.app.school.*
 
 class BuptUcloudAndSessionTest {
-    @Test fun schoolSpecificKotlinFilesAreSeparatedBySchoolCode() {
-        val buptDir = File("src/main/kotlin/cn/campora/app/school/bupt")
-        val tustDir = File("src/main/kotlin/cn/campora/app/school/tust")
-        assertTrue(buptDir.isDirectory)
-        assertTrue(tustDir.isDirectory)
-        val buptFiles = buptDir.listFiles()?.map { it.name }?.toSet().orEmpty()
-        val tustFiles = tustDir.listFiles()?.map { it.name }?.toSet().orEmpty()
-        assertTrue(
-            buptFiles.containsAll(
-                setOf(
-                    "BuptCas.kt",
-                    "BuptTeachingCloud.kt",
-                    "BuptWebSessionBridge.kt",
-                    "BuptWebViewerPage.kt",
-                    "BuptUcloudClient.kt",
-                    "BuptUcloudRepository.kt",
-                    "MobileAcademic.kt",
-                    "MobileAcademicModels.kt",
-                    "MobileAcademicRepository.kt",
-                    "BuptSchoolProvider.kt", "BuptTeachingServices.kt", "BuptPages.kt", "BusAndMapPages.kt",
-                    "BusSchedule.kt",
-                    "BusWeekTable.kt"
-                )
-            )
-        )
-        assertEquals(setOf("TustLogin.kt", "TustChallenge.kt", "TustRedirectPolicy.kt", "TustSchoolProvider.kt", "TustDiagnostics.kt"), tustFiles)
-    }
-
     @Test fun webSessionBridgeAllowsOnlyBuptHostsAndFormatsCookies() {
         assertTrue(BuptWebSessionBridge.isAllowedHost("bupt.edu.cn"))
         assertTrue(BuptWebSessionBridge.isAllowedHost("auth.bupt.edu.cn"))

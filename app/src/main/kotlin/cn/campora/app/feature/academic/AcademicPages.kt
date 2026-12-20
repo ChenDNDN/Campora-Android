@@ -60,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,27 +93,13 @@ import cn.campora.app.feature.home.campusName
 import cn.campora.app.feature.home.today
 import cn.campora.app.navigation.BusinessNavigation
 
+internal fun visibleCourses(data: JSONObject, week: Int): List<JSONObject> =
+    data.optJSONObject("academicSchedule")?.optJSONArray("courses").objects()
+        .filter { week in it.optJSONArray("weeks").ints() }
+        .sortedWith(compareBy({ it.optInt("day") }, { it.optInt("startSlot") }))
+
 private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 
-internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>, Int> {
-    val s = data.optJSONObject("academicSchedule")
-    val deleted = data.optJSONArray("academicDeletions").objects()
-    val owner = s?.text("accountKey").orEmpty().ifBlank { "legacy:${s?.text("accountLabel")}|${s?.text("fetchedAt")}" }
-    fun arrayEquals(raw: String, expected: List<String>): Boolean = runCatching {
-        val a = JSONArray(raw)
-        a.length() == expected.size && expected.indices.all { a.getString(it) == expected[it] }
-    }.getOrDefault(false)
-    val rules = deleted.filter { arrayEquals(it.text("scope"), listOf(owner, s?.text("termId").orEmpty(), s?.text("termStart").orEmpty())) }
-    val courses = s?.optJSONArray("courses").objects().filter { c ->
-        val meeting = "${c.optInt("day")}|${c.optInt("startSlot")}|${c.optInt("endSlot")}"
-        week in c.optJSONArray("weeks").ints() && rules.none { r ->
-            val group = c.text("courseKey")
-            val same = if (group.isNotBlank()) r.text("course") == group else arrayEquals(r.text("course"), listOf(c.text("name"), c.text("teacher")))
-            same && (r.optInt("week", -1) == 0 || r.optInt("week", -1) == week && r.text("meeting") == meeting)
-        }
-    }.sortedWith(compareBy({ it.optInt("day") }, { it.optInt("startSlot") }))
-    return courses to rules.size
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun Schedule(data: JSONObject, open: (String) -> Unit, go: (String) -> Unit) {
@@ -134,7 +119,7 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
     var daily by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
     var dueSheetOpen by remember { mutableStateOf(false) }
-    val (courses, ruleCount) = visibleCourses(data, activeWeek)
+    val courses = visibleCourses(data, activeWeek)
     val targetDate = if (daily && start != null) {
         AcademicLogic.courseDate(start, activeWeek, day)
     } else {
@@ -267,10 +252,9 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
                 val live = s.optBoolean("mobileLive")
                 val fetched = s.text("fetchedAt").ifBlank { "未提供" }
                 val meta = buildList {
-                    add(if (live) "学校移动教务 · 已查询" else "离线备份课表")
+                    add(if (live) "学校移动教务 · 已查询" else "上次同步")
                     if (s.text("termId").isNotBlank()) add(s.text("termId"))
                     add("获取时间：$fetched")
-                    if (ruleCount > 0) add("含 ${ruleCount} 条隐藏规则")
                 }.joinToString(" · ")
                 CampusHintNote(
                     text = "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",

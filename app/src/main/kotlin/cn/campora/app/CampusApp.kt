@@ -7,8 +7,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
@@ -117,26 +115,18 @@ import cn.campora.app.school.*
     val business by vm.businessContext.collectAsStateWithLifecycle()
     val school=business.school
     val schoolCampus=business.campus
-    val backupData by vm.data.collectAsStateWithLifecycle()
     val rawReference by vm.reference.collectAsStateWithLifecycle()
-    val hasArchive=remember(backupData) { CampusBusinessPolicy.hasArchive(backupData) }
-    // Never restore an archive grant across a process, school/account change or a replaced backup.
-    var archiveGranted by remember(business.scopeKey,backupData) { mutableStateOf(false) }
-    var archivePrompt by remember(business.scopeKey,backupData) { mutableStateOf(false) }
-    val archive=business.ready && archiveGranted && business.provider.supportsArchive && hasArchive
     val schoolSsoCookies by vm.schools.schoolSsoCookies.collectAsStateWithLifecycle()
     val campus=schoolCampus
-    val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
+    val data=remember(business) { CampusBusinessPolicy.data(business) }
     val opt by vm.reminders.options.collectAsStateWithLifecycle()
     val revision by vm.reminders.revision.collectAsStateWithLifecycle()
-    LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,archive,data) {
+    LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,data) {
         val options=opt ?: return@LaunchedEffect
         if(!business.ready) return@LaunchedEffect
-        if(!archive && options.useArchive) {
-            vm.reminders.options.value=options.copy(useArchive=false)
-        } else vm.reminders.sync(options,business,data,archive)
+        vm.reminders.sync(options,business,data)
     }
-    val reference=remember(business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
+    val reference=remember(business.ready,business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
     LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {
         if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null)
             vm.schools.mobileAcademic.ensureCampus(campus)
@@ -158,7 +148,7 @@ import cn.campora.app.school.*
     }
     val showOnboarding=!onboardingDismissed && qqState.ready && ((onboardingSeen==false && qqState.profile==null) || onboardingQqSuccessHold)
     var authOverlayOpen by rememberSaveable { mutableStateOf(false) }
-    val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
     val scheduleNav=rememberCampusRouteStack("schedule")
@@ -254,12 +244,10 @@ import cn.campora.app.school.*
     val toast = remember { CampusToastController() }
     val currentToast by toast.current.collectAsStateWithLifecycle()
     var confirmClearDownloads by remember { mutableStateOf(false) }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> vm.finishExport(uri) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast.show("无法打开外部链接", isError = true) } }
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
-    val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN
-    var sheetCourseId by remember(business.scopeKey,archive,canViewCourse) { mutableStateOf<String?>(null) }
+    val canViewCourse=CampusBusinessPolicy.gate(business,"schedule")==AccessGate.OPEN
+    var sheetCourseId by remember(business.scopeKey,canViewCourse) { mutableStateOf<String?>(null) }
     var webAssignmentId by rememberSaveable { mutableStateOf("") }
     fun go(key:String) {
         if(key.startsWith("course/")) {
@@ -272,20 +260,8 @@ import cn.campora.app.school.*
             } else go("schedule")
             return
         }
-        if(!business.ready && (key.startsWith("my/") || key=="archive")) {
+        if(!business.ready && (key.startsWith("my/"))) {
             toast.show("正在恢复学校状态，请稍后")
-            return
-        }
-        if(key=="archive") {
-            if(!business.provider.supportsArchive) {
-                toast.show("当前学校暂不支持离线备份", isError = true)
-            } else if(!hasArchive) {
-                go("settings/data")
-            } else archivePrompt=true
-            return
-        }
-        if(key=="archive/exit") {
-            archiveGranted=false
             return
         }
         if(key=="scanner") {
@@ -321,7 +297,7 @@ import cn.campora.app.school.*
         }
         val external=BusinessNavigation.external(key, business.provider)
         if(external!=null) {
-            if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) {
+            if(CampusBusinessPolicy.gate(business,key)==AccessGate.OPEN) {
                 if(key=="official_cloud" && business.provider.webRoutes.isNotEmpty() && business.identity!=null) {
                     val target="school_web/ucloud_home"
                     if(CampusNavigationPolicy.shouldPush(route,target)) {
@@ -377,10 +353,10 @@ import cn.campora.app.school.*
         settleDrawer(false)
         exitSettings()
     }
-    var previousScope by remember { mutableStateOf<Pair<Pair<String,String?>,Boolean>?>(null) }
-    LaunchedEffect(business.ready,business.scopeKey,archive) {
+    var previousScope by remember { mutableStateOf<Pair<String,String?>?>(null) }
+    LaunchedEffect(business.ready,business.scopeKey) {
         if(!business.ready) return@LaunchedEffect
-        val next=business.scopeKey to archive
+        val next=business.scopeKey
         val previous=previousScope
         previousScope=next
         if(previous==null) {
@@ -388,24 +364,19 @@ import cn.campora.app.school.*
             resetBusinessStacks()
             if(business.school.id=="none") activeTab="home"
         } else if(previous!=next) {
-            if(CampusNavigationPolicy.requiresReset(previous.first,next.first,previous.second,next.second)) resetBusinessStacks()
+            if(CampusNavigationPolicy.requiresReset(previous,next)) resetBusinessStacks()
             else { vm.pageScrollMemory.clear();scopeGeneration++ }
-            if(previous.first.first!="none" && business.school.id=="none") {
+            if(previous.first!="none" && business.school.id=="none") {
                 activeTab="home"
                 exitSettings()
             }
         }
     }
     val target by vm.reminders.target.collectAsStateWithLifecycle()
-    LaunchedEffect(target,business.ready,previousScope,hasArchive,archive) {
+    LaunchedEffect(target,business.ready,previousScope) {
         val request=target ?: return@LaunchedEffect
         if(!business.ready || previousScope==null) return@LaunchedEffect
         sheetCourseId=null
-        if(request.archive && !archive) {
-            if(hasArchive && business.provider.supportsArchive) archivePrompt=true
-            else vm.reminders.target.value=null
-            return@LaunchedEffect
-        }
         vm.reminders.target.value=null
         settingsOpen=false
         scannerOpen=false
@@ -439,7 +410,7 @@ import cn.campora.app.school.*
             }) else null
         )
     }
-    val downloadHandler = remember(vm) { CampusDownloadHandler(vm.downloads) }
+    val downloadHandler = remember(vm, business.scopeKey, vm.downloads.sessionGeneration) { CampusDownloadHandler(vm.downloads) }
     CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
@@ -576,7 +547,7 @@ import cn.campora.app.school.*
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
                                         CampusPageHeaderBackdrop(headerHeight) {
                                             if(root && tab=="home" && tab==activeTab) {
-                                                HomeFloatingHeaderTitle(data,business,archive)
+                                                HomeFloatingHeaderTitle(data,business)
                                             }
                                             if(daily && tab==activeTab && dailyChannels.isNotEmpty()) {
                                                 DailyTabStrip(
@@ -623,7 +594,6 @@ import cn.campora.app.school.*
                             data = data,
                             reference = reference,
                             context = business,
-                            archive = archive,
                             go = { goLatest(it) },
                             cloudNotices = cloudMeta.visibleNotices,
                             onDismissNotice = vm.cloud::dismissNotice,
@@ -634,9 +604,9 @@ import cn.campora.app.school.*
                         key(dailyVisit) {
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
                                 if (dailyChannels.isEmpty()) {
-                                    GatedBusiness(business, "schedule", archive, goLatest) {}
+                                    EmptyDailyPage(business, goLatest)
                                 } else DailyPager(dailyPager, dailyChannels) { dailyRoute ->
-                                    AcademicDestination(dailyRoute, business, archive, data, reference,
+                                    AcademicDestination(dailyRoute, business, data, reference,
                                         vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                                 }
                             }
@@ -644,13 +614,13 @@ import cn.campora.app.school.*
                     }
                     listOf("schedule/detail", "grades", "exams", "assignments", "rooms", "map", "bus").forEach { dailyRoute ->
                         campusPage(dailyRoute) {
-                            AcademicDestination(dailyRoute, business, archive, data, reference,
+                            AcademicDestination(dailyRoute, business, data, reference,
                                         vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                         }
                     }
                     business.provider.webRoutes.keys.forEach { webRoute ->
                         campusPage(webRoute) {
-                            GatedBusiness(business,webRoute,archive,{goLatest(it)}) {
+                            GatedBusiness(business,webRoute,{goLatest(it)}) {
                                 business.provider.pages?.WebPage(
                                     webRoute, webAssignmentId, schoolSsoCookies, vm.schools, ::open,
                                     downloadHandler::webDownloadHandler
@@ -659,20 +629,18 @@ import cn.campora.app.school.*
                         }
                     }
 
-                    campusPage("services") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
-                    campusPage("services/detail") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
-                    campusPage("my") { MyPage(qqState.profile,business,archive,{ goLatest(it) }) }
-                    campusPage("weather") { GatedBusiness(business,"weather",archive,{goLatest(it)}) { Weather(data,campus) } }
-                    campusPage("notices") { GatedBusiness(business,"notices",archive,{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},business.provider.webRoutes.isNotEmpty() && business.identity!=null) } }
+                    campusPage("services") { MorePage(business,{ goLatest(it) }) }
+                    campusPage("services/detail") { MorePage(business,{ goLatest(it) }) }
+                    campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) }) }
+                    campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},business.provider.webRoutes.isNotEmpty() && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) {
-                            GatedBusiness(business,group.route,archive,{goLatest(it)}) {
-                                val available=CampusBusinessPolicy.visibleGroups(business,archive).firstOrNull { it.route==group.route }
+                            GatedBusiness(business,group.route,{goLatest(it)}) {
+                                val available=CampusBusinessPolicy.visibleGroups(business).firstOrNull { it.route==group.route }
                                 if(available!=null) BusinessCategory(available,{goLatest(it)},business.provider.webRoutes.isNotEmpty() && business.identity!=null)
                             }
                         }
                     }
-                    campusPage("posts") { GatedBusiness(business,"posts",archive,{goLatest(it)}) { PersonalRecords(data,"posts") } }
                                     }
                                 }
                             }
@@ -759,9 +727,8 @@ import cn.campora.app.school.*
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
-                    NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
-                        {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        { if (vm.prepareExport(archive)) export.launch("Campora-备份-${today()}.json") },::open,::exitSettings,
+                    NativeSettings(mode,campus,appIcon,hapticsEnabled,vm,
+                        ::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
                         onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},
@@ -812,16 +779,6 @@ import cn.campora.app.school.*
         if(dailyChannelSheetOpen && dailyChannels.isNotEmpty()) {
             DailyChannelSheet(business.provider.channels,dailyChannels,vm::setDailyChannels) { dailyChannelSheetOpen=false }
         }
-        if(archivePrompt) SchoolConfirmationCard(
-            title="浏览备份文件？",
-            message="备份文件将单独展示，不会覆盖你当前的课表与成绩；随时可退出返回日常数据。",
-            confirmLabel="查看备份",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
-            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
-            onDismiss={archivePrompt=false;vm.reminders.target.value=null},onConfirm={archivePrompt=false;archiveGranted=true})
-        if(pending!=null) SchoolConfirmationCard(title="导入这份备份？",message="导入后将替换之前保存的备份文件，不会影响你当前的教务数据；请确认这是你本人导出的 Campora 备份。",
-            confirmLabel="确认导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
-            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
-            onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
         if(onboardingActive) {
             Box(
                 Modifier.fillMaxSize()

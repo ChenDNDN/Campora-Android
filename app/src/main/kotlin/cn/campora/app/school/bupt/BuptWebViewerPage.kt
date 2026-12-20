@@ -133,6 +133,7 @@ import cn.campora.app.school.*
         onDispose {
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
+            webViewRef?.setDownloadListener(null)
             webViewRef?.stopLoading()
             webViewRef?.destroy()
             webViewRef = null
@@ -313,6 +314,7 @@ import cn.campora.app.school.*
                                     onUcloudSessionCaptured?.invoke(immediate.first, immediate.second)
                                 } else {
                                     view?.postDelayed({
+                                        if (view !== webViewRef || !view.isAttachedToWindow) return@postDelayed
                                         BuptWebSessionBridge.extractUcloudCookies()?.let { (token, uuid) ->
                                             onUcloudSessionCaptured?.invoke(token, uuid)
                                         }

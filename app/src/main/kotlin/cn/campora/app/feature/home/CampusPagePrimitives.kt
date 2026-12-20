@@ -52,8 +52,6 @@ import cn.campora.app.design.campusClickable
 import cn.campora.app.motion.rememberCampusListState
 
 internal val LocalSchoolProvider = staticCompositionLocalOf<SchoolProvider> { SchoolProviders.resolve("none") }
-internal val LocalArchiveViewing = staticCompositionLocalOf { false }
-internal val LocalArchiveExit = staticCompositionLocalOf<() -> Unit> { {} }
 
 internal fun campusName(value: String): String =
     cn.campora.app.school.registry.SchoolRegistry.forCampus(value)?.school?.campuses
@@ -65,15 +63,8 @@ internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     verticalSpacing: Dp = 12.dp,
     content: LazyListScope.() -> Unit
 ) {
-    val archive = LocalArchiveViewing.current
-    val exit = LocalArchiveExit.current
     val padding = PaddingValues(start = 20.dp, end = 20.dp, top = LocalPageTop.current, bottom = LocalPageBottom.current)
     LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(verticalSpacing)) {
-        if (archive) item(key = "archive-scope-notice") {
-            Box(Modifier.padding(bottom = if (verticalSpacing == 0.dp) 12.dp else 0.dp)) {
-                Panel { Line("离线备份", "未验证所属账号 · 退出查看", { exit() }) }
-            }
-        }
         content()
     }
 }
@@ -171,9 +162,9 @@ internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable internal fun CacheNotice(s: JSONObject?, route: String, open: (String) -> Unit) {
     Panel {
         val live = s?.optBoolean("mobileLive") == true
-        Text(if (live) "学校移动教务 · 已查询" else if (s == null) "尚未获取数据" else "离线备份 · 未认证", fontWeight = FontWeight.SemiBold)
+        Text(if (live) "学校移动教务 · 已查询" else if (s == null) "尚未获取数据" else "上次同步", fontWeight = FontWeight.SemiBold)
         Text(
-            if (s == null) "可在我的 › 学校 › 教务查询连接并同步，或导入本人离线备份。"
+            if (s == null) "可在我的 › 学校 › 教务查询连接并同步。"
             else "获取时间：" + s.text("fetchedAt").ifBlank { "未提供" } + "。请以学校官方系统为准。",
             fontSize = 13.sp
         )

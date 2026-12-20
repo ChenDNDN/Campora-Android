@@ -5,64 +5,18 @@ import cn.campora.app.school.api.*
 import cn.campora.app.*
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import cn.campora.app.data.*
 import cn.campora.app.feature.home.*
 import cn.campora.app.school.*
 
 
-private data class MobileStoredSession(val token:String?,val password:String?,val autoRefresh:Boolean)
-private class MobileTokenStore(context:Context) {
-    private val prefs=context.getSharedPreferences("mobile_academic_private_v1",Context.MODE_PRIVATE)
-    private val alias="campus_mobile_academic_v1"
-    private fun key():SecretKey {
-        val ks=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(alias,null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
-            generateKey()
-        }
-    }
-    fun save(account:String,token:String?,password:String?,autoRefresh:Boolean) {
-        require(token==null || validMobileToken(token))
-        require(password==null || password.length in 1..1024)
-        val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key())
-        val json=JSONObject().put("account",account).put("autoRefresh",autoRefresh)
-        token?.let { json.put("token",it) }
-        password?.let { json.put("password",it) }
-        val bytes=c.doFinal(json.toString().toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("iv",Base64.encodeToString(c.iv,Base64.NO_WRAP))
-            .putString("session",Base64.encodeToString(bytes,Base64.NO_WRAP)).commit())
-    }
-    fun read(account:String):MobileStoredSession? {
-        val bytes=prefs.getString("session",null)?:return null
-        val iv=prefs.getString("iv",null)?:return null
-        val c=Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)))
-        val j=JSONObject(String(c.doFinal(Base64.decode(bytes,Base64.NO_WRAP)),Charsets.UTF_8))
-        if(j.text("account")!=account) { clear();return null }
-        return MobileStoredSession(j.text("token").takeIf(::validMobileToken),j.text("password").takeIf { it.isNotEmpty() && it.length<=1024 },j.optBoolean("autoRefresh",true))
-    }
-    fun clear() { check(prefs.edit().clear().commit()) }
-}
-
 /** Account-bound session. Password is stored only after explicit opt-in and successful login. */
 internal class MobileAcademicRepository(context:Context,private val scope:CoroutineScope) : AcademicProvider {
-    private val store=MobileTokenStore(context)
+    private val store=MobileAcademicStore(context)
     private val lock=Mutex()
     private var api=MobileAcademic()
     private var job:Job?=null
@@ -88,8 +42,14 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         if(account==null) return
         execute {
             previous?.join()
-            val saved=withContext(Dispatchers.IO) { lock.withLock { store.read(account) } }
-            if(saved!=null) {
+            val (saved, results) = withContext(Dispatchers.IO) {
+                lock.withLock {
+                    val saved = store.read(account)
+                    saved to runCatching { store.readResults(account) }.getOrNull()
+                }
+            }
+            if (results != null) _state.value = results.copy(busy = true)
+            if (saved != null) {
                 savedSecret=saved.password
                 saved.token?.let(api::restore)
                 _state.value=_state.value.copy(connected=api.connected,savedPassword=saved.password!=null,autoRefresh=saved.autoRefresh)
@@ -100,6 +60,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     private fun execute(block:suspend ()->Unit) {
         if(_state.value.busy || _state.value.account==null) return
         val g=generation
+        val previousResults = _state.value
         _state.value=_state.value.copy(busy=true,status="刷新中")
         job=scope.launch {
             try { block() }
@@ -118,7 +79,24 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             }
             catch(e:Exception) { if(g==generation) _state.value=_state.value.copy(status=mobileErrorStatus(e)) }
             finally {
-                if(g==generation) _state.value=_state.value.copy(busy=false,connected=api.connected,activeQueries=emptySet())
+                if (g == generation) {
+                    val current = _state.value
+                    val changed = current.schedule !== previousResults.schedule || current.exams !== previousResults.exams ||
+                        current.grades !== previousResults.grades || current.rooms !== previousResults.rooms ||
+                        current.examReports !== previousResults.examReports
+                    if (changed && current.completedQueries.isNotEmpty()) {
+                        try {
+                            withContext(Dispatchers.IO) { lock.withLock { store.saveResults(current) } }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            if (g == generation) _state.value = current.copy(status = "本机缓存保存失败")
+                        }
+                    }
+                    if (g == generation) _state.value = _state.value.copy(
+                        busy = false, connected = api.connected, activeQueries = emptySet()
+                    )
+                }
             }
         }
     }
@@ -314,5 +292,3 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         }
     }
 }
-
-

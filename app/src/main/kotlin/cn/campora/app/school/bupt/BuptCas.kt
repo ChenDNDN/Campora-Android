@@ -36,7 +36,7 @@ internal object SchoolCas {
         .apply { if (renew) addQueryParameter("renew", "true") }.build().toString()
 
     // Parse only attributes in the authenticated success element. Never read
-    // names from the redirect, imported backups or unauthenticated HTML.
+    // names from the redirect, or unauthenticated HTML.
     fun parse(xml: ByteArray, now: Long): SchoolIdentity {
         require(xml.size <= 65536) { "BUPT-CAS-03: 响应超出大小限制" }
         val content = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)

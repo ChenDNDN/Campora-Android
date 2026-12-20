@@ -18,7 +18,7 @@ internal class SchoolSessionManager(
     private val viewModelScope: CoroutineScope,
     private val repo: CampusRepository,
     qqAccount: QqAccountRepository,
-    private val invalidateSession: () -> Unit
+    private val invalidateSession: suspend () -> Unit
 ) {
     internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.none)
     private val schoolStore=SchoolIdentityStore(app)
@@ -120,6 +120,7 @@ internal class SchoolSessionManager(
                 val identity=outcome.identity
                 check(identity.schoolId == selectedSchool.value.id)
                 val session=outcome.session
+                if (_schoolIdentity.value?.studentId?.let { it != identity.studentId } == true) invalidateSession()
                 val ssoCookies=outcome.ssoCookies
                 if(gen!=schoolGeneration) return@launch
                 try {
@@ -207,7 +208,14 @@ internal class SchoolSessionManager(
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
         teaching.loadDetail(assignmentId,::ensureFreshTeachingSession)
     }
-    internal fun captureAssignmentsCookies(token:String,userId:String) {
+    internal fun assignmentCookieReceiver(): (String, String) -> Unit {
+        val source = schoolGeneration
+        return { token, userId ->
+            if (source == schoolGeneration && !_schoolBusy.value) captureAssignmentsCookies(token, userId)
+        }
+    }
+
+    private fun captureAssignmentsCookies(token:String,userId:String) {
         val id=_schoolIdentity.value?.takeIf { it.schoolId==teaching.schoolId } ?: return
         val session=teaching.sessionFromUcloudCookies(id,token,userId) ?: return
         val existing=teaching.currentSession
@@ -395,9 +403,10 @@ internal class SchoolSessionManager(
         if (_schoolBusy.value) return
         _schoolBusy.value = true
         ++schoolGeneration
-        invalidateSession()
+        schoolContextReady.value = false
         viewModelScope.launch {
             try {
+                invalidateSession()
                 mobileAcademic.disconnect(clearIdentity = true)
                 teaching.clear()
                 teaching.clearAll()
@@ -419,6 +428,7 @@ internal class SchoolSessionManager(
             } catch (_: Exception) {
                 _schoolStatus.value = if (nextSchool == null) "清除失败，请重试。" else "切换学校失败，请重试。"
             } finally {
+                schoolContextReady.value = true
                 _schoolBusy.value = false
             }
         }

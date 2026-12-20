@@ -331,7 +331,7 @@ import cn.campora.app.motion.CampusMorphPair
                     Text(
                         when {
                             snapshot == null && online -> "点击右上角刷新按钮从学校移动教务获取"
-                            snapshot == null -> "连接移动教务或导入离线备份后在此查看"
+                            snapshot == null -> "连接移动教务后在此查看"
                             hasAnyPeriod && (upcomingOnly || avoidBusy) -> "可关闭「仅看当前起」或「避开我有课」查看全天时段"
                             else -> "请以学校官方教务系统实时安排为准"
                         },
@@ -484,7 +484,7 @@ import cn.campora.app.motion.CampusMorphPair
         item(key = "rooms-footer") {
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOf(
-                if (online) "学校移动教务" else "离线参考数据",
+                if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "上次同步",
                 campusName(selectedCampus),
                 "获取时间：$fetched"
             ).joinToString(" · ")

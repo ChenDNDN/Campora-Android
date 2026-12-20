@@ -63,7 +63,6 @@ class SchoolBoundaryTest {
         assertEquals(listOf("bus", "schedule"), DailyChannelPolicy.forSchool("bus,schedule", bupt).map { it.route })
         for (provider in listOf(unknown, tust)) {
             assertTrue(DailyChannelPolicy.forSchool("bus,schedule", provider).isEmpty())
-            assertFalse(provider.supportsArchive)
             assertTrue(provider.attachmentUrl("42").isEmpty())
         }
     }

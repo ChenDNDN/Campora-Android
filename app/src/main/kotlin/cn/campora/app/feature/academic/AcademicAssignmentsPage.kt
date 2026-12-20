@@ -352,7 +352,7 @@ import cn.campora.app.motion.CampusMorphPair
                         Text(
                             when {
                                 ucloud != null -> "点击右上角刷新按钮同步全部课程作业，或打开教学云网页"
-                                else -> "完成学校认证或导入离线备份后在此查看作业"
+                                else -> "完成学校认证后在此查看作业"
                             },
                             fontSize = 13.sp,
                             color = muted,
@@ -472,7 +472,7 @@ import cn.campora.app.motion.CampusMorphPair
                                     val bodyText = liveDetail?.content?.takeIf { it.isNotBlank() }
                                         ?: row.text("content").ifBlank {
                                             if (ucloud != null) "暂无文字要求，可点击下方直达教学云原页"
-                                            else "离线备份中未提供文字详情"
+                                            else "暂无文字详情"
                                         }
                                     SelectionContainer {
                                         Text(bodyText, fontSize = 13.5.sp, lineHeight = 20.sp, color = muted)
@@ -551,7 +551,7 @@ import cn.campora.app.motion.CampusMorphPair
         item(key = "assignments-footer") {
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOfNotNull(
-                if (ucloud != null) "教学云" else "离线备份作业",
+                if (ucloud != null) "教学云" else "上次同步",
                 if (ucloud != null && ucloud.courses.isNotEmpty()) "${ucloud.courses.size} 门课程" else null,
                 "获取时间：$fetched"
             ).joinToString(" · ")

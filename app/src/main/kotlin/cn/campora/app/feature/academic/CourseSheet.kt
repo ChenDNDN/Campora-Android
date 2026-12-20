@@ -147,7 +147,7 @@ internal object CourseSheetInfo {
                             CourseField(SettingsGlyphs.clock, "周次", CourseSheetInfo.weeks(course.optJSONArray("weeks").ints()))
                         }
                         Text(
-                            if (schedule?.optBoolean("mobileLive") == true) "学校查询" else "离线备份",
+                            if (schedule?.optBoolean("mobileLive") == true) "学校查询" else "上次同步",
                             fontSize = 12.sp,
                             color = colors.onSurfaceVariant
                         )

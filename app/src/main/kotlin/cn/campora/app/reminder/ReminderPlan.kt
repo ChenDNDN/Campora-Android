@@ -16,17 +16,17 @@ internal data class ReminderOptions(
     val enabled:Boolean=false,val before:Boolean=true,val lead:Int=15,
     val live:Boolean=true,val progress:Boolean=true,val breaks:Boolean=true,
     val exams:Boolean=false,val homework:Boolean=false,val bus:Boolean=false,
-    val quiet:Boolean=true,val privateLock:Boolean=true,val useArchive:Boolean=false
+    val quiet:Boolean=true,val privateLock:Boolean=true
 ) {
     fun json()=JSONObject().put("enabled",enabled).put("before",before).put("lead",lead)
         .put("live",live).put("progress",progress).put("breaks",breaks)
         .put("exams",exams).put("homework",homework).put("bus",bus)
-        .put("quiet",quiet).put("private",privateLock).put("archive",useArchive).toString()
+        .put("quiet",quiet).put("private",privateLock).toString()
     companion object {
         fun read(o:JSONObject)=ReminderOptions(o.optBoolean("enabled"),o.optBoolean("before",true),
             o.optInt("lead",15).coerceIn(1,60),o.optBoolean("live",true),o.optBoolean("progress",true),
             o.optBoolean("breaks",true),o.optBoolean("exams"),o.optBoolean("homework"),o.optBoolean("bus"),
-            o.optBoolean("quiet",true),o.optBoolean("private",true),o.optBoolean("archive"))
+            o.optBoolean("quiet",true),o.optBoolean("private",true))
     }
 }
 
@@ -73,7 +73,7 @@ internal object ReminderPlan {
         val monday=runCatching { LocalDate.parse(s.text("termStart")) }.getOrNull() ?: return emptyList()
         if(monday.dayOfWeek!=DayOfWeek.MONDAY) return emptyList()
         return (1..s.optInt("weeks").coerceIn(0,32)).flatMap { week ->
-            visibleCourses(data,week).first.mapNotNull { row ->
+            visibleCourses(data,week).mapNotNull { row ->
                 runCatching {
                     val day=AcademicLogic.courseDate(monday,week,row.getInt("day"))
                     val start=epoch(day,LocalTime.parse(row.text("start")))

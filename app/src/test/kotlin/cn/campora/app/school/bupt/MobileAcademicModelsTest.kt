@@ -63,12 +63,27 @@ class MobileAcademicModelsTest {
         val placeholder = MobileAcademicModels.rooms(JSONArray("""[{"CLASSROOMS":{"array":false}}]"""), "shahe")
         assertEquals(0, placeholder.getJSONArray("periods").length())
     }
-    @Test fun liveProjectionIsAccountScopedAndDoesNotChangeBackup() {
-        val backup=JSONObject().put("nickname","同学")
+    @Test fun cachedResultsNeverRestoreSessionOrCrossAccounts() {
+        val data = JSONObject().put("mobileLive", true).put("marker", "test")
+        val state = MobileAcademicState(account = "1111234", connected = true, savedPassword = true,
+            schedule = data, grades = data, exams = data, rooms = mapOf("shahe" to data),
+            terms = listOf("T1"), examReports = mapOf("T1" to data))
+        val stored = MobileAcademicCache.encode(state)
+        val restored = requireNotNull(MobileAcademicCache.restore(JSONObject(stored.toString()), "1111234"))
+        assertFalse(restored.connected || restored.savedPassword)
+        assertTrue(restored.schedule?.optBoolean("mobileLive") == false)
+        assertTrue(restored.hasResult("rooms", "shahe"))
+        assertFalse(restored.hasResult("rooms", "xitucheng"))
+        assertEquals("test", restored.examReports["T1"]?.getString("marker"))
+        assertTrue(data.getBoolean("mobileLive"))
+        assertTrue(MobileAcademicCache.restore(stored, "2221234") == null)
+        assertTrue(MobileAcademicCache.restore(stored.put("school", "other"), "1111234") == null)
+    }
+
+    @Test fun liveProjectionIsAccountScoped() {
         val identity=SchoolIdentity("123456","测试",1,"bupt")
         val state=MobileAcademicState(account="123456",connected=true,schedule=JSONObject().put("mobileLive",true))
         assertTrue(scopedAcademicData(state,"bupt",identity,"shahe").has("academicSchedule"))
-        assertFalse(backup.has("academicSchedule"))
         assertFalse(scopedAcademicData(state,"tust",identity,"shahe").has("academicSchedule"))
         assertFalse(scopedAcademicData(state,"bupt",identity.copy(studentId="654321"),"shahe").has("academicSchedule"))
     }

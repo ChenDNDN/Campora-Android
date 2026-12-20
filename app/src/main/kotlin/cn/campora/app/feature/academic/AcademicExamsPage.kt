@@ -275,7 +275,7 @@ internal object AcademicExamsLogic {
                             color = ink
                         )
                         Text(
-                            if (online) "点击右上角刷新按钮从学校移动教务重新同步" else "完成教务连接或导入备份后在此展示考试日程",
+                            if (online) "点击右上角刷新按钮从学校移动教务重新同步" else "连接移动教务后在此展示考试日程",
                             fontSize = 13.sp,
                             color = muted
                         )
@@ -353,7 +353,7 @@ internal object AcademicExamsLogic {
                 else -> ""
             }
             val meta = buildList {
-                add(if (online) "学校移动教务" else "离线备份考试")
+                add(if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "上次同步")
                 if (termTag.isNotBlank()) add(termTag)
                 add("获取时间：$fetched")
             }.joinToString(" · ")

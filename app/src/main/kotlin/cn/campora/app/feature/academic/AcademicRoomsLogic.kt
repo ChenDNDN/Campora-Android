@@ -36,7 +36,7 @@ internal object AcademicRoomsLogic {
         val total = schedule.optInt("weeks", 1).coerceIn(1, 32)
         val week = AcademicLogic.week(start, today, total) ?: return emptySet()
         val dow = today.dayOfWeek.value
-        val (courses, _) = visibleCourses(data, week)
+        val courses = visibleCourses(data, week)
         val out = linkedSetOf<Int>()
         courses.forEach { course ->
             if (course.optInt("day") == dow) {

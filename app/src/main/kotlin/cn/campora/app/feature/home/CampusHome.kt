@@ -40,7 +40,7 @@ private fun dashboardWeek(snapshot: JSONObject?, date: LocalDate): Int? =
 
 private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: LocalDate): List<HomeLesson> {
     val week = dashboardWeek(snapshot, date) ?: return emptyList()
-    return visibleCourses(data, week).first.filter { it.optInt("day") == date.dayOfWeek.value }
+    return visibleCourses(data, week).filter { it.optInt("day") == date.dayOfWeek.value }
         .mapNotNull { course ->
             val start = runCatching { LocalTime.parse(course.text("start")) }.getOrNull() ?: return@mapNotNull null
             val end = runCatching { LocalTime.parse(course.text("end")) }.getOrNull() ?: return@mapNotNull null
@@ -53,11 +53,10 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
 @Composable internal fun HomeFloatingHeaderTitle(
     data: JSONObject,
     context: CampusBusinessContext,
-    archive: Boolean
 ) {
     val now by rememberCampusMinuteClock()
     val date = now.toLocalDate()
-    val showDashboard = context.provider.supportsMobileAcademic && (archive || context.stage == CampusStage.ACADEMIC_CONNECTED)
+    val showDashboard = context.provider.supportsMobileAcademic && (context.stage == CampusStage.ACADEMIC_CONNECTED || context.mobile.schedule != null)
     val schedule = if (showDashboard) data.optJSONObject("academicSchedule") else null
     val week = dashboardWeek(schedule, date)
     val dateLabel = "${date.monthValue}月${date.dayOfMonth}日 周${homeWeekdays[date.dayOfWeek.value - 1]}"
@@ -93,7 +92,6 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     data: JSONObject,
     reference: JSONObject,
     context: CampusBusinessContext,
-    archive: Boolean,
     go: (String) -> Unit,
     cloudNotices: List<CamporaCloudNotice> = emptyList(),
     onDismissNotice: (String) -> Unit = {},
@@ -128,13 +126,13 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     val nowTime = now.toLocalTime()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val supportsAcademic = context.provider.supportsMobileAcademic
-    val showDashboard = context.provider.supportsMobileAcademic && (archive || context.stage == CampusStage.ACADEMIC_CONNECTED)
+    val showDashboard = context.provider.supportsMobileAcademic && (context.stage == CampusStage.ACADEMIC_CONNECTED || context.mobile.schedule != null)
     val schedule = if (showDashboard) data.optJSONObject("academicSchedule") else null
     val week = dashboardWeek(schedule, date)
     val courses = remember(data, schedule, date) { dashboardLessons(data, schedule, date) }
     val tomorrow = remember(data, schedule, date) { dashboardLessons(data, schedule, date.plusDays(1)) }
     val feature = HomeDashboardLogic.featured(courses, tomorrow, now)
-    val assignments = if (archive || (supportsAcademic && context.identity != null)) data.optJSONObject("assignmentSnapshot") else null
+    val assignments = if ("assignments" in context.provider.capabilities && context.identity != null) data.optJSONObject("assignmentSnapshot") else null
     val pending = remember(assignments) {
         assignments?.optJSONArray("items").objects().count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
     }
@@ -159,16 +157,6 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     Page(state = listState, verticalSpacing = 0.dp) {
         item(key = "home-cloud-notices") {
             HomeCloudNoticesSection(cloudNotices, onDismissNotice)
-        }
-        if (archive) item(key = "home-archive") {
-            Box(Modifier.fillMaxWidth().padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec)) {
-                HomeSurface(onClick = { go("archive/exit") }) {
-                    Column(Modifier.padding(CampusSpacing.cardInner), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HomeCardTitle("正在浏览备份", SettingsGlyphs.database)
-                        CampusHintNote("当前为导入的备份文件，点此返回日常数据")
-                    }
-                }
-            }
         }
         if (!showDashboard) item(key = "home-onboarding") {
             val dark = LocalCampusDark.current
@@ -215,10 +203,9 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
             }
         }
         if (showDashboard) item(key = "home-feature") {
-            // Hide "最近同步" during normal online state; only label offline/backup schedules.
             val source = when {
                 schedule == null -> null
-                archive || !schedule.optBoolean("mobileLive") -> "备份课表"
+                !schedule.optBoolean("mobileLive") -> "上次同步"
                 else -> null
             }
             val itemMod = Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec)
@@ -261,7 +248,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         "待交作业",
                         when {
                             assignments?.optBoolean("mobileLive") == true -> "已同步"
-                            assignments != null -> "离线备份"
+                            assignments != null -> "上次同步"
                             supportsAcademic && context.identity != null -> "前往同步"
                             else -> "认证后查看"
                         },

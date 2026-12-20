@@ -39,11 +39,10 @@ internal object ReminderEngine {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // Called on IO. Only the minimum fields for enabled reminders are kept.
-    suspend fun sync(c:Context,opt:ReminderOptions,scope:String,spec:ReminderSyncSpec,data:JSONObject,
-                     archive:Boolean):Int=lock.withLock {
+    suspend fun sync(c:Context,opt:ReminderOptions,scope:String,spec:ReminderSyncSpec,data:JSONObject):Int=lock.withLock {
         val campus=spec.busCampus
         val p=prefs(c)
-        val same=p.getString("scope","")==scope && p.getBoolean("archive",false)==archive
+        val same=p.getString("scope","")==scope
         if(!opt.enabled && options(c)==opt && !p.contains("events")) return@withLock 0
         val old=if(same && opt.enabled) events(p) else emptyList()
         val now=System.currentTimeMillis()
@@ -57,8 +56,8 @@ internal object ReminderEngine {
         }
         val encoded=JSONArray()
         list.forEach { encoded.put(it.encode()) }
-        p.edit().putString("options",opt.json()).putString("campus",campus)
-            .putString("scope",scope).putBoolean("archive",archive)
+        p.edit().remove("archive").putString("options",opt.json()).putString("campus",campus)
+            .putString("scope",scope)
             .putString("events",encoded.toString()).apply()
         render(c)
         val asset = cn.campora.app.school.registry.SchoolRegistry.forCampus(campus)?.referenceAsset
@@ -71,7 +70,20 @@ internal object ReminderEngine {
         } else 0
         list.count { it.end>now }+busCount
     }
-    suspend fun tick(c:Context,packageReplaced:Boolean)=lock.withLock { render(c,packageReplaced) }
+    suspend fun tick(c: Context, packageReplaced: Boolean) = lock.withLock {
+        // A pre-upgrade plan without a school identity must never be replayed.
+        if (prefs(c).getString("scope", "") == "local") resetPlan(c)
+        else render(c, packageReplaced)
+    }
+
+    suspend fun endSession(c: Context) = lock.withLock { resetPlan(c) }
+
+    private fun resetPlan(c: Context) {
+        val settings = options(c).json()
+        c.getSystemService(AlarmManager::class.java).cancel(timer(c))
+        clear(c)
+        check(prefs(c).edit().clear().putString("options", settings).commit())
+    }
 
     private fun clear(c:Context) {
         val manager=c.getSystemService(NotificationManager::class.java)
@@ -84,9 +96,9 @@ internal object ReminderEngine {
         manager.createNotificationChannel(NotificationChannel(channel,c.getString(R.string.notif_channel_events_name),NotificationManager.IMPORTANCE_DEFAULT))
         return manager
     }
-    private fun tap(c:Context,route:String,archived:Boolean):PendingIntent {
+    private fun tap(c:Context,route:String):PendingIntent {
         val intent=Intent(c,MainActivity::class.java).setAction(reminderAction)
-            .putExtra("destination",route).putExtra("fromArchive",archived)
+            .putExtra("destination",route)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(c,route.hashCode(),intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -100,7 +112,7 @@ internal object ReminderEngine {
     @SuppressLint("MissingPermission")
     fun preview(c:Context) {
         if(!c.canNotify()) return
-        channel(c).notify(previewId,base(c,options(c),tap(c,"schedule",false))
+        channel(c).notify(previewId,base(c,options(c),tap(c,"schedule"))
             .setContentTitle(c.getString(R.string.notif_preview_title)).setContentText(c.getString(R.string.notif_preview_body))
             .setAutoCancel(true).setTimeoutAfter(15_000).build())
     }
@@ -116,7 +128,6 @@ internal object ReminderEngine {
         val manager=channel(c)
         val now=System.currentTimeMillis()
         val local=Instant.ofEpochMilli(now).atZone(reminderZone)
-        val archive=p.getBoolean("archive",false)
         val items=events(p).toMutableList()
         val campus=p.getString("campus","").orEmpty()
         val asset = cn.campora.app.school.registry.SchoolRegistry.forCampus(campus)?.referenceAsset
@@ -148,9 +159,9 @@ internal object ReminderEngine {
             }
             val title=phase+" · "+event.title
             val end=Instant.ofEpochMilli(event.end).atZone(reminderZone).format(DateTimeFormatter.ofPattern("HH:mm"))
-            val detail=listOf(event.room,event.startClock()+" – "+end,if(archive) "离线课表" else "").filter { it.isNotBlank() }.joinToString(" · ")
+            val detail=listOf(event.room,event.startClock()+" – "+end).filter { it.isNotBlank() }.joinToString(" · ")
             val clock=if(during) "$end 下课" else event.startClock()+" 上课"
-            val tap=tap(c,"course/"+android.net.Uri.encode(event.id),archive)
+            val tap=tap(c,"course/"+android.net.Uri.encode(event.id))
             val left=(card.deadline-now).coerceAtLeast(1)
             val builder=base(c,opt,tap).setContentTitle(title).setContentText(detail)
                 .setWhen(card.deadline).setUsesChronometer(true).setChronometerCountDown(true)
@@ -180,7 +191,7 @@ internal object ReminderEngine {
                 val refresh=packageReplaced && notifications.any { it.id==12703 && it.tag==key }
                 if(!quiet && (sent.add(key) || refresh)) {
                     val text=event.startClock()+" · "+event.room+if(event.kind==ReminderKind.BUS) " · 常规班次，请核对假期安排" else ""
-                    manager.notify(key,12703,base(c,opt,tap(c,event.kind.route,archive && event.kind!=ReminderKind.BUS))
+                    manager.notify(key,12703,base(c,opt,tap(c,event.kind.route))
                         .setContentTitle(event.kind.label+" · "+event.title).setContentText(text)
                         .setTimeoutAfter(event.start-now).setAutoCancel(true).build())
                 }
@@ -190,4 +201,3 @@ internal object ReminderEngine {
         p.edit().putStringSet("sent",sent.intersect(active)).apply()
     }
 }
-

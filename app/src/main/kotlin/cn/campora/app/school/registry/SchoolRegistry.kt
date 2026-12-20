@@ -8,7 +8,6 @@ import cn.campora.app.school.tust.TustSchoolProvider
 internal object SchoolRegistry {
     // Only applies to records written before explicit school selection was added.
     val legacyIdentitySchoolId get() = BuptSchoolProvider.school.id
-    val archiveV1 get() = BuptSchoolProvider.archiveV1
 
     fun teaching(
         app: android.app.Application,

@@ -11,7 +11,7 @@ import java.time.LocalTime
 
 class AcademicRoomsTest {
     @Test
-    fun occupiedSlotsTodayExcludesHiddenCoursesAndMatchesDayOfWeek() {
+    fun occupiedSlotsTodayIncludesAllCoursesMatchingDayOfWeek() {
         val today = LocalDate.of(2026, 9, 7) // Monday (week 2 from 2026-08-31)
         val data = JSONObject()
             .put(
@@ -53,19 +53,9 @@ class AcademicRoomsTest {
                             )
                     )
             )
-            .put(
-                "academicDeletions",
-                JSONArray().put(
-                    JSONObject()
-                        .put("scope", """["bupt:2026","2026-2027-1","2026-08-31"]""")
-                        .put("course", "phys")
-                        .put("week", 0)
-                        .put("meeting", "1|3|4")
-                )
-            )
 
         assertTrue(AcademicRoomsLogic.hasTodaySchedule(data, today))
-        assertEquals(setOf(1, 2), AcademicRoomsLogic.occupiedSlotsToday(data, today))
+        assertEquals(setOf(1, 2, 3, 4), AcademicRoomsLogic.occupiedSlotsToday(data, today))
     }
 
     @Test

@@ -18,7 +18,15 @@ internal data class MobileAcademicState(
     val activeQueries:Set<MobileQuery> = emptySet(),val completedQueries:Set<MobileQuery> = emptySet(),
     val failedQueries:Set<MobileQuery> = emptySet(),val gradeTerm:String="",val examTerm:String="",val currentGradeTerm:String="",
     val examReports:Map<String,JSONObject> = emptyMap()
-)
+) {
+    fun hasResult(route: String, campus: String): Boolean = when (route) {
+        "schedule" -> schedule != null
+        "grades" -> grades != null
+        "exams" -> exams != null
+        "rooms" -> rooms.containsKey(campus)
+        else -> false
+    }
+}
 
 internal interface AcademicProvider {
     val state: StateFlow<MobileAcademicState>
@@ -35,9 +43,8 @@ internal interface AcademicProvider {
     fun refresh(campus: String)
 }
 
-/** Live projection only. Legacy archives are a separate, explicit view in CampusBusinessPolicy. */
 internal fun scopedAcademicData(mobile:MobileAcademicState,schoolId:String,identity:SchoolIdentity?,campus:String):JSONObject {
-    if(!SchoolProviders.resolve(schoolId).supportsMobileAcademic || identity?.schoolId!=schoolId || mobile.account!=identity.studentId || !mobile.connected) return JSONObject()
+    if(!SchoolProviders.resolve(schoolId).supportsMobileAcademic || identity?.schoolId!=schoolId || mobile.account!=identity.studentId) return JSONObject()
     return JSONObject().apply {
         mobile.schedule?.let { put("academicSchedule",it) }
         mobile.grades?.let { put("gradeSnapshot",it) }
