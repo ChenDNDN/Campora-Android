@@ -2,7 +2,7 @@ package cn.campora.app.design
 
 import androidx.compose.ui.graphics.Color
 
-/** Campora's Apple iOS + ChatGPT flagship neutral palette:
+/** Campora's neutral palette:
  * Light: #F2F2F7 grouped canvas + borderless crisp #FFFFFF cards;
  * Dark: pure OLED #000000 canvas + #1C1C1E cards with 6% specular hairline. */
 internal object CampusPalette {
@@ -80,7 +80,7 @@ internal object CampusPalette {
 
     /** Borderless pure white cards on light #F2F2F7; 6% white specular hairline on OLED #000000. */
     fun cardBorder(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.06f) else Color.Transparent
-    /** Ultra-crisp inset row divider matching Apple HIG / ChatGPT. */
+    /** Ultra-crisp inset row divider matching Campora design tokens. */
     fun divider(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.07f)
 
     // Shared blue for links and actions. The glass tab lens uses the classic foreground.

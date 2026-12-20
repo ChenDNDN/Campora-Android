@@ -50,7 +50,7 @@
 
 ## 1.3.0 验收
 
-- 自动化校验：`CampusPaletteTest` 新增 `settingsCapsuleRestoresChatGptSmallAndLargeGeometry()` 校验 `54dp / 70dp / 27dp` 大小胶囊规范；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验与 Release APK `aapt2`（42 文件、30 `xml/` 折叠混淆、0 UI `drawable/`）及固定 V2+V3 签名校验通过。
+- 自动化校验：`CampusPaletteTest` 新增 `settingsCapsuleUsesSmallAndLargeGeometry()` 校验 `54dp / 70dp / 27dp` 大小胶囊规范；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验与 Release APK `aapt2`（42 文件、30 `xml/` 折叠混淆、0 UI `drawable/`）及固定 V2+V3 签名校验通过。
 - 真机待验（未测试）：iQOO 13 从 `1.2.36` 覆盖升级至 `1.3.0`，逐页验收设置/我的 `27dp` 大小胶囊与 `18dp` 分组间距、「应用图标」单层并排卡、功能/成绩/考试/作业/空教室/班车/通知 `24dp` 卡片体系、课程表周次胶囊工具栏与 `10dp` 色条课程块、全站纯白/OLED 顶栏圆钮、首页上课实时进度条与校园服务图标底托、课程详情自适应底部面板及教务保存密码自定义弹窗。
 
 ---

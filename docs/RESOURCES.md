@@ -46,7 +46,7 @@ app/src/main/res/
 │       └── ui_ic_*.xml                          # 29 个控件图标（tab 4 + scan 4 + settings 21），R.xml.ui_ic_*
 ├── theme/                                       # 6. 窗口主题与深浅色板令牌
 │   ├── values/
-│   │   ├── theme_colors.xml                     # 与 CampusPalette.kt 1:1 强校验一致的 Apple/ChatGPT 级中性色板令牌
+│   │   ├── theme_colors.xml                     # 与 CampusPalette.kt 1:1 强校验一致的中性色板令牌
 │   │   └── theme_styles.xml                     # 浅色 AppTheme（引用 @color/theme_light_background）
 │   └── values-night/
 │       └── theme_styles.xml                     # 深色 AppTheme（引用 @color/theme_dark_background）

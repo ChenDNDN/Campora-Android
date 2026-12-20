@@ -67,7 +67,7 @@ class CampusPaletteTest {
         assertTrue((CampusPalette.lightCard.luminance()+.05f)/(CampusPalette.lightMuted.luminance()+.05f)>=4.5f)
     }
 
-    @Test fun settingsCapsuleRestoresChatGptSmallAndLargeGeometry() {
+    @Test fun settingsCapsuleUsesSmallAndLargeGeometry() {
         assertEquals(54.dp, SettingsCapsule.smallHeight)
         assertEquals(70.dp, SettingsCapsule.largeHeight)
         assertEquals(27.dp, SettingsCapsule.corner)
