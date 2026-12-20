@@ -10,10 +10,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 internal object AcademicAssignmentsLogic {
-    fun courseOptions(ucloudCourses: List<LearningCourse>, rows: List<JSONObject>): List<String> {
-        val fromUcloud = ucloudCourses.map { it.name.trim() }.filter { it.isNotBlank() }
+    fun courseOptions(syncedCourses: List<LearningCourse>, rows: List<JSONObject>): List<String> {
+        val fromSync = syncedCourses.map { it.name.trim() }.filter { it.isNotBlank() }
         val fromItems = rows.map { it.text("course").trim() }.filter { it.isNotBlank() }
-        return (fromUcloud + fromItems).distinct()
+        return (fromSync + fromItems).distinct()
     }
 
     fun filterRows(rows: List<JSONObject>, statusFilter: String, selectedCourse: String): List<JSONObject> =

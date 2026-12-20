@@ -92,7 +92,7 @@ import cn.campora.app.navigation.BusinessNavigation
             CampusListGroup {
                 group.entries.forEachIndexed { index, entry ->
                     if (index > 0) CampusDivider()
-                    val opensInAppWeb = entry.route == "official_cloud" && context.provider.webRoutes.isNotEmpty() && context.identity != null
+                    val opensInAppWeb = entry.route == "official_cloud" && "school_web/learning" in context.provider.webRoutes && context.identity != null
                     CampusListRow(
                         icon = destinationGlyph(entry.route),
                         title = entry.title,

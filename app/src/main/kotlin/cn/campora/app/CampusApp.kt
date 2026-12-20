@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Job
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.*
@@ -58,11 +57,12 @@ import cn.campora.app.school.*
 @Composable internal fun CampusApp(vm:CampusViewModel,mode:String,design:CampusDesignTheme) {
     val business by vm.businessContext.collectAsStateWithLifecycle()
     val school=business.school
-    val schoolCampus=business.campus
     val rawReference by vm.reference.collectAsStateWithLifecycle()
     val schoolSsoCookies by vm.schools.schoolSsoCookies.collectAsStateWithLifecycle()
-    val campus=schoolCampus
-    val data=remember(business) { CampusBusinessPolicy.data(business) }
+    val campus = business.campus
+    val data = remember(business.ready, business.scopeKey, business.mobile, business.assignmentState, campus) {
+        CampusBusinessPolicy.data(business)
+    }
     val opt by vm.reminders.options.collectAsStateWithLifecycle()
     val revision by vm.reminders.revision.collectAsStateWithLifecycle()
     LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,data) {
@@ -102,59 +102,10 @@ import cn.campora.app.school.*
     val route=nav.page.route
     val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
-    val dailyChannelKey=dailyChannels.joinToString(",") { it.route }
-    val latestDailyChannels by rememberUpdatedState(dailyChannels)
-    val dailyPager=key(dailyVisit) { rememberPagerState(initialPage=0,pageCount={latestDailyChannels.size.coerceAtLeast(1)}) }
-    var dailyJumpJob by remember { mutableStateOf<Job?>(null) }
-    val dailyJumpAlpha = remember { Animatable(1f) }
-    val dailyIndicatorOverride = remember { Animatable(0f) }
-    var useDailyIndicatorOverride by remember { mutableStateOf(false) }
-    LaunchedEffect(dailyChannelKey) {
-        dailyJumpJob?.cancel()
-        useDailyIndicatorOverride=false
-        dailyJumpAlpha.snapTo(1f)
-        val last=(latestDailyChannels.size-1).coerceAtLeast(0)
-        if(dailyPager.currentPage>last) dailyPager.scrollToPage(last)
-    }
-    LaunchedEffect(dailyPager) {
-        dailyPager.interactionSource.interactions.collect { interaction ->
-            if(interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
-                dailyJumpJob?.cancel()
-                useDailyIndicatorOverride=false
-                if(dailyJumpAlpha.value<1f) dailyJumpAlpha.snapTo(1f)
-            }
-        }
-    }
+    val dailyNavigation = key(dailyVisit, business.school.id) { rememberDailyNavigation(dailyChannels) }
+    val dailyPager = dailyNavigation.pager
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
-    fun selectDailyChannel(targetPage:Int) {
-        val last=(latestDailyChannels.size-1).coerceAtLeast(0)
-        val clamped=targetPage.coerceIn(0,last)
-        val current=dailyPager.currentPage.coerceIn(0,last)
-        if(clamped==current && kotlin.math.abs(dailyPager.currentPageOffsetFraction)<0.01f) return
-        dailyJumpJob?.cancel()
-        if(kotlin.math.abs(clamped-current)<=1) {
-            useDailyIndicatorOverride=false
-            dailyJumpJob=scope.launch {
-                dailyJumpAlpha.snapTo(1f)
-                dailyPager.animateScrollToPage(clamped)
-            }
-        } else {
-            val startPos=(current+dailyPager.currentPageOffsetFraction).coerceIn(0f,last.toFloat())
-            dailyJumpJob=scope.launch {
-                useDailyIndicatorOverride=true
-                dailyIndicatorOverride.snapTo(startPos)
-                val slideJob=launch {
-                    dailyIndicatorOverride.animateTo(clamped.toFloat(), tween(220, easing = FastOutSlowInEasing))
-                }
-                dailyJumpAlpha.animateTo(0f, tween(95, easing = FastOutSlowInEasing))
-                dailyPager.scrollToPage(clamped)
-                dailyJumpAlpha.animateTo(1f, tween(145, easing = FastOutSlowInEasing))
-                slideJob.join()
-                useDailyIndicatorOverride=false
-            }
-        }
-    }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
@@ -204,7 +155,7 @@ import cn.campora.app.school.*
             } else go("schedule")
             return
         }
-        if(!business.ready && (key.startsWith("my/"))) {
+        if(!business.ready && key.startsWith("my/")) {
             toast.show("正在恢复学校状态，请稍后")
             return
         }
@@ -498,11 +449,8 @@ import cn.campora.app.school.*
                                                     channels=dailyChannels,
                                                     selected=dailyPager.currentPage,
                                                     settled=dailyPager.settledPage,
-                                                    onSelect=::selectDailyChannel,
-                                                    position={
-                                                        if(useDailyIndicatorOverride) dailyIndicatorOverride.value
-                                                        else dailyPager.currentPage + dailyPager.currentPageOffsetFraction
-                                                    },
+                                                    onSelect=dailyNavigation::select,
+                                                    position={ dailyNavigation.position },
                                                     onLongPressManage={ dailyChannelSheetOpen=true }
                                                 )
                                             }
@@ -546,7 +494,7 @@ import cn.campora.app.school.*
                     }
                     campusPage("schedule") {
                         key(dailyVisit) {
-                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyNavigation.alpha }) {
                                 if (dailyChannels.isEmpty()) {
                                     EmptyDailyPage(business, goLatest)
                                 } else DailyPager(dailyPager, dailyChannels) { dailyRoute ->

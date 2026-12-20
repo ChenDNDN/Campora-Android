@@ -41,7 +41,7 @@ class ReminderDecouplingBehaviorTest {
         """.trimIndent()
     )
 
-    private fun sampleUcloud() = AssignmentState(
+    private fun sampleAssignments() = AssignmentState(
         account = identityA.studentId,
         fetchedAt = "2026-12-07T07:00:00+08:00",
         courses = listOf(LearningCourse("u1", "算法设计", "王老师")),
@@ -53,7 +53,7 @@ class ReminderDecouplingBehaviorTest {
     )
 
     @Test
-    fun ucloudHomeworkSchedulesWithoutMobileAcademicConnectionAndFiltersSubmitted() {
+    fun assignmentStateHomeworkSchedulesWithoutMobileAcademicConnectionAndFiltersSubmitted() {
         val business = CampusBusinessContext(
             provider = SchoolProviders.resolve("bupt"),
             campus = "shahe",
@@ -61,7 +61,7 @@ class ReminderDecouplingBehaviorTest {
             qqSignedIn = false,
             schoolSessionLabel = "已验证",
             mobile = MobileAcademicState(account = identityA.studentId, connected = false),
-            ucloud = sampleUcloud(),
+            assignmentState = sampleAssignments(),
             ready = true
         )
         val data = CampusBusinessPolicy.data(business)
@@ -83,7 +83,7 @@ class ReminderDecouplingBehaviorTest {
     }
 
     @Test
-    fun disconnectingMobileClearsCoursesAndExamsWhilePreservingUcloudHomeworkAndBus() {
+    fun disconnectingMobileClearsCoursesAndExamsWhilePreservingAssignmentsHomeworkAndBus() {
         val connectedBusiness = CampusBusinessContext(
             provider = SchoolProviders.resolve("bupt"),
             campus = "shahe",
@@ -96,7 +96,7 @@ class ReminderDecouplingBehaviorTest {
                 schedule = sampleSchedule(),
                 exams = sampleExams()
             ),
-            ucloud = sampleUcloud(),
+            assignmentState = sampleAssignments(),
             ready = true
         )
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
@@ -107,7 +107,7 @@ class ReminderDecouplingBehaviorTest {
         assertTrue(initialEvents.any { it.kind == ReminderKind.EXAM })
         assertTrue(initialEvents.any { it.kind == ReminderKind.HOMEWORK })
 
-        // Disconnect mobile academic explicitly (busy = false, connected = false) while ucloud & campus stay valid
+        // Disconnect mobile academic explicitly (busy = false, connected = false) while assignmentState & campus stay valid
         val disconnectedBusiness = connectedBusiness.copy(
             mobile = MobileAcademicState(account = identityA.studentId, connected = false, busy = false)
         )
@@ -123,7 +123,7 @@ class ReminderDecouplingBehaviorTest {
 
     @Test
     fun switchingSchoolOrLoggingOutClearsAllIdentityAndBusReminders() {
-        val ucloudData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleUcloud()))
+        val assignmentStateData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleAssignments()))
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
 
         // School logout -> identity == null on BUPT clears course/exam/homework scope (bus still respects BUPT campus)
@@ -136,7 +136,7 @@ class ReminderDecouplingBehaviorTest {
             mobile = MobileAcademicState(),
             ready = true
         )
-        val loggedOutPlan = ReminderSyncPolicy.plan(opt, loggedOutBupt, ucloudData)
+        val loggedOutPlan = ReminderSyncPolicy.plan(opt, loggedOutBupt, assignmentStateData)
         assertEquals("", loggedOutPlan.scope)
         val loggedOutEvents = ReminderPlan.planEvents(opt, loggedOutPlan.scope, loggedOutPlan.spec, loggedOutPlan.input, emptyList(), baseNow)
         assertTrue(loggedOutEvents.isEmpty())
@@ -151,7 +151,7 @@ class ReminderDecouplingBehaviorTest {
             mobile = MobileAcademicState(),
             ready = true
         )
-        val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, ucloudData)
+        val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, assignmentStateData)
         assertEquals("", tustPlan.scope)
         assertFalse(tustPlan.spec.homeworkAvailable)
         assertEquals(0, tustPlan.input.length())

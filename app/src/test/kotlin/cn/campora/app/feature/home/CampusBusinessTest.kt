@@ -81,15 +81,15 @@ class CampusBusinessTest {
         assertTrue("schedule" in normal && "map" in normal && "assignments" in normal)
         assertFalse("posts" in normal || "weather" in normal)
         assertTrue(CampusBusinessPolicy.visibleGroups(context(CampusSchools.resolve("tust"))).isEmpty())
-        val syncedUcloud=AssignmentState(
+        val syncedAssignments=AssignmentState(
             account="123456",
             configured=true,
             courses=listOf(LearningCourse("10","数据结构","张老师")),
             assignments=listOf(LearningAssignment("99","10","数据结构","第一次实验","2026-12-20 23:59","99")),
             fetchedAt="2026-12-15T20:00:00+08:00"
         )
-        val withUcloud=CampusBusinessContext.resolve(CampusSchools.resolve("bupt"),"shahe",identity,false,"教学云会话已获取",live,syncedUcloud)
-        val projected=CampusBusinessPolicy.data(withUcloud)
+        val withAssignments=CampusBusinessContext.resolve(CampusSchools.resolve("bupt"),"shahe",identity,false,"教学云会话已获取",live,syncedAssignments)
+        val projected=CampusBusinessPolicy.data(withAssignments)
         assertTrue(projected.has("assignmentSnapshot"))
         assertEquals(1,projected.getJSONObject("assignmentSnapshot").getJSONArray("items").length())
     }

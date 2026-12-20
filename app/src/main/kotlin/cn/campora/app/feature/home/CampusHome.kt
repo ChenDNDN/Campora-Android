@@ -125,14 +125,18 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     val date = now.toLocalDate()
     val nowTime = now.toLocalTime()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val capabilities = context.provider.capabilities
     val supportsAcademic = context.provider.supportsMobileAcademic
+    val showAssignments = "assignments" in capabilities && context.identity != null
+    val showExams = "exams" in capabilities && context.identity != null
+    val hasShortcuts = listOf("grades", "rooms", "map", "bus").any { it in capabilities }
     val showDashboard = context.provider.supportsMobileAcademic && (context.stage == CampusStage.ACADEMIC_CONNECTED || context.mobile.schedule != null)
     val schedule = if (showDashboard) data.optJSONObject("academicSchedule") else null
     val week = dashboardWeek(schedule, date)
     val courses = remember(data, schedule, date) { dashboardLessons(data, schedule, date) }
     val tomorrow = remember(data, schedule, date) { dashboardLessons(data, schedule, date.plusDays(1)) }
     val feature = HomeDashboardLogic.featured(courses, tomorrow, now)
-    val assignments = if ("assignments" in context.provider.capabilities && context.identity != null) data.optJSONObject("assignmentSnapshot") else null
+    val assignments = if (showAssignments) data.optJSONObject("assignmentSnapshot") else null
     val pending = remember(assignments) {
         assignments?.optJSONArray("items").objects().count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
     }
@@ -238,23 +242,22 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                 }
             }
         }
-        if (showDashboard) item(key = "home-counts") {
+        if ((showDashboard && (showAssignments || showExams)) || (showAssignments && !supportsAcademic)) item(key = "home-counts") {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec)) {
                 val stacked = maxWidth < 168.dp + with(LocalDensity.current) { CampusTypography.secondaryBody.fontSize.toDp() * 10 }
                 @Composable fun Metrics(modifier: Modifier) {
-                    HomeMetric(
+                    if (showAssignments) HomeMetric(
                         modifier, stacked, SettingsGlyphs.homework,
                         if (assignments == null) "—" else pending.toString(),
                         "待交作业",
                         when {
                             assignments?.optBoolean("mobileLive") == true -> "已同步"
                             assignments != null -> "上次同步"
-                            supportsAcademic && context.identity != null -> "前往同步"
-                            else -> "认证后查看"
+                            else -> "前往同步"
                         },
                         { go("assignments") }
                     )
-                    HomeMetric(
+                    if (showExams) HomeMetric(
                         modifier, stacked, SettingsGlyphs.academic,
                         if (exams == null || (examItems.isNotEmpty() && undated == examItems.size)) "—" else nextExamsCount.toString(),
                         "近期考试",
@@ -273,36 +276,32 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                 }
             }
         }
-        if (context.provider.capabilities.isNotEmpty()) item(key = "home-services") {
+        if (hasShortcuts) item(key = "home-services") {
             Column(Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HomeSection("校园服务", "全部") { go("services") }
                 HomeSurface {
-                    if (supportsAcademic) {
-                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
-                            val columns = if (maxWidth < 56.dp + with(LocalDensity.current) { CampusTypography.badge.fontSize.toDp() * 16 }) 2 else 4
-                            FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns) {
-                                listOf(
-                                    Triple(SettingsGlyphs.identity, "成绩查询", "grades"),
-                                    Triple(SettingsGlyphs.classroom, "空教室", "rooms"),
-                                    Triple(SettingsGlyphs.map, "校园地图", "map"),
-                                    Triple(SettingsGlyphs.bus, "班车", "bus")
-                                ).filter { context.provider.capabilities.containsKey(it.third) }.forEach { (icon, label, route) ->
-                                    Column(
-                                        Modifier.weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .campusClickable(role = Role.Button) { go(route) }
-                                            .padding(horizontal = 3.dp, vertical = 10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        HomeGlyph(icon)
-                                        Text(label, style = CampusTypography.badge, textAlign = TextAlign.Center)
-                                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
+                        val columns = if (maxWidth < 56.dp + with(LocalDensity.current) { CampusTypography.badge.fontSize.toDp() * 16 }) 2 else 4
+                        FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns) {
+                            listOf(
+                                Triple(SettingsGlyphs.identity, "成绩查询", "grades"),
+                                Triple(SettingsGlyphs.classroom, "空教室", "rooms"),
+                                Triple(SettingsGlyphs.map, "校园地图", "map"),
+                                Triple(SettingsGlyphs.bus, "班车", "bus")
+                            ).filter { context.provider.capabilities.containsKey(it.third) }.forEach { (icon, label, route) ->
+                                Column(
+                                    Modifier.weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .campusClickable(role = Role.Button) { go(route) }
+                                        .padding(horizontal = 3.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    HomeGlyph(icon)
+                                    Text(label, style = CampusTypography.badge, textAlign = TextAlign.Center)
                                 }
                             }
                         }
-                    } else {
-                        Text("本校校园服务尚未接入。", Modifier.padding(CampusSpacing.cardInner), style = CampusTypography.secondaryBody, color = muted)
                     }
                 }
             }

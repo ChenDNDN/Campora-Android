@@ -78,7 +78,7 @@ class SchoolBoundaryTest {
             false, "", MobileAcademicState(account = "1234", connected = true), AssignmentState(account = "1234")
         )
         assertNull(other.identity)
-        assertNull(other.ucloud.account)
+        assertNull(other.assignmentState.account)
         assertFalse(other.mobile.connected)
     }
 }

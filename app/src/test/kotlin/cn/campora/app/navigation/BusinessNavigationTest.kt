@@ -9,6 +9,8 @@ class BusinessNavigationTest {
     @Test fun routesAreUniqueAndShortcutsResolve() {
         assertEquals(BusinessNavigation.destinations.size,BusinessNavigation.destinations.map { it.route }.toSet().size)
         assertTrue(BusinessNavigation.shortcuts.all { BusinessNavigation.isInternal(it) })
+        assertFalse(BusinessNavigation.isInternal("school_web/unknown"))
+        assertTrue(BusinessNavigation.isInternal("school_web/assignments"))
         assertTrue(BusinessNavigation.isTab("my"))
         assertTrue(BusinessNavigation.isInternal("my"))
         assertEquals(BusinessNavigation.tabs.map { it.route },destinations.map { it.route })

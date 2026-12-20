@@ -33,11 +33,11 @@ internal fun AcademicDestination(
             "exams" -> AcademicExamsPage(data, mobile, academic, campus, open)
             "assignments" -> AcademicAssignmentsPage(
                 data = data,
-                ucloud = business.ucloud,
+                assignmentState = business.assignmentState,
                 open = open,
-                onSyncUcloud = schools::syncAssignments,
+                onSyncAssignments = schools::syncAssignments,
                 onLoadDetail = schools::loadAssignmentDetail,
-                onOpenUcloudWeb = if ("school_web/assignments" in web) {
+                onOpenLearningWeb = if ("school_web/assignments" in web) {
                     { go("school_web/assignments") }
                 } else null,
                 onOpenAssignmentWeb = if ("school_web/assignment_detail" in web) {

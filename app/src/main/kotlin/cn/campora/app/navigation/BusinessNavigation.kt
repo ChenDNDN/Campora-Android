@@ -10,7 +10,7 @@ internal object BusinessNavigation {
         BusinessGroup("learning","教务学习",listOf(
             BusinessDestination("schedule","课程表","课表"),BusinessDestination("grades","成绩查询","绩点 GPA"),BusinessDestination("exams","考试","考试安排"),BusinessDestination("assignments","作业","学校作业 待办"),
             BusinessDestination("rooms","空教室","空闲教室 自习 教室"),BusinessDestination("official_academic","本科教务系统","教务", external = true),
-            BusinessDestination("official_cloud","教学云","ucloud", external = true)
+            BusinessDestination("official_cloud","教学云","学习平台", external = true)
         )),
         BusinessGroup("campus_life","校园生活",listOf(
             BusinessDestination("map","校园地图","校区 地点"),BusinessDestination("bus","班车","校际班车 校车 交通"),
@@ -24,5 +24,5 @@ internal object BusinessNavigation {
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices")
     fun external(route: String, provider: cn.campora.app.school.api.SchoolProvider): String? = provider.externalLinks[route]
     fun isTab(route:String)=tabs.any { it.route==route }
-    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || route.startsWith("school_web/") || destinations.any { it.route==route && !it.external }
+    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || (route.startsWith("school_web/") && route in titles) || destinations.any { it.route==route && !it.external }
 }

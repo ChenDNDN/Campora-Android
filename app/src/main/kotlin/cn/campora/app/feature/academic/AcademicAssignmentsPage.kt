@@ -184,11 +184,11 @@ import cn.campora.app.motion.CampusMorphPair
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AcademicAssignmentsPage(
     data: JSONObject,
-    ucloud: AssignmentState,
+    assignmentState: AssignmentState,
     open: (String) -> Unit,
-    onSyncUcloud: () -> Unit = {},
+    onSyncAssignments: () -> Unit = {},
     onLoadDetail: (String) -> Unit = {},
-    onOpenUcloudWeb: (() -> Unit)? = null,
+    onOpenLearningWeb: (() -> Unit)? = null,
     onOpenAssignmentWeb: ((String) -> Unit)? = null,
     onDownloadAttachment: ((url: String, fileName: String) -> Unit)? = null
 ) {
@@ -208,8 +208,8 @@ import cn.campora.app.motion.CampusMorphPair
     val allRows = snapshot?.optJSONArray("items").objects()
     var filterMode by rememberSaveable { mutableStateOf("pending") }
     var selectedCourse by rememberSaveable { mutableStateOf("") }
-    val courseOptions = remember(ucloud.courses, allRows) {
-        AcademicAssignmentsLogic.courseOptions(ucloud.courses, allRows)
+    val courseOptions = remember(assignmentState.courses, allRows) {
+        AcademicAssignmentsLogic.courseOptions(assignmentState.courses, allRows)
     }
     LaunchedEffect(courseOptions) {
         if (selectedCourse.isNotBlank() && selectedCourse !in courseOptions) selectedCourse = ""
@@ -221,7 +221,7 @@ import cn.campora.app.motion.CampusMorphPair
         allRows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
     }
     val nearest = remember(allRows, nowLocal) { AcademicAssignmentsLogic.nearestPending(allRows, nowLocal) }
-    val busy = ucloud.busy
+    val busy = assignmentState.busy
 
     Page {
         item(key = "assignments-toolbar") {
@@ -240,15 +240,15 @@ import cn.campora.app.motion.CampusMorphPair
                     CampusRefreshButton(
                         busy = busy,
                         contentDescription = "同步作业",
-                        onClick = onSyncUcloud
+                        onClick = onSyncAssignments
                     )
-                    if (onOpenUcloudWeb != null) {
+                    if (onOpenLearningWeb != null) {
                         Box(
                             Modifier.height(CampusSpacing.segmentedHeight)
                                 .clip(CampusShapes.pill)
                                 .background(cardFill)
                                 .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, CampusShapes.pill) else Modifier)
-                                .campusClickable(role = Role.Button, onClick = onOpenUcloudWeb)
+                                .campusClickable(role = Role.Button, onClick = onOpenLearningWeb)
                                 .padding(horizontal = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -261,7 +261,7 @@ import cn.campora.app.motion.CampusMorphPair
             }
         }
 
-        val status = ucloud.status
+        val status = assignmentState.status
         val showStatus = status.isNotBlank() && !busy && !status.startsWith("已同步") && !status.startsWith("已恢复缓存")
         if (showStatus) {
             item(key = "assignments-status") {
@@ -277,11 +277,11 @@ import cn.campora.app.motion.CampusMorphPair
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(status, Modifier.weight(1f), fontSize = 13.sp, lineHeight = 18.sp, color = tint)
-                    if (isError && onOpenUcloudWeb != null) {
+                    if (isError && onOpenLearningWeb != null) {
                         Box(
                             Modifier.clip(RoundedCornerShape(50))
                                 .background(cardFill)
-                                .campusClickable(role = Role.Button, onClick = onOpenUcloudWeb)
+                                .campusClickable(role = Role.Button, onClick = onOpenLearningWeb)
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text("打开网页", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ink)
@@ -376,8 +376,8 @@ import cn.campora.app.motion.CampusMorphPair
                         }
                         val stripeColor = if (isPending) courseColor(courseName) else muted.copy(alpha = .45f)
                         var expanded by rememberSaveable(itemId.ifBlank { "$idx-$courseName" }) { mutableStateOf(false) }
-                        val liveDetail = if (itemId.isNotBlank()) ucloud.details[itemId] else null
-                        val loadingDetail = itemId.isNotBlank() && itemId in ucloud.loadingDetailIds
+                        val liveDetail = if (itemId.isNotBlank()) assignmentState.details[itemId] else null
+                        val loadingDetail = itemId.isNotBlank() && itemId in assignmentState.loadingDetailIds
                         val parsedItem = remember(row) { LearningAssignment.fromSnapshotItem(row) }
                         val resourceList = AcademicAssignmentsLogic.mergeResources(
                             liveDetail?.resourceLinks.orEmpty(),
@@ -546,7 +546,7 @@ import cn.campora.app.motion.CampusMorphPair
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOfNotNull(
                 "教学云",
-                if (ucloud.courses.isNotEmpty()) "${ucloud.courses.size} 门课程" else null,
+                if (assignmentState.courses.isNotEmpty()) "${assignmentState.courses.size} 门课程" else null,
                 "获取时间：$fetched"
             ).joinToString(" · ")
             CampusHintNote(

@@ -18,7 +18,7 @@ internal data class CampusBusinessContext(
     val qqSignedIn:Boolean,
     val schoolSessionLabel:String,
     val mobile:MobileAcademicState,
-    val ucloud:AssignmentState=AssignmentState(),
+    val assignmentState:AssignmentState=AssignmentState(),
     val ready:Boolean=true
 ) {
     val school get()=provider.school
@@ -31,13 +31,13 @@ internal data class CampusBusinessContext(
     val scopeKey:Pair<String,String?> get()=school.id to identity?.studentId
     companion object {
         fun resolve(school:CampusSchool,campus:String,identity:SchoolIdentity?,qqSignedIn:Boolean,
-            schoolSessionLabel:String,mobile:MobileAcademicState,ucloud:AssignmentState=AssignmentState()):CampusBusinessContext {
+            schoolSessionLabel:String,mobile:MobileAcademicState,assignmentState:AssignmentState=AssignmentState()):CampusBusinessContext {
             val provider=SchoolProviders.resolve(school.id)
             val verified=identity?.takeIf { it.schoolId==provider.school.id && provider.school.id!="none" }
             val scoped=if(provider.supportsMobileAcademic && verified!=null && mobile.account==verified.studentId) mobile else MobileAcademicState()
-            val scopedUcloud=if("assignments" in provider.capabilities && verified!=null && ucloud.account==verified.studentId) ucloud else AssignmentState()
+            val scopedAssignments=if("assignments" in provider.capabilities && verified!=null && assignmentState.account==verified.studentId) assignmentState else AssignmentState()
             return CampusBusinessContext(provider,CampusSchools.selectedCampus(provider.school,campus),verified,qqSignedIn,
-                if(verified==null) "未认证" else schoolSessionLabel,scoped,scopedUcloud)
+                if(verified==null) "未认证" else schoolSessionLabel,scoped,scopedAssignments)
         }
     }
 }
@@ -83,8 +83,8 @@ internal object CampusBusinessPolicy {
     fun data(context:CampusBusinessContext):JSONObject {
         if (!context.ready) return JSONObject()
         val out=scopedAcademicData(context.mobile,context.school.id,context.identity,context.campus)
-        if("assignments" in context.provider.capabilities && context.identity!=null && context.ucloud.account==context.identity.studentId) {
-            context.provider.assignmentSnapshot(context.ucloud)?.let { out.put("assignmentSnapshot",it) }
+        if("assignments" in context.provider.capabilities && context.identity!=null && context.assignmentState.account==context.identity.studentId) {
+            context.provider.assignmentSnapshot(context.assignmentState)?.let { out.put("assignmentSnapshot",it) }
         }
         return out
     }
