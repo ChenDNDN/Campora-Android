@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 132
-        versionName = "1.3.38"
+        versionCode = 133
+        versionName = "1.3.39"
         val apiBaseUrl=System.getenv("CAMPORA_API_BASE_URL").orEmpty().trim().trimEnd('/').ifBlank { "https://api.campora.cn" }
         require(apiBaseUrl.startsWith("https://") && apiBaseUrl.length in 10..256) { "Invalid CAMPORA_API_BASE_URL" }
         buildConfigField("String", "CAMPORA_API_BASE_URL", "\"$apiBaseUrl\"")
@@ -44,6 +44,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
