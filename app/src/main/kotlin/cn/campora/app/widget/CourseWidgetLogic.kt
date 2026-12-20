@@ -110,7 +110,6 @@ internal object CourseWidgetLogic {
             val gapSincePrev = if (prevToday != null) nextToday.startMs - prevToday.endMs else Long.MAX_VALUE
             val isBreak = prevToday != null && gapSincePrev in 0L..BREAK_WINDOW_MS
             val rawRoomChanged = isBreak &&
-                prevToday != null &&
                 prevToday.room.isNotBlank() &&
                 nextToday.room.isNotBlank() &&
                 !prevToday.room.trim().equals(nextToday.room.trim(), ignoreCase = true)

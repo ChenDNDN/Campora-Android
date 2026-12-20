@@ -405,20 +405,19 @@ internal fun CourseWidgetSettingsList(
         CampusButton(
             text = "添加到桌面",
             onClick = {
+                val vendor = WidgetVendorCompat.detect()
                 if (canPin) {
-                    val ok = manager.requestPinAppWidget(
-                        ComponentName(context, CourseWidgetProvider::class.java),
-                        null,
-                        null
-                    )
-                    if (ok) {
-                        revision++
-                        onMessage("请在系统弹窗中确认添加组件")
-                    } else {
-                        onMessage("当前桌面未允许直接添加，请长按桌面空白处添加")
-                    }
+                    val ok = runCatching {
+                        manager.requestPinAppWidget(
+                            ComponentName(context, CourseWidgetProvider::class.java),
+                            null,
+                            null
+                        )
+                    }.getOrDefault(false)
+                    if (ok) revision++
+                    onMessage(WidgetVendorCompat.pinResultHint(vendor, requested = ok, supported = true))
                 } else {
-                    onMessage("请长按桌面空白处，在「小组件」中添加「Campora · 课程动态」")
+                    onMessage(WidgetVendorCompat.pinResultHint(vendor, requested = false, supported = false))
                 }
             }
         )
