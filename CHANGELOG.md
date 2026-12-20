@@ -1,3 +1,13 @@
+# 1.3.39 / 133（正式 Release 包仅保留 `arm64-v8a`）
+
+- 在 `app/build.gradle.kts` 的 `buildTypes.release` 中添加 `ndk { abiFilters += "arm64-v8a" }`，移除 `armeabi-v7a`、`x86`、`x86_64` 原生库（体积减少约 `7.59 MB`）。
+- `debug` 构建保持默认 ABI 配置，方便本地模拟器调试。
+- **验证**：
+  - 本地 `:app:assembleRelease` 通过并校验 APK `lib/` 目录仅含 `arm64-v8a`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.38 / 132（清理现行文档与注释中的外部设计参考表述）
 
 - 清理 `AGENTS.md`、`docs/DESIGN_SYSTEM.md`、`docs/RESOURCES.md`、`docs/TESTING.md`、源码与资源注释及测试方法名中提及外部产品设计的表述，统一归为 Campora 自身规范。
