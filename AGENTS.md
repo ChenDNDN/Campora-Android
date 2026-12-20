@@ -27,6 +27,7 @@
 - 禁止继续使用“基础 ZIP + Python 字符串补丁”开发模式，直接修改 Kotlin / Gradle / 资源
 - 不引入不必要的依赖；不在主线程做网络或磁盘耗时操作
 - 代码格式遵循根目录 `.editorconfig` 与 Android Lint 约束；Android 源码在 `:app` 内按领域子包组织（`MainActivity` 及 `AndroidManifest.xml` 声明的入口组件留在 `cn.campora.app` 以保障覆盖安装兼容）
+- 新增或升级依赖（如 Jetpack Glance）时，检查 `releaseRuntimeClasspath` 是否传递引入过旧的启动组件（例如 `androidx.work:work-runtime` 需显式锁定兼容 `targetSdk 36` 的版本 `>= 2.12.0`），并按需补充 `app/proguard-rules.pro` 的 R8 keep 规则及本地验证 `:app:assembleRelease`
 
 ## 设计（Campus Design System）
 - 以 ChatGPT 官方 Android 客户端及原生液态玻璃交互为视觉参考（不复制品牌标识），具体以所有者提供的截图/录屏为准
@@ -59,4 +60,4 @@
 ## 文档与资源
 - 维护 `README.md`、`CHANGELOG.md` 及 [docs/README.md](docs/README.md) 中列出的现行核心文档，并与真实代码保持一致；已完成的历史提案/一次性迁移文档归档至 `docs/archive/`
 - `app/src/main/res/` 严格遵循 [docs/RESOURCES.md](docs/RESOURCES.md) 的职责域目录结构与命名前缀，禁止在 `res/` 根下直接新建扁平 `drawable/` / `values/` / `xml/`
-- `CHANGELOG.md` 记录新增/修复/界面/性能/已知问题/实际测试结果/Commit/Actions 构建结果，未验证内容标注「未验证」
+- `CHANGELOG.md` 记录新增/修复/界面/性能/已知问题/实际测试结果/Commit/Actions 构建结果，未验证内容标注「未验证」；更新内容、PR 说明及发布日志中不写具体测试机型或系统名（如 `iQOO 13`、`OriginOS`），统一使用「真机验证 — 未验证」等通用表述
