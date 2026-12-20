@@ -1,3 +1,13 @@
+# 1.3.38 / 132（清理现行文档与注释中的外部设计参考表述）
+
+- 清理 `AGENTS.md`、`docs/DESIGN_SYSTEM.md`、`docs/RESOURCES.md`、`docs/TESTING.md`、源码与资源注释及测试方法名中提及外部产品设计的表述，统一归为 Campora 自身规范。
+- 保留开源协议署名、官方免责声明与历史版本记录。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug` 与 `:app:assembleDebug`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.37 / 131（修复 1.3.36 启动白屏闪退）
 
 - **修复 Glance 传递依赖 `work-runtime:2.7.1` 导致的冷启动闪退（`app/build.gradle.kts` / `app/proguard-rules.pro`）**：

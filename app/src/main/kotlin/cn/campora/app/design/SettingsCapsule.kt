@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.campora.app.data.*
 
-/** ChatGPT-style capsule geometry for Settings & My pages:
+/** Capsule geometry for Settings & My pages:
  *  - Small capsule (single row): 54dp height with 27dp corner = exact full pill.
  *  - Large capsule (two-line row / grouped container): 70dp+ height with 27dp corner. */
 internal object SettingsCapsule {

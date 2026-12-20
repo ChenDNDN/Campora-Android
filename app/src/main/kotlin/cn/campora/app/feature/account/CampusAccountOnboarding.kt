@@ -42,7 +42,7 @@ import cn.campora.app.school.SchoolConfirmationCard
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen onboarding & multi-step authentication flow inspired by ChatGPT Android:
+ * Full-screen onboarding & multi-step authentication flow:
  * Welcome (animated hero + bottom sheet: QQ / Email / Skip) ->
  * Email -> Verification Code (new / passwordless) or Password (existing) -> Set Password (optional skip).
  */

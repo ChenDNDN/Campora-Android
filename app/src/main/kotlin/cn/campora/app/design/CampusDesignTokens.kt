@@ -44,7 +44,7 @@ internal object CampusSpacing {
     val dividerThickness = 0.5.dp
 }
 
-/** Unified corner radii matching iOS / ChatGPT neutral aesthetic. */
+/** Unified corner radii matching Campora neutral aesthetic. */
 internal object CampusShapes {
     val contentCardRadius = 24.dp
     val settingsGroupRadius = 27.dp

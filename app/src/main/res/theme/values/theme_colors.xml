@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Canonical Campora 1.2.36+ Apple iOS + ChatGPT neutral palette tokens; synced 1:1 with CampusPalette.kt. -->
+    <!-- Canonical Campora neutral palette tokens; synced 1:1 with CampusPalette.kt. -->
     <color name="theme_light_background">#FFF2F2F7</color>
     <color name="theme_light_card">#FFFFFFFF</color>
     <color name="theme_light_panel">#FFFFFFFF</color>
