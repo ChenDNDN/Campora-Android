@@ -1,9 +1,11 @@
 package cn.campora.app
 
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import cn.campora.app.widget.CourseGlanceWidget
 import cn.campora.app.widget.CourseWidgetEngine
 import cn.campora.app.widget.CourseWidgetStore
 import cn.campora.app.widget.courseWidgetTickAction
@@ -12,13 +14,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class CourseWidgetProvider : AppWidgetProvider() {
+class CourseWidgetProvider : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CourseGlanceWidget()
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
             courseWidgetTickAction,
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> refreshAsync(context)
         }

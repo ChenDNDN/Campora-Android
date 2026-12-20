@@ -1,3 +1,20 @@
+# 1.3.36 / 130（桌面组件迁移至 Jetpack Glance 与主流厂商桌面适配）
+
+- **技术栈迁移至 Jetpack Glance 1.2.0（`app/build.gradle.kts` / `CourseGlanceWidget.kt` / `CourseWidgetProvider.kt` / `CourseWidgetEngine.kt`）**：
+  - 引入 `androidx.glance:glance-appwidget:1.2.0` 与 `androidx.glance:glance-material3:1.2.0`（未引入 `WorkManager`）；
+  - `CourseWidgetProvider` 升级为 `GlanceAppWidgetReceiver`（保持类名不变以兼容升级与既有桌面组件），`CourseGlanceWidget` 使用 `SizeMode.Responsive` 适配 `2×2 (110×110dp)` 与 `4×2 (220×110dp)`；
+  - 实时倒计时通过 `AndroidRemoteViews` 内嵌精简 `system_widget_chronometer.xml`（零轮询耗电），课堂进度条迁移为 Glance 原生 `LinearProgressIndicator`，并继续保留 `AlarmManager` 精确边界调度；
+  - 清理已无用的 `system_widget_course_compact.xml` 与 `CourseWidgetLogic.kt` 冗余判空。
+- **主流手机厂商桌面适配（`WidgetVendorCompat.kt` / `CourseWidgetSettingsUi.kt`）**：
+  - 圆角统一跟随 `android.R.dimen.system_app_widget_background_radius` 并保留 `16–18dp` 安全内边距（适配 HyperOS / OriginOS / ColorOS / HarmonyOS / MagicOS 连续曲率大圆角裁切）；
+  - 保持状态圆点/图标/文字层级清晰，兼容小米 HyperOS 无字模式；
+  - 「添加到桌面」新增 `WidgetVendorCompat` 厂商识别与差异提示（OriginOS 手动添加引导、华为/荣耀当前页空间提示、HyperOS 静默放置说明、ColorOS 弹窗提示）。
+- **测试与验证**：
+  - 新增 `WidgetVendorCompatTest` 覆盖厂商识别与加桌引导文案；
+  - iQOO 13（Android 16 / OriginOS）及小米/OPPO/华为/荣耀真机验证 — **未验证**。
+
+---
+
 # 1.3.35 / 129（课程动态桌面组件首版）
 
 - **原生「课程动态」桌面组件（2×2 / 4×2，`cn.campora.app.widget` / `CourseWidgetProvider` / `CourseWidgetConfigActivity`）**：
