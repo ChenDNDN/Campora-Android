@@ -9,6 +9,8 @@ class BusinessNavigationTest {
     @Test fun routesAreUniqueAndShortcutsResolve() {
         assertEquals(BusinessNavigation.destinations.size,BusinessNavigation.destinations.map { it.route }.toSet().size)
         assertTrue(BusinessNavigation.shortcuts.all { BusinessNavigation.isInternal(it) })
+        assertFalse(BusinessNavigation.isInternal("school_web/unknown"))
+        assertTrue(BusinessNavigation.isInternal("school_web/assignments"))
         assertTrue(BusinessNavigation.isTab("my"))
         assertTrue(BusinessNavigation.isInternal("my"))
         assertEquals(BusinessNavigation.tabs.map { it.route },destinations.map { it.route })
@@ -49,12 +51,11 @@ class BusinessNavigationTest {
         assertEquals(24,DailyHeaderMetrics.labelTop(48,22)+22/2)
     }
     @Test fun removedPersonalRoutesHaveNoEntries() {
-        for(route in listOf("tasks","materials","reservations")) {
+        for(route in listOf("tasks","materials","reservations","posts","personal","weather","favorites")) {
             assertFalse(BusinessNavigation.isInternal(route))
             assertFalse(BusinessNavigation.titles.containsKey(route))
             assertFalse(BusinessNavigation.shortcuts.contains(route))
         }
-        assertTrue(BusinessNavigation.isInternal("posts"))
     }
     @Test fun removedGlobalSearchAndExternalRoutes() {
         assertFalse(BusinessNavigation.isInternal("search"))

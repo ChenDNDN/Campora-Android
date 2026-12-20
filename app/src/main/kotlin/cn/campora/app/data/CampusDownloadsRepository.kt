@@ -67,6 +67,16 @@ internal fun CampusDownloadItem.withoutSession(): CampusDownloadItem {
     )
 }
 
+/** Re-downloading a completed file creates a separate entry. Never lose the previous URI. */
+internal fun CampusDownloadItem.retryItem(newId: String, now: Long) = copy(
+    id = if (contentUri.isBlank()) id else newId,
+    status = DownloadStatus.DOWNLOADING,
+    bytesRead = 0L,
+    error = "",
+    contentUri = "",
+    createdAtMs = now
+)
+
 internal object CampusDownloadRules {
     private const val MAX_DOWNLOAD_BYTES = 512L * 1024L * 1024L
     private val rfc5987Regex = Regex("filename\\*\\s*=\\s*([^;']+)'[^']*'([^;\\r\\n]+)", RegexOption.IGNORE_CASE)
@@ -277,7 +287,12 @@ internal class CampusDownloadsRepository(
         calls.remove(id)?.cancel()
     }
 
+    @Volatile internal var sessionGeneration = 0L
+        private set
+
     fun endSchoolSession() = synchronized(stateLock) {
+        sessionGeneration++
+        _notice.value = null
         _items.value.filter { it.requiresSession }.forEach { stop(it.id) }
         updateItems { items -> items.map { it.withoutSession() } }
     }
@@ -368,14 +383,11 @@ internal class CampusDownloadsRepository(
         val cookie = if (current.requiresSession) {
             runCatching { android.webkit.CookieManager.getInstance().getCookie(current.url) }.getOrNull().orEmpty()
         } else ""
-        val reset = current.copy(
-            status = DownloadStatus.DOWNLOADING,
-            bytesRead = 0L,
-            error = "",
-            contentUri = "",
-            createdAtMs = System.currentTimeMillis()
-        )
-        updateItems { list -> list.map { if (it.id == id) reset else it } }
+        val reset = current.retryItem(UUID.randomUUID().toString(), System.currentTimeMillis())
+        updateItems { list ->
+            if (reset.id == id) list.map { if (it.id == id) reset else it }
+            else listOf(reset) + list
+        }
         emitNotice("正在下载：${reset.fileName}", isError = false, showViewAction = true)
         startJob(reset, cookie)
     }

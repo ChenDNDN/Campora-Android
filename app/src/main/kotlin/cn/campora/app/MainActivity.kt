@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         if(value?.action==reminderAction) {
             val route=value.getStringExtra("destination").orEmpty()
             if(route in setOf("bus","assignments","exams","schedule") || route.startsWith("course/")) {
-                campusVm.reminders.target.value=ReminderTarget(route,value.getBooleanExtra("fromArchive",false))
+                campusVm.reminders.target.value=ReminderTarget(route)
             }
             setIntent(Intent(this,MainActivity::class.java))
         }

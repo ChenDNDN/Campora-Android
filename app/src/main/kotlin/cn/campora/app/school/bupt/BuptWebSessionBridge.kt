@@ -357,14 +357,14 @@ internal object BuptWebSessionBridge {
         }
     }
 
-    fun clearAll() {
-        runCatching {
-            val manager = CookieManager.getInstance()
-            manager.removeAllCookies(null)
-            manager.flush()
-        }
-        runCatching {
-            WebStorage.getInstance().deleteAllData()
-        }
+    suspend fun clearAll() {
+        val manager = CookieManager.getInstance()
+        withTimeoutOrNull(5_000L) {
+            suspendCancellableCoroutine<Unit> { waiter ->
+                manager.removeAllCookies { if (waiter.isActive) waiter.resume(Unit) }
+            }
+        } ?: error("Timed out clearing school cookies")
+        withContext(Dispatchers.IO) { manager.flush() }
+        WebStorage.getInstance().deleteAllData()
     }
 }

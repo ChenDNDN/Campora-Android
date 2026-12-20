@@ -32,7 +32,7 @@
 | `/student/termGPA` | POST | `semester`, `type=1` |
 | `/todayClassrooms` | GET | `campusId=01`（西土城）/`02`（沙河） |
 
-登录响应 `code=1`、`data.token`；查询使用 `Token` 请求头。会话令牌与完整在线查询结果仅保留在当前校验通过的 BUPT 账户内存作用域中，不写入本机备份；退出登录、切换学校/账户或进程重启后清空。
+登录响应 `code=1`、`data.token`；查询使用 `Token` 请求头。会话和校方查询结果分开加密保存，按学校和学号恢复。退出学校身份、切换学校或断开教务后清理对应教务数据。
 
 ### 教学云（`https://apiucloud.bupt.edu.cn`）
 

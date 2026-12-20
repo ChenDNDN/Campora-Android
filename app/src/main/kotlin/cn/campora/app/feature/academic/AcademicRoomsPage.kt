@@ -93,16 +93,13 @@ import cn.campora.app.motion.CampusMorphPair
     val nowTime = now.toLocalTime()
 
     val online = mobile != null && repo != null && mobile.connected && mobile.account != null
-    val campuses = LocalSchoolProvider.current.school.campuses
+    val provider = LocalSchoolProvider.current
+    val campuses = provider.school.campuses
     var selectedCampus by rememberSaveable(campus, campuses) {
         mutableStateOf(campus.takeIf { id -> campuses.any { it.first == id } } ?: campuses.firstOrNull()?.first.orEmpty())
     }
-    val snapshot = if (online) {
-        mobile.rooms[selectedCampus]
-            ?: data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == selectedCampus }
-    } else {
-        data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == selectedCampus }
-    }
+    val snapshot = mobile?.rooms?.get(selectedCampus)
+        ?: data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == selectedCampus }
     val snapshotDateText = snapshot?.text("date").orEmpty()
     val snapshotDate = remember(snapshotDateText) { runCatching { LocalDate.parse(snapshotDateText) }.getOrNull() }
     val isSnapshotToday = snapshotDate == todayDate
@@ -280,7 +277,7 @@ import cn.campora.app.motion.CampusMorphPair
                         )
                         Text(
                             listOfNotNull(
-                                campusName(selectedCampus),
+                                campusName(provider, selectedCampus),
                                 dateText.takeIf { it.isNotBlank() }?.let { if (!isSnapshotToday) "历史数据 $it" else it },
                                 if (isSnapshotToday && avoidBusy && hasTodayCourseTable && occupiedSlots.isNotEmpty()) "已过滤有课时段" else null
                             ).joinToString(" · "),
@@ -319,10 +316,10 @@ import cn.campora.app.motion.CampusMorphPair
                     val hasAnyPeriod = (snapshot?.optJSONArray("periods")?.length() ?: 0) > 0
                     Text(
                         when {
-                            snapshot == null -> "尚未获取${campusName(selectedCampus)}空教室"
+                            snapshot == null -> "尚未获取${campusName(provider, selectedCampus)}空教室"
                             query.isNotBlank() -> "未找到匹配“$query”的教室"
                             hasAnyPeriod -> "当前时段筛选下暂无可用教室"
-                            else -> "${campusName(selectedCampus)}今日暂无空教室"
+                            else -> "${campusName(provider, selectedCampus)}今日暂无空教室"
                         },
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -331,7 +328,7 @@ import cn.campora.app.motion.CampusMorphPair
                     Text(
                         when {
                             snapshot == null && online -> "点击右上角刷新按钮从学校移动教务获取"
-                            snapshot == null -> "连接移动教务或导入离线备份后在此查看"
+                            snapshot == null -> "连接移动教务后在此查看"
                             hasAnyPeriod && (upcomingOnly || avoidBusy) -> "可关闭「仅看当前起」或「避开我有课」查看全天时段"
                             else -> "请以学校官方教务系统实时安排为准"
                         },
@@ -484,8 +481,8 @@ import cn.campora.app.motion.CampusMorphPair
         item(key = "rooms-footer") {
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOf(
-                if (online) "学校移动教务" else "离线参考数据",
-                campusName(selectedCampus),
+                if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "上次同步",
+                campusName(provider, selectedCampus),
                 "获取时间：$fetched"
             ).joinToString(" · ")
             CampusHintNote(

@@ -10,7 +10,7 @@
   <img alt="Kotlin & Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20Material%203-1C1C1E.svg">
 </p>
 
-Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原生 Android 校园客户端，提供 **Classic（经典）** 与 **Liquid Glass（液态玻璃）** 双主题视觉体验、多高校业务解耦架构，以及课程表、教务查询、本地动态提醒、校园服务与安全本机备份等能力。
+Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原生 Android 校园客户端，提供 **Classic（经典）** 与 **Liquid Glass（液态玻璃）** 双主题视觉体验、多高校业务解耦架构，以及课程表、教务查询、本地动态提醒、校园服务与安全缓存等能力。
 
 > **仓库边界说明**：本公开仓库仅包含 **Campora Android 客户端** 源码与客户端侧文档；Campora 云端后端服务与官网源码由独立私有仓库维护。
 
@@ -22,7 +22,7 @@ Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原�
 - **四独立返回栈导航**：主页、日常、功能、我的四个主标签各自维护独立返回栈，搭配固定顶栏矢量形变与 80% 宽侧推面板。Liquid Glass 标签栏在胶囊内显示经典实心图标，外部保留镂空轮廓。
 - **Campora ID 与多端账户体系**：支持邮箱/密码与 QQ 一键登录、双向绑定与安全解绑、设备会话管理及个人资料/头像同步；同时支持本机优先使用与加密本地存储。
 - **本地动态提醒**：基于本机课表、考试、待交作业与常用校区班车计划的离线调度提醒，支持 Android 16 实时更新与 vivo / iQOO OriginOS SuperX 适配。
-- **实用工具与安全备份**：内置原生相机/相册离线扫码（ZXing-C++，保留 ZXing Java 回退，支持 Micro QR、rMQR、多码与反色）、独立全屏搜索设置页、深浅色应用图标切换，以及严格校验 `cn.campora.app` 身份的本机 JSON 备份导入/导出。
+- **实用工具与本机缓存**：内置原生相机/相册离线扫码（ZXing-C++，保留 ZXing Java 回退，支持 Micro QR、rMQR、多码与反色）、独立全屏搜索设置页、深浅色应用图标切换，以及同校同账号的教务加密缓存。
 
 ---
 
@@ -32,7 +32,7 @@ Campora 通过 `CampusSchools`、`SchoolProviders` 与 `CampusBusinessPolicy` �
 
 | 高校 | 标识 | 认证与会话 | 教务与教学云 | 校园服务与离线资料 | 当前状态 |
 |---|---|---|---|---|---|
-| 未选择学校 | `none` | Campora ID / QQ | — | 通用工具、提醒设置、本机备份 | 已实现 |
+| 未选择学校 | `none` | Campora ID / QQ | — | 通用工具、提醒设置 | 已实现 |
 | 北京邮电大学（BUPT） | `bupt` | 实验性原生统一认证（CAS + 加密持久化） | 实验性移动教务查询、实验性教学云课程与作业同步 | 校际班车周表与倒计时、离线校区地图、参考通知、受控免密校内网页直达 | 实验性 / 持续真机验证中 |
 | 天津科技大学（TUST） | `tust` | 实验性原生 CAS + 二次认证 | 未接入 | 滨海 / 河西校区选择 | 部分实现 |
 
@@ -56,7 +56,7 @@ Campora/
 │       │   ├── design/      # 设计系统、双主题、色板、阴影、顶/底栏与触觉
 │       │   ├── motion/      # Campus Motion 2.1 转场、形变、抽屉与动效
 │       │   ├── navigation/  # 四主标签与个人/业务导航
-│       │   ├── data/        # DataStore、备份编解码、云端 API 与 QQ 账户仓库
+│       │   ├── data/        # DataStore、校园偏好、云端 API 与 QQ 账户仓库
 │       │   ├── feature/     # home / academic / account / settings / scanner 业务模块
 │       │   ├── reminder/    # 本地提醒调度与 OriginOS SuperX 适配
 │       │   └── school/      # 多高校抽象与 bupt/、tust/ 专属实现
@@ -113,7 +113,7 @@ python3 scripts/prepare_sfcompose_sources.py
 - [架构总览](docs/ARCHITECTURE.md) — 模块边界、核心组件与包结构规划
 - [设计系统](docs/DESIGN_SYSTEM.md) / [Liquid Glass](docs/LIQUID_GLASS.md) — 双主题、色彩与动效规范
 - [资源目录规范](docs/RESOURCES.md) — `app/src/main/res/` 职责域划分与命名约束
-- [身份与数据规则](docs/MIGRATION.md) — 包名一致性与本机备份协议（`schemaVersion = 1`）
+- [身份与数据规则](docs/MIGRATION.md) — 包名一致性与本机缓存规则
 - [实时状态](docs/PROJECT_STATE.md) / [更新日志](CHANGELOG.md) / [已知问题](docs/KNOWN_ISSUES.md)
 
 ---

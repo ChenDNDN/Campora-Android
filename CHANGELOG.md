@@ -1,3 +1,12 @@
+# 1.3.34 / 128 · 自动缓存与学校服务隔离
+
+基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/ChenDNDN/Campora-Android/issues/108)、[PR #109](https://github.com/ChenDNDN/Campora-Android/pull/109) 和 [构建及测试](https://github.com/ChenDNDN/Campora-Android/pull/109/checks)。
+
+- 删除手动导入导出、归档浏览、历史天气、失物与二手、任务、资料、预约、收藏字段和课程隐藏规则。旧文件不会并入新缓存，用户自行导出的文件保留。
+- 北邮移动教务恢复同校同学号的加密查询结果，保留教学云同步和独立缓存。退出学校身份、切校或断开教务时清除相应数据。升级后停止旧归档提醒。
+- 修复冷启动资料、重新下载文件关联、日常空状态及跨会话回调。校区按学校查找，学校服务按注册信息分发。
+- 新增缓存归属、离线读取、冷启动资料、跨校校区和下载重试测试。实际 CI 结果见上方检查记录。真机覆盖安装、断网冷启动、校内账号联调与通知待验证。
+
 # 1.3.33 / 127 · 多高校隔离
 
 基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/ChenDNDN/Campora-Android/issues/106)、[PR #107](https://github.com/ChenDNDN/Campora-Android/pull/107) 和 [持续集成记录](https://github.com/ChenDNDN/Campora-Android/pull/107/checks)。

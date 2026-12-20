@@ -41,7 +41,7 @@ class ReminderDecouplingBehaviorTest {
         """.trimIndent()
     )
 
-    private fun sampleUcloud() = AssignmentState(
+    private fun sampleAssignments() = AssignmentState(
         account = identityA.studentId,
         fetchedAt = "2026-12-07T07:00:00+08:00",
         courses = listOf(LearningCourse("u1", "算法设计", "王老师")),
@@ -53,7 +53,7 @@ class ReminderDecouplingBehaviorTest {
     )
 
     @Test
-    fun ucloudHomeworkSchedulesWithoutMobileAcademicConnectionAndFiltersSubmitted() {
+    fun assignmentStateHomeworkSchedulesWithoutMobileAcademicConnectionAndFiltersSubmitted() {
         val business = CampusBusinessContext(
             provider = SchoolProviders.resolve("bupt"),
             campus = "shahe",
@@ -61,12 +61,12 @@ class ReminderDecouplingBehaviorTest {
             qqSignedIn = false,
             schoolSessionLabel = "已验证",
             mobile = MobileAcademicState(account = identityA.studentId, connected = false),
-            ucloud = sampleUcloud(),
+            assignmentState = sampleAssignments(),
             ready = true
         )
-        val data = CampusBusinessPolicy.data(business, JSONObject(), archive = false)
+        val data = CampusBusinessPolicy.data(business)
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
-        val plan = ReminderSyncPolicy.plan(opt, business, data, archive = false)
+        val plan = ReminderSyncPolicy.plan(opt, business, data)
 
         assertTrue(plan.scope.isNotEmpty())
         assertTrue(plan.spec.homeworkAvailable)
@@ -83,7 +83,7 @@ class ReminderDecouplingBehaviorTest {
     }
 
     @Test
-    fun disconnectingMobileClearsCoursesAndExamsWhilePreservingUcloudHomeworkAndBus() {
+    fun disconnectingMobileClearsCoursesAndExamsWhilePreservingAssignmentsHomeworkAndBus() {
         val connectedBusiness = CampusBusinessContext(
             provider = SchoolProviders.resolve("bupt"),
             campus = "shahe",
@@ -96,23 +96,23 @@ class ReminderDecouplingBehaviorTest {
                 schedule = sampleSchedule(),
                 exams = sampleExams()
             ),
-            ucloud = sampleUcloud(),
+            assignmentState = sampleAssignments(),
             ready = true
         )
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
-        val connectedData = CampusBusinessPolicy.data(connectedBusiness, JSONObject(), archive = false)
-        val connectedPlan = ReminderSyncPolicy.plan(opt, connectedBusiness, connectedData, archive = false)
+        val connectedData = CampusBusinessPolicy.data(connectedBusiness)
+        val connectedPlan = ReminderSyncPolicy.plan(opt, connectedBusiness, connectedData)
         val initialEvents = ReminderPlan.planEvents(opt, connectedPlan.scope, connectedPlan.spec, connectedPlan.input, emptyList(), baseNow)
         assertTrue(initialEvents.any { it.kind == ReminderKind.COURSE })
         assertTrue(initialEvents.any { it.kind == ReminderKind.EXAM })
         assertTrue(initialEvents.any { it.kind == ReminderKind.HOMEWORK })
 
-        // Disconnect mobile academic explicitly (busy = false, connected = false) while ucloud & campus stay valid
+        // Disconnect mobile academic explicitly (busy = false, connected = false) while assignmentState & campus stay valid
         val disconnectedBusiness = connectedBusiness.copy(
             mobile = MobileAcademicState(account = identityA.studentId, connected = false, busy = false)
         )
-        val disconnectedData = CampusBusinessPolicy.data(disconnectedBusiness, JSONObject(), archive = false)
-        val disconnectedPlan = ReminderSyncPolicy.plan(opt, disconnectedBusiness, disconnectedData, archive = false)
+        val disconnectedData = CampusBusinessPolicy.data(disconnectedBusiness)
+        val disconnectedPlan = ReminderSyncPolicy.plan(opt, disconnectedBusiness, disconnectedData)
         val afterEvents = ReminderPlan.planEvents(opt, disconnectedPlan.scope, disconnectedPlan.spec, disconnectedPlan.input, initialEvents, baseNow)
 
         assertTrue(afterEvents.none { it.kind == ReminderKind.COURSE })
@@ -123,7 +123,7 @@ class ReminderDecouplingBehaviorTest {
 
     @Test
     fun switchingSchoolOrLoggingOutClearsAllIdentityAndBusReminders() {
-        val ucloudData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleUcloud()))
+        val assignmentStateData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleAssignments()))
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
 
         // School logout -> identity == null on BUPT clears course/exam/homework scope (bus still respects BUPT campus)
@@ -136,7 +136,7 @@ class ReminderDecouplingBehaviorTest {
             mobile = MobileAcademicState(),
             ready = true
         )
-        val loggedOutPlan = ReminderSyncPolicy.plan(opt, loggedOutBupt, ucloudData, archive = false)
+        val loggedOutPlan = ReminderSyncPolicy.plan(opt, loggedOutBupt, assignmentStateData)
         assertEquals("", loggedOutPlan.scope)
         val loggedOutEvents = ReminderPlan.planEvents(opt, loggedOutPlan.scope, loggedOutPlan.spec, loggedOutPlan.input, emptyList(), baseNow)
         assertTrue(loggedOutEvents.isEmpty())
@@ -151,7 +151,7 @@ class ReminderDecouplingBehaviorTest {
             mobile = MobileAcademicState(),
             ready = true
         )
-        val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, ucloudData, archive = false)
+        val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, assignmentStateData)
         assertEquals("", tustPlan.scope)
         assertFalse(tustPlan.spec.homeworkAvailable)
         assertEquals(0, tustPlan.input.length())

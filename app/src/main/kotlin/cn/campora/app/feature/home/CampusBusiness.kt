@@ -2,13 +2,12 @@ package cn.campora.app.feature.home
 
 import cn.campora.app.school.api.*
 
-import org.json.JSONArray
 import org.json.JSONObject
 import cn.campora.app.navigation.*
 import cn.campora.app.school.*
 
 internal enum class CampusStage { NO_SCHOOL, SCHOOL_SELECTED, IDENTITY_RECORDED, ACADEMIC_CONNECTED }
-internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, OFFLINE_BACKUP_ONLY, UNSUPPORTED }
+internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, UNSUPPORTED }
 
 /** One context for all pages. QQ login is independent of campus identity and grants no academic access.
  * A stored school identity is not proof of a currently valid online SSO session. */
@@ -19,7 +18,7 @@ internal data class CampusBusinessContext(
     val qqSignedIn:Boolean,
     val schoolSessionLabel:String,
     val mobile:MobileAcademicState,
-    val ucloud:AssignmentState=AssignmentState(),
+    val assignmentState:AssignmentState=AssignmentState(),
     val ready:Boolean=true
 ) {
     val school get()=provider.school
@@ -32,98 +31,70 @@ internal data class CampusBusinessContext(
     val scopeKey:Pair<String,String?> get()=school.id to identity?.studentId
     companion object {
         fun resolve(school:CampusSchool,campus:String,identity:SchoolIdentity?,qqSignedIn:Boolean,
-            schoolSessionLabel:String,mobile:MobileAcademicState,ucloud:AssignmentState=AssignmentState()):CampusBusinessContext {
+            schoolSessionLabel:String,mobile:MobileAcademicState,assignmentState:AssignmentState=AssignmentState()):CampusBusinessContext {
             val provider=SchoolProviders.resolve(school.id)
             val verified=identity?.takeIf { it.schoolId==provider.school.id && provider.school.id!="none" }
             val scoped=if(provider.supportsMobileAcademic && verified!=null && mobile.account==verified.studentId) mobile else MobileAcademicState()
-            val scopedUcloud=if("assignments" in provider.capabilities && verified!=null && ucloud.account==verified.studentId) ucloud else AssignmentState()
+            val scopedAssignments=if("assignments" in provider.capabilities && verified!=null && assignmentState.account==verified.studentId) assignmentState else AssignmentState()
             return CampusBusinessContext(provider,CampusSchools.selectedCampus(provider.school,campus),verified,qqSignedIn,
-                if(verified==null) "未认证" else schoolSessionLabel,scoped,scopedUcloud)
+                if(verified==null) "未认证" else schoolSessionLabel,scoped,scopedAssignments)
         }
     }
 }
 
-/** Imported Campora backups are explicitly viewed offline and never merged into live results. */
 internal object CampusBusinessPolicy {
-    private val archiveKeys=setOf("academicSchedule","academicDeletions","gradeSnapshot","examSnapshot",
-        "assignmentSnapshot","classroomSnapshots","weatherSnapshots","posts")
-    fun hasArchive(backup:JSONObject)=archiveKeys.any { key ->
-        when(val value=backup.opt(key)) {
-            is JSONObject -> value.length()>0
-            is JSONArray -> value.length()>0
-            else -> false
-        }
-    }
     private fun baseRoute(route:String)=when {
         route.startsWith("course/") || route=="schedule/detail" -> "schedule"
         route=="services/detail" -> "services"
         else -> route
     }
-    fun visibleGroups(context:CampusBusinessContext,archive:Boolean):List<BusinessGroup> =
+    fun visibleGroups(context:CampusBusinessContext):List<BusinessGroup> =
         if(!context.ready) emptyList() else BusinessNavigation.groups.mapNotNull { group ->
             val entries=group.entries.filter { entry ->
                 val kind=context.provider.capabilities[entry.route]
-                kind!=null && (kind!=ServiceKind.OFFLINE_BACKUP || archive)
+                kind != null
             }
             if(entries.isEmpty()) null else group.copy(entries=entries)
         }
-    fun gate(context:CampusBusinessContext,route:String,archive:Boolean):AccessGate {
+    fun gate(context:CampusBusinessContext,route:String):AccessGate {
         val key=baseRoute(route)
         if(key in setOf("home","services","my")) return AccessGate.OPEN
         if(!context.ready) return AccessGate.LOADING
         if(context.stage==CampusStage.NO_SCHOOL) return AccessGate.SELECT_SCHOOL
         if(key.startsWith("school_web/")) return if(key in context.provider.webRoutes) AccessGate.OPEN else AccessGate.UNSUPPORTED
         val group=BusinessNavigation.groups.firstOrNull { it.route==key }
-        if(group!=null) return if(visibleGroups(context,archive).any { it.route==key }) AccessGate.OPEN else AccessGate.UNSUPPORTED
-        if(key in setOf("rooms","map","bus","weather") && context.provider.capabilities.containsKey(key) && context.campus.isBlank())
+        if(group!=null) return if(visibleGroups(context).any { it.route==key }) AccessGate.OPEN else AccessGate.UNSUPPORTED
+        if(key in setOf("rooms","map","bus") && context.provider.capabilities.containsKey(key) && context.campus.isBlank())
             return AccessGate.SELECT_CAMPUS
         return when(context.provider.capabilities[key]) {
             ServiceKind.PUBLIC -> AccessGate.OPEN
             ServiceKind.IDENTITY -> when {
-                archive -> AccessGate.OPEN
                 context.identity==null -> AccessGate.VERIFY_IDENTITY
                 else -> AccessGate.OPEN
             }
-            ServiceKind.OFFLINE_BACKUP -> if(archive) AccessGate.OPEN else AccessGate.OFFLINE_BACKUP_ONLY
             ServiceKind.ACADEMIC -> when {
-                archive -> AccessGate.OPEN
                 context.identity==null -> AccessGate.VERIFY_IDENTITY
-                !context.mobile.connected -> AccessGate.CONNECT_ACADEMIC
+                !context.mobile.connected && !context.mobile.hasResult(key, context.campus) -> AccessGate.CONNECT_ACADEMIC
                 else -> AccessGate.OPEN
             }
             null -> AccessGate.UNSUPPORTED
         }
     }
-    /** An explicit archive grant never overrides the selected school. */
-    fun data(context:CampusBusinessContext,backup:JSONObject,archive:Boolean):JSONObject {
-        if(!context.ready || !context.provider.supportsMobileAcademic) return JSONObject()
-        if (archive && !context.provider.supportsArchive) return JSONObject()
-        if(archive) return JSONObject().apply {
-            archiveKeys.forEach { key ->
-                when(val value=backup.opt(key)) {
-                    is JSONObject -> put(key,JSONObject(value.toString()).apply { remove("mobileLive") })
-                    is JSONArray -> put(key,JSONArray(value.toString()).apply {
-                        for(i in 0 until length()) optJSONObject(i)?.remove("mobileLive")
-                    })
-                }
-            }
-        }
+    fun data(context:CampusBusinessContext):JSONObject {
+        if (!context.ready) return JSONObject()
         val out=scopedAcademicData(context.mobile,context.school.id,context.identity,context.campus)
-        if("assignments" in context.provider.capabilities && context.identity!=null && context.ucloud.account==context.identity.studentId) {
-            context.provider.assignmentSnapshot(context.ucloud)?.let { out.put("assignmentSnapshot",it) }
+        if("assignments" in context.provider.capabilities && context.identity!=null && context.assignmentState.account==context.identity.studentId) {
+            context.provider.assignmentSnapshot(context.assignmentState)?.let { out.put("assignmentSnapshot",it) }
         }
         return out
     }
     fun reference(context:CampusBusinessContext,reference:JSONObject):JSONObject =
         if(context.ready && context.provider.referenceAsset != null) reference else JSONObject()
-    fun visibleMobile(context:CampusBusinessContext,archive:Boolean)=
-        if(archive) MobileAcademicState() else context.mobile
     fun recoveryRoute(gate:AccessGate):String?=when(gate) {
         AccessGate.SELECT_SCHOOL -> "my/school"
         AccessGate.VERIFY_IDENTITY -> "my/auth"
         AccessGate.CONNECT_ACADEMIC -> "my/academic"
         AccessGate.SELECT_CAMPUS -> "my/school"
-        AccessGate.OFFLINE_BACKUP_ONLY -> "archive"
         else -> null
     }
 }
@@ -141,7 +112,7 @@ internal object CampusNavigationPolicy {
     fun showsMainChrome(activeTab:String,route:String)=activeTab==route && route in tabRoots
     fun shouldPush(current:String,target:String)=current!=target && BusinessNavigation.isInternal(target)
     fun backTab(current:String)=if(current=="home") null else "home"
-    fun requiresReset(previous:Pair<String,String?>,next:Pair<String,String?>,previousArchive:Boolean,nextArchive:Boolean):Boolean =
-        previous.first!=next.first || previousArchive!=nextArchive ||
+    fun requiresReset(previous:Pair<String,String?>,next:Pair<String,String?>):Boolean =
+        previous.first!=next.first ||
             (previous.second!=null && previous.second!=next.second)
 }

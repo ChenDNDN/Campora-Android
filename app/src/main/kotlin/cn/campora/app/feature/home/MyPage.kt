@@ -30,7 +30,6 @@ import cn.campora.app.school.CampusSchools
 @Composable internal fun MyPage(
     profile: QqProfile?,
     business: CampusBusinessContext,
-    archive: Boolean,
     go: (String) -> Unit
 ) {
     val school = business.school
@@ -144,23 +143,6 @@ import cn.campora.app.school.CampusSchools
                             onClick = { go("my/academic") }
                         )
                     }
-                }
-            }
-        }
-        if (archive) item(key = "my-tools-group") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "个人功能",
-                    Modifier.padding(start = 16.dp, top = 8.dp),
-                    style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
-                    color = muted
-                )
-                CampusListGroup {
-                    CampusListRow(
-                        icon = SettingsGlyphs.exchange,
-                        title = "失物招领与二手旧记录",
-                        onClick = { go("posts") }
-                    )
                 }
             }
         }

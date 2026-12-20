@@ -12,7 +12,6 @@ import org.json.JSONObject
 internal fun AcademicDestination(
     route: String,
     business: CampusBusinessContext,
-    archive: Boolean,
     data: JSONObject,
     reference: JSONObject,
     schools: SchoolSessionManager,
@@ -20,28 +19,29 @@ internal fun AcademicDestination(
     go: (String) -> Unit,
     download: (String, String) -> Unit
 ) {
-    GatedBusiness(business, route, archive, go) {
+    GatedBusiness(business, route, go) {
         val campus = business.campus
-        val mobile = CampusBusinessPolicy.visibleMobile(business, archive)
+        val mobile = business.mobile
+        val academic = schools.academicFor(business.school.id)
         val web = business.provider.webRoutes
         when (route) {
             "schedule", "schedule/detail" -> Schedule(data, open, go)
-            "grades" -> Grades(data, mobile, schools.mobileAcademic, campus, open)
-            "rooms" -> Rooms(data, campus, open, mobile = if (archive) null else mobile, repo = schools.mobileAcademic)
+            "grades" -> academic?.let { Grades(data, mobile, it, campus, open) }
+            "rooms" -> Rooms(data, campus, open, mobile = mobile, repo = academic)
             "bus" -> business.provider.pages?.BusPage(reference, campus, open)
             "map" -> business.provider.pages?.MapPage(reference, campus)
-            "exams" -> AcademicExamsPage(data, mobile, schools.mobileAcademic, campus, open)
+            "exams" -> AcademicExamsPage(data, mobile, academic, campus, open)
             "assignments" -> AcademicAssignmentsPage(
                 data = data,
-                ucloud = if (archive) null else business.ucloud,
+                assignmentState = business.assignmentState,
                 open = open,
-                onSyncUcloud = schools::syncAssignments,
+                onSyncAssignments = schools::syncAssignments,
                 onLoadDetail = schools::loadAssignmentDetail,
-                onOpenUcloudWeb = if (!archive && "school_web/ucloud" in web) {
-                    { go("school_web/ucloud") }
+                onOpenLearningWeb = if ("school_web/assignments" in web) {
+                    { go("school_web/assignments") }
                 } else null,
-                onOpenAssignmentWeb = if (!archive && "school_web/ucloud_assignment" in web) {
-                    { id -> go("school_web/ucloud_assignment/" + Uri.encode(id)) }
+                onOpenAssignmentWeb = if ("school_web/assignment_detail" in web) {
+                    { id -> go("school_web/assignment_detail/" + Uri.encode(id)) }
                 } else null,
                 onDownloadAttachment = download
             )

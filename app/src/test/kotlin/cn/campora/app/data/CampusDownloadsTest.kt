@@ -22,6 +22,17 @@ class CampusDownloadsTest {
     }
 
     @Test
+    fun retryKeepsFinishedRecordAndReusesOnlyAnUnfinishedId() {
+        val done = CampusDownloadItem("old", "notes.pdf", "application/pdf", "https://example.org/notes",
+            "课程", contentUri = "content://downloads/42", createdAtMs = 1, status = DownloadStatus.COMPLETED)
+        val fresh = done.retryItem("new", 2)
+        assertEquals("new", fresh.id)
+        assertEquals("", fresh.contentUri)
+        assertEquals("content://downloads/42", done.contentUri)
+        assertEquals("new", fresh.copy(status = DownloadStatus.FAILED).retryItem("third", 3).id)
+    }
+
+    @Test
     fun resolvesUtf8ContentDispositionAndFallbacks() {
         val name = CampusDownloadRules.resolveDownloadFileName(
             url = "https://ucloud.bupt.edu.cn/api/download?id=123",

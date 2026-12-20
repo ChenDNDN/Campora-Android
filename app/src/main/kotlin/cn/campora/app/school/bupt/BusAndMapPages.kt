@@ -33,9 +33,9 @@ import cn.campora.app.design.*
 @Composable internal fun CampusMap(ref: JSONObject, campus: String) {
     var viewing by rememberSaveable(campus) { mutableStateOf(false) }
     val asset = if (campus == "xitucheng") "school/bupt/map_xitucheng.jpg" else "school/bupt/map_shahe.png"
-    val title = campusName(campus) + "地图"
+    val title = campusName(BuptSchoolProvider, campus) + "地图"
     Page {
-        item { Heading("校园地图", campusName(campus) + " · 点击查看原图") }
+        item { Heading("校园地图", campusName(BuptSchoolProvider, campus) + " · 点击查看原图") }
         item {
             AsyncImage(
                 model = "file:///android_asset/$asset",

@@ -8,7 +8,7 @@ import cn.campora.app.school.registry.SchoolRegistry
 import org.json.JSONObject
 
 /** Capability is about implemented business behavior, not the user's current permissions. */
-internal enum class ServiceKind { PUBLIC, IDENTITY, ACADEMIC, OFFLINE_BACKUP }
+internal enum class ServiceKind { PUBLIC, IDENTITY, ACADEMIC }
 
 internal interface SchoolProvider {
     val school: CampusSchool
@@ -21,7 +21,6 @@ internal interface SchoolProvider {
     val externalLinks: Map<String, String> get() = emptyMap()
     val pages: SchoolPages? get() = null
     val webRoutes: Map<String, String> get() = emptyMap()
-    val supportsArchive get() = school.id == SchoolRegistry.archiveV1.schoolId
     val supportsMobileAcademic: Boolean get() = false
     val campusKey: String get() = "campus_" + school.id
     val channelKey: String get() = "daily_channels_" + school.id

@@ -56,7 +56,7 @@ internal val welcomePhrases = listOf(
     ),
     WelcomePhrase(
         headline = "作业日程不错过",
-        subtitle = "截止提醒、附件查看与本地备份"
+        subtitle = "截止提醒、附件查看与本地缓存"
     )
 )
 

@@ -29,10 +29,9 @@ import cn.campora.app.design.*
 import cn.campora.app.feature.home.*
 import cn.campora.app.feature.settings.*
 
-internal data class ReminderTarget(val route:String,val archive:Boolean)
+internal data class ReminderTarget(val route:String)
 
 internal data class ReminderSyncPlanResult(
-    val fromBackup:Boolean,
     val scope:String,
     val spec:ReminderSyncSpec,
     val input:JSONObject,
@@ -44,9 +43,7 @@ internal object ReminderSyncPolicy {
         opt:ReminderOptions,
         business:CampusBusinessContext,
         data:JSONObject,
-        archive:Boolean
     ):ReminderSyncPlanResult {
-        val fromBackup = archive && opt.useArchive && business.provider.supportsArchive
         val hasAcademic = business.provider.supportsMobileAcademic
         val hasAssignments = "assignments" in business.provider.capabilities
         val hasIdentity = (hasAcademic || hasAssignments) &&
@@ -56,53 +53,36 @@ internal object ReminderSyncPolicy {
             business.mobile.account==business.identity.studentId
         val mobileBusy=hasIdentity && business.mobile.busy && !mobileConnected
         val busCampus=if("bus" in business.provider.capabilities && business.school.campuses.any { it.first == business.campus }) business.campus else ""
-        val homeworkAvailable=if(fromBackup) {
-            business.provider.supportsMobileAcademic && data.has("assignmentSnapshot")
-        } else {
-            !archive && hasIdentity && hasAssignments && data.has("assignmentSnapshot")
-        }
-        val scheduleAvailable=if(fromBackup) {
-            business.provider.supportsMobileAcademic && data.has("academicSchedule")
-        } else {
-            !archive && mobileConnected && data.has("academicSchedule")
-        }
-        val examsAvailable=if(fromBackup) {
-            business.provider.supportsMobileAcademic && data.has("examSnapshot")
-        } else {
-            !archive && mobileConnected && data.has("examSnapshot")
-        }
+        val homeworkAvailable = hasIdentity && hasAssignments && data.has("assignmentSnapshot")
+        val scheduleAvailable = mobileConnected && data.has("academicSchedule")
+        val examsAvailable = mobileConnected && data.has("examSnapshot")
         val spec=ReminderSyncSpec(
-            keepScheduleWhileBusy=!archive && mobileBusy,
+            keepScheduleWhileBusy=mobileBusy,
             scheduleAvailable=scheduleAvailable,
             examsAvailable=examsAvailable,
             homeworkAvailable=homeworkAvailable,
-            busCampus=busCampus
+            busCampus=busCampus,
+            schoolId=business.school.id
         )
-        val input=if(fromBackup || (!archive && (mobileConnected || homeworkAvailable))) data else JSONObject()
+        val input=if(mobileConnected || homeworkAvailable) data else JSONObject()
         val scope=when {
-            fromBackup -> "local"
-            !archive && hasIdentity -> MessageDigest.getInstance("SHA-256")
+            hasIdentity -> MessageDigest.getInstance("SHA-256")
                 .digest(business.scopeKey.toString().toByteArray()).joinToString("") { "%02x".format(it) }
             else -> ""
         }
         val sourceLabels=buildList {
-            if(fromBackup) {
-                add("离线备份")
-            } else {
-                if((opt.before || opt.live) && scheduleAvailable || (opt.exams && examsAvailable)) {
-                    add("移动教务")
-                }
-                if(opt.homework && homeworkAvailable) add("教学云作业")
+            if((opt.before || opt.live) && scheduleAvailable || (opt.exams && examsAvailable)) {
+                add("移动教务")
             }
+            if(opt.homework && homeworkAvailable) add("教学云作业")
             if(opt.bus && busCampus.isNotBlank()) add("校车班次")
         }
-        return ReminderSyncPlanResult(fromBackup,scope,spec,input,sourceLabels)
+        return ReminderSyncPlanResult(scope,spec,input,sourceLabels)
     }
 }
 
 internal class ReminderCoordinator(private val app:Application,private val jobs:CoroutineScope) {
     val target=MutableStateFlow<ReminderTarget?>(null)
-    val viewingArchive=MutableStateFlow(false)
     val options=MutableStateFlow<ReminderOptions?>(null)
     val status=MutableStateFlow("")
     val revision=MutableStateFlow(0)
@@ -115,17 +95,15 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     fun refresh() { revision.update { it+1 } }
     fun preview() { jobs.launch(Dispatchers.IO) { ReminderEngine.preview(app) } }
 
-    suspend fun sync(opt:ReminderOptions,business:CampusBusinessContext,data:JSONObject,archive:Boolean) {
+    suspend fun sync(opt:ReminderOptions,business:CampusBusinessContext,data:JSONObject) {
         if(!business.ready) return
-        viewingArchive.value=archive
-        val plan=ReminderSyncPolicy.plan(opt,business,data,archive)
+        val plan=ReminderSyncPolicy.plan(opt,business,data)
         status.value=try {
             val count=withContext(Dispatchers.IO) {
-                ReminderEngine.sync(app,opt,plan.scope,plan.spec,plan.input,plan.fromBackup)
+                ReminderEngine.sync(app,opt,plan.scope,plan.spec,plan.input)
             }
             when {
                 !opt.enabled -> "通知已关闭"
-                archive && !plan.fromBackup -> "当前查看离线备份，未启用备份日程提醒。"
                 count>0 -> (plan.sourceLabels.ifEmpty { listOf("本地提醒") }.joinToString(" / "))+" · 已安排 $count 项日程"
                 else -> "没有可用的课程或截止时间，获取数据后将自动更新。"
             }
@@ -139,7 +117,6 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     val model=vm.reminders
     val config by model.options.collectAsStateWithLifecycle()
     val opt=config ?: return
-    val archive by model.viewingArchive.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
     var allowed by remember { mutableStateOf(ctx.canNotify()) }
     val alarm=remember { ctx.getSystemService(AlarmManager::class.java) }
@@ -165,7 +142,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
         SettingsGroup(listOf(
             SettingEntry("允许通知",sub=summary,checked=opt.enabled) {
                 when {
-                    opt.enabled -> save(opt.copy(enabled=false,useArchive=false))
+                    opt.enabled -> save(opt.copy(enabled=false))
                     ctx.canNotify() -> save(opt.copy(enabled=true))
                     Build.VERSION.SDK_INT>=33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else -> denied=true
@@ -190,7 +167,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
             },panel,outline,ink,muted)
             SettingsGroup(listOf(
                 SettingEntry("考试提醒",sub="考试开始前 1 小时",checked=opt.exams) { save(opt.copy(exams=!opt.exams)) },
-                SettingEntry("作业提醒",sub="教学云或离线备份中未完成的作业，截止前 1 小时",checked=opt.homework) {
+                SettingEntry("作业提醒",sub="教学云中未完成的作业，截止前 1 小时",checked=opt.homework) {
                     save(opt.copy(homework=!opt.homework))
                 },
                 SettingEntry("班车提醒",sub="常用校区每班发车前 15 分钟，节假日请核对学校通知",checked=opt.bus) {
@@ -200,8 +177,6 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
             SettingsGroup(buildList {
                 add(SettingEntry("夜间免打扰",sub="23:00 – 07:00",checked=opt.quiet) { save(opt.copy(quiet=!opt.quiet)) })
                 add(SettingEntry("锁屏隐藏通知",checked=opt.privateLock) { save(opt.copy(privateLock=!opt.privateLock)) })
-                if(archive || opt.useArchive) add(SettingEntry("使用当前离线备份",sub="请确认是本人数据，退出查看后停止提醒",
-                    checked=opt.useArchive) { save(opt.copy(useArchive=!opt.useArchive)) })
             },panel,outline,ink,muted)
         }
         SettingsGroup(buildList {

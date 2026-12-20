@@ -231,6 +231,31 @@ internal class QqAccountRepository(
             override fun onWarning(code:Int) { /* Warnings do not imply failure or success. */ }
         }
 
+    private suspend fun acceptEmailSession(
+        generation: Long, auth: CamporaCloudAuthResult, success: String, onSuccess: () -> Unit
+    ) {
+        if (sessionGeneration != generation) return
+        val next = QqSession.fromCloudAuth(auth)
+        val saved = persistForGeneration(generation, next)
+        if (sessionGeneration != generation) return
+        if (!saved) {
+            _state.value = _state.value.copy(cloudBusy = false, message = "本机安全存储写入失败，请重试")
+            return
+        }
+        ++sessionGeneration
+        session = next
+        _state.value = _state.value.copy(
+            profile = next.profile,
+            cloudSynced = true,
+            cloudUserId = auth.userId,
+            cloudBusy = false,
+            sessionsState = CloudSessionsState.Idle,
+            message = success
+        )
+        scheduleExpiry()
+        onSuccess()
+    }
+
     fun startEmailAuth(
         email:String,
         preferCode:Boolean=false,
@@ -280,25 +305,7 @@ internal class QqAccountRepository(
             result.onSuccess { verified ->
                 when(verified) {
                     is EmailCodeVerifyResult.Authenticated -> {
-                        val next=QqSession.fromCloudAuth(verified.auth)
-                        val saved=persistForGeneration(opGen,next)
-                        if(sessionGeneration!=opGen) return@launch
-                        if(!saved) {
-                            _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                            return@launch
-                        }
-                        ++sessionGeneration
-                        session=next
-                        _state.value=_state.value.copy(
-                            profile=next.profile,
-                            cloudSynced=true,
-                            cloudUserId=verified.auth.userId,
-                            cloudBusy=false,
-                            sessionsState=CloudSessionsState.Idle,
-                            message="登录成功"
-                        )
-                        scheduleExpiry()
-                        onVerifiedLogin()
+                        acceptEmailSession(opGen, verified.auth, "登录成功", onVerifiedLogin)
                     }
                     is EmailCodeVerifyResult.SetPassword -> {
                         _state.value=_state.value.copy(cloudBusy=false,message="")
@@ -335,25 +342,7 @@ internal class QqAccountRepository(
             val result=cloudClient.completeEmailSignup(email,signupToken,password)
             if(sessionGeneration!=opGen) return@launch
             result.onSuccess { auth ->
-                val next=QqSession.fromCloudAuth(auth)
-                val saved=persistForGeneration(opGen,next)
-                if(sessionGeneration!=opGen) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    return@launch
-                }
-                ++sessionGeneration
-                session=next
-                _state.value=_state.value.copy(
-                    profile=next.profile,
-                    cloudSynced=true,
-                    cloudUserId=auth.userId,
-                    cloudBusy=false,
-                    sessionsState=CloudSessionsState.Idle,
-                    message="注册成功，已生成专属 Campora ID：${auth.accountUid}"
-                )
-                scheduleExpiry()
-                onSuccess()
+                acceptEmailSession(opGen, auth, "注册成功，已生成专属 Campora ID：${auth.accountUid}", onSuccess)
             }.onFailure { err ->
                 if(err is CancellationException) throw err
                 if(sessionGeneration!=opGen) return@launch
@@ -377,25 +366,7 @@ internal class QqAccountRepository(
             val result=cloudClient.registerWithEmail(email,password,nickname)
             if(sessionGeneration!=opGen) return@launch
             result.onSuccess { auth ->
-                val next=QqSession.fromCloudAuth(auth)
-                val saved=persistForGeneration(opGen,next)
-                if(sessionGeneration!=opGen) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    return@launch
-                }
-                ++sessionGeneration
-                session=next
-                _state.value=_state.value.copy(
-                    profile=next.profile,
-                    cloudSynced=true,
-                    cloudUserId=auth.userId,
-                    cloudBusy=false,
-                    sessionsState=CloudSessionsState.Idle,
-                    message="注册成功，已生成专属 Campora ID：${auth.accountUid}"
-                )
-                scheduleExpiry()
-                onSuccess()
+                acceptEmailSession(opGen, auth, "注册成功，已生成专属 Campora ID：${auth.accountUid}", onSuccess)
             }.onFailure { err ->
                 if(err is CancellationException) throw err
                 if(sessionGeneration!=opGen) return@launch
@@ -418,25 +389,7 @@ internal class QqAccountRepository(
             val result=cloudClient.loginWithEmail(identifier,password)
             if(sessionGeneration!=opGen) return@launch
             result.onSuccess { auth ->
-                val next=QqSession.fromCloudAuth(auth)
-                val saved=persistForGeneration(opGen,next)
-                if(sessionGeneration!=opGen) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    return@launch
-                }
-                ++sessionGeneration
-                session=next
-                _state.value=_state.value.copy(
-                    profile=next.profile,
-                    cloudSynced=true,
-                    cloudUserId=auth.userId,
-                    cloudBusy=false,
-                    sessionsState=CloudSessionsState.Idle,
-                    message="登录成功"
-                )
-                scheduleExpiry()
-                onSuccess()
+                acceptEmailSession(opGen, auth, "登录成功", onSuccess)
             }.onFailure { err ->
                 if(err is CancellationException) throw err
                 if(sessionGeneration!=opGen) return@launch

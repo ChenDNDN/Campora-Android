@@ -6,7 +6,7 @@
 
 - [开发协作指令](../AGENTS.md) — 仓库长期工程约束、版本规范与协作协议
 - [架构总览](ARCHITECTURE.md) — 模块边界、分层与核心能力概览
-- [身份与数据规则](MIGRATION.md) — 包名/应用身份一致性、备份协议（`schemaVersion = 1`）与升级规则
+- [身份与数据规则](MIGRATION.md) — 包名/应用身份一致性、教务缓存与升级规则
 - [业务接口契约](API.md) — 客户端对接 Campora Cloud 公开契约与高校业务接口
 - [高校认证说明](SCHOOL_AUTH.md) — BUPT / TUST 实验性原生认证与会话管理
 - [QQ 账户说明](QQ_AUTH.md) — QQ Connect SDK 集成、隐私门控与本地加密存储
