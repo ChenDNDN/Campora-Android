@@ -47,7 +47,10 @@ internal class BuptTeachingServices(
             schoolFlow.login(studentId,pwd).let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
         },
         persistSession={ identity,session,cookies ->
-            withContext(Dispatchers.IO) { schoolStore.save(identity,session,cookies) }
+            val expected = generation()
+            withContext(Dispatchers.IO) {
+                check(schoolStore.updateSessionIfCurrent(identity, session, cookies) { expected == generation() })
+            }
         },
         onSessionUpdated={ updated,newCookies,label ->
             if(newCookies!=null) {

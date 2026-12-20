@@ -4,13 +4,14 @@ import cn.campora.app.school.api.*
 
 import cn.campora.app.feature.home.CampusBusinessContext
 import cn.campora.app.feature.home.CampusBusinessPolicy
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.school.SchoolIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class ReminderDecouplingBehaviorTest {
 
@@ -122,7 +123,7 @@ class ReminderDecouplingBehaviorTest {
 
     @Test
     fun switchingSchoolOrLoggingOutClearsAllIdentityAndBusReminders() {
-        val ucloudData = JSONObject().put("assignmentSnapshot", cn.campora.app.feature.home.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleUcloud()))
+        val ucloudData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleUcloud()))
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
 
         // School logout -> identity == null on BUPT clears course/exam/homework scope (bus still respects BUPT campus)
@@ -143,7 +144,7 @@ class ReminderDecouplingBehaviorTest {
         // Switching to TUST clears everything including busCampus
         val tustBusiness = CampusBusinessContext(
             provider = SchoolProviders.resolve("tust"),
-            campus = "binhai",
+            campus = "tust_binhai",
             identity = SchoolIdentity("tust01", "李四", 1_700_000_000_000L, "tust"),
             qqSignedIn = false,
             schoolSessionLabel = "已验证",
@@ -152,6 +153,8 @@ class ReminderDecouplingBehaviorTest {
         )
         val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, ucloudData, archive = false)
         assertEquals("", tustPlan.scope)
+        assertFalse(tustPlan.spec.homeworkAvailable)
+        assertEquals(0, tustPlan.input.length())
         assertEquals("", tustPlan.spec.busCampus)
         assertTrue(ReminderPlan.planEvents(opt, tustPlan.scope, tustPlan.spec, tustPlan.input, emptyList(), baseNow).isEmpty())
     }

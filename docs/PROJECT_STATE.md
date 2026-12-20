@@ -1,3 +1,12 @@
+## 1.3.33 / 127 · 多高校隔离
+
+基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/ChenDNDN/Campora-Android/issues/106)、[PR #107](https://github.com/ChenDNDN/Campora-Android/pull/107) 和 [持续集成记录](https://github.com/ChenDNDN/Campora-Android/pull/107/checks)。
+
+- 学校配置、教务模型、认证会话和页面分发分别经 `SchoolRegistry`、`school/api`、`SchoolSessionManager`、`AcademicDestination` 管理。新增学校需显式注册，未接入的服务默认不可用。
+- 旧北邮频道与两校校区偏好沿用原键。实时导出仅使用当前账号数据。需再次导出已导入的文件时，先主动进入离线备份。备份格式仍为 v1，仅支持原有北邮数据源。
+- 下载索引保留文件记录，不保存校内下载地址、来源网址和 Cookie。切校、退出认证或重启后，需从原页面重新下载。已完成文件仍可打开和分享。
+- 验证以 PR 最新提交的 CI 结果为准。仍需真机验证两校登录、二次认证、切校后的网页与下载、日常频道排序和覆盖安装。未改变签名方案、应用标识或视觉主题。
+
 ## 1.3.27 / 121
 
 基于 `main`（`1.3.26` / `abfc755`），经 [PR #99](https://github.com/ChenDNDN/Campora-Android/pull/99)（合并提交 `9a1b914`）发布 [v1.3.27](https://github.com/ChenDNDN/Campora-Android/releases/tag/v1.3.27)。完成全局设计系统统一、核心逻辑与交互修复及大文件拆分：

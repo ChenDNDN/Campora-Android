@@ -1,5 +1,7 @@
 package cn.campora.app.school
 
+import cn.campora.app.school.api.SchoolProviders
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -53,8 +55,10 @@ import cn.campora.app.feature.account.*
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
             Box(Modifier.size(82.dp).clip(CircleShape),contentAlignment=Alignment.Center) {
-                when(school.id) {
-                    "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),
+                val provider = SchoolProviders.resolve(school.id)
+                val tint = provider.emblemTint
+                when {
+                    provider.emblem != 0 && tint == null -> Image(painterResource(provider.emblem),
                         contentDescription=school.name+"校徽",
                         modifier=Modifier.fillMaxSize().drawBehind {
                             // The vector's outer crest radius is 44 in a 96-unit viewport.
@@ -62,7 +66,7 @@ import cn.campora.app.feature.account.*
                             drawCircle(Color.White,radius=size.minDimension*(43.5f/96f))
                         },
                         contentScale=ContentScale.Fit)
-                    "tust" -> TustIdentityEmblem(school.name+"校徽")
+                    provider.emblem != 0 && tint != null -> MaskedIdentityEmblem(provider.emblem, Color(tint), school.name+"校徽")
                     else -> Box(Modifier.fillMaxSize().background(if(dark) panel else Color.White),
                         contentAlignment=Alignment.Center) {
                         Icon(Icons.Default.Home,school.name,tint=if(dark) ink else Color(0xFF555555),modifier=Modifier.size(46.dp))
@@ -74,12 +78,12 @@ import cn.campora.app.feature.account.*
         }
 }
 
-/** Match the BUPT vector's 88/96 visible diameter inside the 82dp header.
+/** Match the vector's 88/96 visible diameter inside the 82dp header.
  * The PNG is an alpha mask; crop only fully transparent outer padding. */
-@Composable private fun TustIdentityEmblem(description:String?,diameter:androidx.compose.ui.unit.Dp=75.17.dp) {
+@Composable private fun MaskedIdentityEmblem(resource: Int, tint: Color, description:String?,diameter:androidx.compose.ui.unit.Dp=75.17.dp) {
     val resources=LocalContext.current.resources
-    val emblem=remember(resources) {
-        val bitmap=BitmapFactory.decodeResource(resources,R.drawable.school_emblem_tust,
+    val emblem=remember(resources, resource) {
+        val bitmap=BitmapFactory.decodeResource(resources,resource,
             BitmapFactory.Options().apply { inScaled=false })
         val pixels=IntArray(bitmap.width*bitmap.height)
         bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
@@ -95,7 +99,7 @@ import cn.campora.app.feature.account.*
             Bitmap.createBitmap(bitmap,left,top,right-left+1,bottom-top+1) else bitmap).asImageBitmap()
     }
     Image(emblem,contentDescription=description,
-        colorFilter=ColorFilter.tint(Color(0xFF17366A)),
+        colorFilter=ColorFilter.tint(tint),
         modifier=Modifier.size(diameter).clip(CircleShape).drawBehind {
             drawCircle(Color.White,radius=size.minDimension*(43.5f/44f)/2f)
         },contentScale=ContentScale.Fit)
@@ -125,7 +129,7 @@ import cn.campora.app.feature.account.*
             }
             CampusHintNote("身份与会话均以本机 AndroidKeyStore 加密保存",color=muted,modifier=Modifier.padding(horizontal=16.dp))
         }
-        if(school.id=="bupt") {
+        if(SchoolProviders.resolve(school.id).auth == SchoolAuthMode.SINGLE_SIGN_ON) {
             AccountCard(panel,outline) {
                 AccountValue("CAS 单点会话",if(hasSsoCookies) "已保存（支持校内网页免密）" else sessionState,ink)
             }
@@ -213,9 +217,11 @@ import cn.campora.app.feature.account.*
         .then(if(onClick!=null) Modifier.campusClickable(enabled=enabled,role=Role.Button,onClick=onClick) else Modifier)
         .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
         verticalAlignment=Alignment.CenterVertically) {
-        if(CampusSchools.isSelected(school.id)) {
-            val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
-            if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
+        val provider = SchoolProviders.resolve(school.id)
+        val emblem = provider.emblem
+        val tint = provider.emblemTint
+        if(emblem != 0) {
+            if(tint != null) Icon(painterResource(emblem),null,tint=Color(tint),
                 modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
             else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
             Spacer(Modifier.width(12.dp))

@@ -213,8 +213,8 @@ import cn.campora.app.school.SchoolConfirmationCard
             "${item.sourceLabel} · $progressText"
         }
         DownloadStatus.COMPLETED -> "${item.sourceLabel} · ${CampusDownloadRules.formatBytes(item.totalBytes.takeIf { it > 0L } ?: item.bytesRead)} · ${CampusDownloadRules.formatTimestamp(item.createdAtMs)}"
-        DownloadStatus.FAILED -> item.error.ifBlank { "下载失败" }
-        DownloadStatus.CANCELLED -> "${item.sourceLabel} · 已取消"
+        DownloadStatus.FAILED -> if (item.url.isBlank()) "下载已中断，请从原页面重新下载" else item.error.ifBlank { "下载失败" }
+        DownloadStatus.CANCELLED -> if (item.url.isBlank()) "已取消，请从原页面重新下载" else "${item.sourceLabel} · 已取消"
     }
 
     Row(
@@ -295,11 +295,11 @@ import cn.campora.app.school.SchoolConfirmationCard
                 Box(
                     Modifier.size(36.dp)
                         .clip(CircleShape)
-                        .campusClickable(role = Role.Button, onClick = onRetry)
-                        .semantics { contentDescription = "重新下载" },
+                        .campusClickable(role = Role.Button, onClick = if (item.url.isBlank()) onDelete else onRetry)
+                        .semantics { contentDescription = if (item.url.isBlank()) "删除记录" else "重新下载" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                    Icon(if (item.url.isBlank()) Icons.Default.Delete else Icons.Default.Refresh, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
                 }
             }
             DownloadStatus.COMPLETED -> {
@@ -326,7 +326,7 @@ import cn.campora.app.school.SchoolConfirmationCard
                             menuState.targetState = false
                             onShare()
                         }
-                        FloatingMenuRow("重新下载", Icons.Default.Refresh, ink) {
+                        if (item.url.isNotBlank()) FloatingMenuRow("重新下载", Icons.Default.Refresh, ink) {
                             menuState.targetState = false
                             onRetry()
                         }

@@ -1,12 +1,11 @@
 package cn.campora.app.feature.settings
 
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 
 import cn.campora.app.feature.academic.MobileAcademicPage
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -14,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -30,7 +28,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
@@ -475,7 +472,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     item(key="auth-error-intro") {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             Text("认证遇到问题？",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                            Text("按右侧字母索引查找错误码，B 对应 BUPT，T 对应 TUST，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
+                            Text("按右侧字母索引查找错误码，学校错误按学校缩写分组，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
                             val currentCode=schoolErrorCode(schoolStatus)
                             if(currentCode!=null) {
                                 Column(Modifier.fillMaxWidth().settingsCapsule(panel).padding(16.dp),

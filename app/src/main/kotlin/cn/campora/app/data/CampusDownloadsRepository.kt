@@ -538,6 +538,7 @@ internal class CampusDownloadsRepository(
                             error = ""
                         )
                     }
+                    pendingUri = null
                     ensureActive()
                     emitNotice("下载完成：$finalName", isError = false, showViewAction = true)
                 }

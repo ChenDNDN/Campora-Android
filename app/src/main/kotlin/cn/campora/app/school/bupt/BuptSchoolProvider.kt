@@ -12,6 +12,11 @@ import java.time.LocalTime
 internal object BuptSchoolProvider : SchoolProvider {
     override val school = CampusSchool("bupt","北京邮电大学","https://ucloud.bupt.edu.cn/",
     listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"),"bei",5)
+    val archiveV1 = SchoolArchive(
+        school.id, school.campuses.map { it.first }.toSet(),
+        "bupt-undergraduate", "bupt-mobile-classrooms",
+        mapOf("assignments" to "bupt-ucloud", "grades" to "bupt-mobile-grades", "exams" to "bupt-mobile-exams")
+    )
     override val supportsMobileAcademic=true
     override val capabilities=mapOf(
         "schedule" to ServiceKind.ACADEMIC,"grades" to ServiceKind.ACADEMIC,
@@ -26,6 +31,8 @@ internal object BuptSchoolProvider : SchoolProvider {
         "exams" to "https://jwgl.bupt.edu.cn/","assignments" to "https://ucloud.bupt.edu.cn/",
         "rooms" to "https://jwglweixin.bupt.edu.cn/sjd/#/restClassroom"
     )
+    override val emblem get() = cn.campora.app.R.drawable.school_emblem_bupt
+    override val diagnostics get() = BuptDiagnostics
     override val auth = SchoolAuthMode.SINGLE_SIGN_ON
     override val defaultCampus = "shahe"
     override val campusKey = "campus"

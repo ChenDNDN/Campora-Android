@@ -11,8 +11,6 @@ internal data class CampusSchool(val id:String,val name:String,val teachingCloud
 }
 internal object CampusSchools {
     val none=CampusSchool("none","未选择","")
-    val bupt get() = SchoolRegistry.byId.getValue("bupt").school
-    val tust get() = SchoolRegistry.byId.getValue("tust").school
     fun sorted(schools:List<CampusSchool>)=schools.sortedWith(compareBy<CampusSchool>(
         {it.initial},{it.firstPinyin},{it.firstStrokes},{it.name}))
     val supported=sorted(SchoolRegistry.providers.map { it.school })

@@ -1,21 +1,12 @@
 package cn.campora.app
 
-import android.app.UiModeManager
 import android.os.Build
-import android.view.ViewTreeObserver
-import android.graphics.drawable.ColorDrawable
-import androidx.core.view.ViewCompat
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import android.net.Uri
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.viewModels
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
@@ -44,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -133,9 +123,7 @@ import cn.campora.app.school.*
     // Never restore an archive grant across a process, school/account change or a replaced backup.
     var archiveGranted by remember(business.scopeKey,backupData) { mutableStateOf(false) }
     var archivePrompt by remember(business.scopeKey,backupData) { mutableStateOf(false) }
-    val archive=business.ready && archiveGranted && business.provider.supportsMobileAcademic && hasArchive
-    val mobile=CampusBusinessPolicy.visibleMobile(business,archive)
-    val ucloud = business.ucloud
+    val archive=business.ready && archiveGranted && business.provider.supportsArchive && hasArchive
     val schoolSsoCookies by vm.schools.schoolSsoCookies.collectAsStateWithLifecycle()
     val campus=schoolCampus
     val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
@@ -289,8 +277,8 @@ import cn.campora.app.school.*
             return
         }
         if(key=="archive") {
-            if(!business.provider.supportsMobileAcademic) {
-                toast.show("离线备份仅适用于北京邮电大学，请先选择对应学校", isError = true)
+            if(!business.provider.supportsArchive) {
+                toast.show("当前学校暂不支持离线备份", isError = true)
             } else if(!hasArchive) {
                 go("settings/data")
             } else archivePrompt=true
@@ -414,7 +402,7 @@ import cn.campora.app.school.*
         if(!business.ready || previousScope==null) return@LaunchedEffect
         sheetCourseId=null
         if(request.archive && !archive) {
-            if(hasArchive && business.provider.supportsMobileAcademic) archivePrompt=true
+            if(hasArchive && business.provider.supportsArchive) archivePrompt=true
             else vm.reminders.target.value=null
             return@LaunchedEffect
         }
@@ -451,28 +439,7 @@ import cn.campora.app.school.*
             }) else null
         )
     }
-    fun webDownloadHandler(sourceLabel:String): (String, String, String, String, Long, String, String) -> Unit =
-        { url, ua, cd, mime, len, cookie, referer ->
-            vm.downloads.enqueue(
-                url=url,
-                sourceLabel=sourceLabel,
-                contentDisposition=cd,
-                mimeType=mime,
-                cookieHeader=cookie,
-                referer=referer,
-                userAgent=ua,
-                totalBytesHint=len
-            )
-        }
-    val attachmentDownloadHandler: (String, String) -> Unit = { url, name ->
-        val cookie=runCatching { android.webkit.CookieManager.getInstance().getCookie(url).orEmpty() }.getOrDefault("")
-        vm.downloads.enqueue(
-            url=url,
-            sourceLabel="作业附件",
-            fallbackFileName=name,
-            cookieHeader=cookie
-        )
-    }
+    val downloadHandler = remember(vm) { CampusDownloadHandler(vm.downloads) }
     CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
@@ -666,51 +633,19 @@ import cn.campora.app.school.*
                     campusPage("schedule") {
                         key(dailyVisit) {
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
-                            if (dailyChannels.isEmpty()) {
-                                GatedBusiness(business,"schedule",archive,{goLatest(it)}) {}
-                            } else DailyPager(dailyPager,dailyChannels) { dailyRoute ->
-                                GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
-                                    when(dailyRoute) {
-                                        "schedule" -> Schedule(data,::open,{goLatest(it)})
-                                        "rooms" -> Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.schools.mobileAcademic)
-                                        "bus" -> business.provider.pages?.BusPage(reference,campus,::open)
-                                        "assignments" -> AcademicAssignmentsPage(
-                                            data = data,
-                                            ucloud = if(archive) null else ucloud,
-                                            open = ::open,
-                                            onSyncUcloud = { vm.schools.syncAssignments() },
-                                            onLoadDetail = { vm.schools.loadAssignmentDetail(it) },
-                                            onOpenUcloudWeb = if(business.provider.webRoutes.isNotEmpty() && !archive) ({ goLatest("school_web/ucloud") }) else null,
-                                            onOpenAssignmentWeb = if(business.provider.webRoutes.isNotEmpty() && !archive) ({ id ->
-                                                goLatest("school_web/ucloud_assignment/" + Uri.encode(id))
-                                            }) else null,
-                                            onDownloadAttachment = attachmentDownloadHandler
-                                        )
-                                        "exams" -> AcademicExamsPage(data,mobile,vm.schools.mobileAcademic,campus,::open)
-                                        else -> Unit
-                                    }
+                                if (dailyChannels.isEmpty()) {
+                                    GatedBusiness(business, "schedule", archive, goLatest) {}
+                                } else DailyPager(dailyPager, dailyChannels) { dailyRoute ->
+                                    AcademicDestination(dailyRoute, business, archive, data, reference,
+                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                                 }
-                            }
                             }
                         }
                     }
-                    campusPage("schedule/detail") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{goLatest(it)}) } }
-                    campusPage("grades") { GatedBusiness(business,"grades",archive,{goLatest(it)}) { Grades(data,mobile,vm.schools.mobileAcademic,campus,::open) } }
-                    campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { AcademicExamsPage(data,mobile,vm.schools.mobileAcademic,campus,::open) } }
-                    campusPage("assignments") {
-                        GatedBusiness(business,"assignments",archive,{goLatest(it)}) {
-                            AcademicAssignmentsPage(
-                                data = data,
-                                ucloud = if(archive) null else ucloud,
-                                open = ::open,
-                                onSyncUcloud = { vm.schools.syncAssignments() },
-                                onLoadDetail = { vm.schools.loadAssignmentDetail(it) },
-                                onOpenUcloudWeb = if(business.provider.webRoutes.isNotEmpty() && !archive) ({ goLatest("school_web/ucloud") }) else null,
-                                onOpenAssignmentWeb = if(business.provider.webRoutes.isNotEmpty() && !archive) ({ id ->
-                                    goLatest("school_web/ucloud_assignment/" + Uri.encode(id))
-                                }) else null,
-                                onDownloadAttachment = attachmentDownloadHandler
-                            )
+                    listOf("schedule/detail", "grades", "exams", "assignments", "rooms", "map", "bus").forEach { dailyRoute ->
+                        campusPage(dailyRoute) {
+                            AcademicDestination(dailyRoute, business, archive, data, reference,
+                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                         }
                     }
                     business.provider.webRoutes.keys.forEach { webRoute ->
@@ -718,14 +653,12 @@ import cn.campora.app.school.*
                             GatedBusiness(business,webRoute,archive,{goLatest(it)}) {
                                 business.provider.pages?.WebPage(
                                     webRoute, webAssignmentId, schoolSsoCookies, vm.schools, ::open,
-                                    ::webDownloadHandler
+                                    downloadHandler::webDownloadHandler
                                 ) { nav.popBackStack() }
                             }
                         }
                     }
-                    campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.schools.mobileAcademic) } }
-                    campusPage("map") { GatedBusiness(business,"map",archive,{goLatest(it)}) { business.provider.pages?.MapPage(reference,campus) } }
-                    campusPage("bus") { GatedBusiness(business,"bus",archive,{goLatest(it)}) { business.provider.pages?.BusPage(reference,campus,::open) } }
+
                     campusPage("services") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
                     campusPage("services/detail") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
                     campusPage("my") { MyPage(qqState.profile,business,archive,{ goLatest(it) }) }

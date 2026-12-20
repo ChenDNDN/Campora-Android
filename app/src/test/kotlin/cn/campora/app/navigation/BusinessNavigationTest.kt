@@ -1,4 +1,6 @@
 package cn.campora.app.navigation
+
+import cn.campora.app.school.api.SchoolProviders
 import org.junit.Assert.*
 import org.junit.Test
 import cn.campora.app.design.*

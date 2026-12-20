@@ -30,7 +30,7 @@ internal class SchoolSessionManager(
     internal val schoolLoginSucceeded=_schoolLoginSucceeded.asStateFlow()
     private val _schoolStatus=MutableStateFlow("")
     internal val schoolStatus=_schoolStatus.asStateFlow()
-    private var schoolGeneration=0
+    @Volatile private var schoolGeneration=0
     private val _schoolSsoCookies=MutableStateFlow<List<PersistedSsoCookie>>(emptyList())
     internal val schoolSsoCookies=_schoolSsoCookies.asStateFlow()
     private val _schoolSavedPassword=MutableStateFlow(false)
@@ -64,7 +64,7 @@ internal class SchoolSessionManager(
                 if(stored!=null && generation==schoolGeneration) repo.migrateVerifiedSchool(stored.schoolId)
                 val school=repo.school.first()
                 if(stored?.schoolId==school.id) {
-                    val session=schoolStore.readSession()
+                    val session = if (school.id == teaching.schoolId) schoolStore.readSession(school.id) else null
                     val cookies=schoolStore.readSsoCookies(school.id)
                     val hasPwd=schoolStore.hasSavedAuthPassword(school.id,stored.studentId)
                     Triple(stored to session,cookies,hasPwd)
@@ -163,6 +163,7 @@ internal class SchoolSessionManager(
         viewModelScope.launch {
             try {
                 val outcome=teaching.login(current.studentId,password)
+                check(outcome.identity.schoolId == current.schoolId && outcome.identity.studentId == current.studentId)
                 withContext(Dispatchers.IO) {
                     schoolStore.save(outcome.identity,outcome.session,outcome.ssoCookies)
                     schoolStore.saveAuthPassword(teaching.schoolId,outcome.identity.studentId,password)
@@ -213,7 +214,11 @@ internal class SchoolSessionManager(
         if(existing?.access==session.access && existing.userId==session.userId) return
         val gen=schoolGeneration
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { schoolStore.save(id,session,null) } }
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { schoolStore.updateSessionIfCurrent(id, session, null) { gen == schoolGeneration } }
+                    .getOrDefault(false)
+            }
+            if (!saved) return@launch
             if(gen==schoolGeneration && _schoolIdentity.value?.studentId==id.studentId) {
                 teaching.setSession(session)
                 teaching.updateSession(session)
@@ -372,51 +377,50 @@ internal class SchoolSessionManager(
             finally { _schoolBusy.value=false }
         }
     }
-    internal fun forgetSchoolIdentity() {
-        if(_schoolBusy.value) return
-        ++schoolGeneration
-        invalidateSession()
-        viewModelScope.launch {
-            _schoolBusy.value=true
-            try {
-                mobileAcademic.disconnect(clearIdentity=true)
-                teaching.clear()
-                teaching.clearAll()
-                withContext(Dispatchers.IO) { schoolStore.clear() }
-                _schoolIdentity.value=null
-                _schoolSsoCookies.value=emptyList()
-                _schoolSavedPassword.value=false
-                teaching.setSession(null);teaching.clearLogin();challenges.values.forEach { it.clear() };_challengePending.value=false;_verificationMethod.value=null
-                _schoolSessionState.value="未认证"
-                _schoolStatus.value=""
-            } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
-            finally { _schoolBusy.value=false }
+    internal fun forgetSchoolIdentity() = endSession(null) {}
+
+    internal fun selectSchool(id: String, confirmed: Boolean = false, onDone: () -> Unit = {}) {
+        if (_schoolBusy.value || CampusSchools.find(id) == null) return
+        val current = selectedSchool.value.id
+        if (current == id) {
+            onDone()
+            return
+        }
+        if (canSwitchSchool(current, id, _schoolIdentity.value != null, confirmed)) {
+            endSession(id, onDone)
         }
     }
-    internal fun selectSchool(id:String,confirmed:Boolean=false,onDone:()->Unit={}) {
-        if(_schoolBusy.value || CampusSchools.find(id)==null) return
-        val current=selectedSchool.value.id
-        if(id==current) { onDone();return }
-        if(!canSwitchSchool(current,id,_schoolIdentity.value!=null,confirmed)) return
+
+    private fun endSession(nextSchool: String?, onDone: () -> Unit) {
+        if (_schoolBusy.value) return
+        _schoolBusy.value = true
         ++schoolGeneration
         invalidateSession()
-        _schoolBusy.value=true
         viewModelScope.launch {
             try {
-                // Fail closed: clear old identity before persisting a different provider.
-                mobileAcademic.disconnect(clearIdentity=true)
+                mobileAcademic.disconnect(clearIdentity = true)
                 teaching.clear()
                 teaching.clearAll()
                 withContext(Dispatchers.IO) { schoolStore.clear() }
-                _schoolSsoCookies.value=emptyList()
-                _schoolSavedPassword.value=false
-                teaching.setSession(null);teaching.clearLogin();challenges.values.forEach { it.clear() };_challengePending.value=false;_verificationMethod.value=null;_schoolIdentity.value=null
-                _schoolSessionState.value="未认证";_schoolStatus.value=""
-                repo.setSchool(id)
+                _schoolIdentity.value = null
+                _schoolSsoCookies.value = emptyList()
+                _schoolSavedPassword.value = false
+                teaching.setSession(null)
+                teaching.clearLogin()
+                challenges.values.forEach { it.clear() }
+                _challengePending.value = false
+                _verificationMethod.value = null
+                _schoolSessionState.value = "未认证"
+                _schoolStatus.value = ""
+                if (nextSchool != null) repo.setSchool(nextSchool)
                 onDone()
-            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(_:Exception) { _schoolStatus.value="切换学校失败，请重试。" }
-            finally { _schoolBusy.value=false }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _schoolStatus.value = if (nextSchool == null) "清除失败，请重试。" else "切换学校失败，请重试。"
+            } finally {
+                _schoolBusy.value = false
+            }
         }
     }
     internal val schoolCampus = repo.campus.stateIn(viewModelScope, SharingStarted.Eagerly, "")

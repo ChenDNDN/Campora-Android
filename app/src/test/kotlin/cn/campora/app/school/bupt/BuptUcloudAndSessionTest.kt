@@ -44,7 +44,7 @@ class BuptUcloudAndSessionTest {
                 )
             )
         )
-        assertEquals(setOf("TustLogin.kt", "TustChallenge.kt", "TustRedirectPolicy.kt", "TustSchoolProvider.kt"), tustFiles)
+        assertEquals(setOf("TustLogin.kt", "TustChallenge.kt", "TustRedirectPolicy.kt", "TustSchoolProvider.kt", "TustDiagnostics.kt"), tustFiles)
     }
 
     @Test fun webSessionBridgeAllowsOnlyBuptHostsAndFormatsCookies() {

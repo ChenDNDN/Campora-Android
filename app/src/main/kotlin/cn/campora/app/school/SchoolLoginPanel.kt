@@ -45,7 +45,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.campora.app.school.api.VerificationMethod
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 

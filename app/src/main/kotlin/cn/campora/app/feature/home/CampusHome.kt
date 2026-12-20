@@ -1,5 +1,7 @@
 package cn.campora.app.feature.home
 
+import cn.campora.app.school.api.ServiceKind
+
 import android.net.Uri
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring

@@ -122,7 +122,7 @@ import cn.campora.app.navigation.BusinessNavigation
         }
     }
 
-    if (context.ready && context.provider.supportsMobileAcademic && !archive) {
+    if (context.ready && context.provider.supportsArchive && !archive) {
         item(key = "more-archive-entry") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

@@ -2,47 +2,13 @@ package cn.campora.app.feature.home
 
 import cn.campora.app.school.api.*
 
-import cn.campora.app.school.registry.SchoolRegistry
-
 import org.json.JSONArray
 import org.json.JSONObject
 import cn.campora.app.navigation.*
 import cn.campora.app.school.*
 
-/** Capability is about implemented business behavior, not the user's current permissions. */
-internal enum class ServiceKind { PUBLIC, IDENTITY, ACADEMIC, OFFLINE_BACKUP }
 internal enum class CampusStage { NO_SCHOOL, SCHOOL_SELECTED, IDENTITY_RECORDED, ACADEMIC_CONNECTED }
 internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, OFFLINE_BACKUP_ONLY, UNSUPPORTED }
-
-internal interface SchoolProvider {
-    val school: CampusSchool
-    val auth: SchoolAuthMode get() = SchoolAuthMode.UNAVAILABLE
-    val capabilities: Map<String, ServiceKind> get() = emptyMap()
-    val academicPortals: Map<String, String> get() = emptyMap()
-    val externalLinks: Map<String, String> get() = emptyMap()
-    val pages: cn.campora.app.school.api.SchoolPages? get() = null
-    val webRoutes: Map<String, String> get() = emptyMap()
-    val supportsMobileAcademic: Boolean get() = false
-    val campusKey: String get() = "campus_" + school.id
-    val channelKey: String get() = "daily_channels_" + school.id
-    val defaultCampus: String get() = ""
-    val referenceAsset: String? get() = null
-    val slots: List<Pair<String, String>> get() = emptyList()
-    val noticesUrl: String get() = ""
-    val channels get() = dailyDestinations.filter { it.route in capabilities }
-    fun assignmentSnapshot(state: AssignmentState): JSONObject? = null
-    fun matchesCallback(uri: android.net.Uri): Boolean = false
-    fun attachmentUrl(id: String): String = ""
-    fun buses(reference: JSONObject, campus: String, day: java.time.LocalDate):
-        List<cn.campora.app.reminder.ReminderEvent> = emptyList()
-}
-
-internal object SchoolProviders {
-    private val guest = object : SchoolProvider {
-        override val school get() = CampusSchools.none
-    }
-    fun resolve(id: String): SchoolProvider = SchoolRegistry.byId[id] ?: guest
-}
 
 /** One context for all pages. QQ login is independent of campus identity and grants no academic access.
  * A stored school identity is not proof of a currently valid online SSO session. */
@@ -131,6 +97,7 @@ internal object CampusBusinessPolicy {
     /** An explicit archive grant never overrides the selected school. */
     fun data(context:CampusBusinessContext,backup:JSONObject,archive:Boolean):JSONObject {
         if(!context.ready || !context.provider.supportsMobileAcademic) return JSONObject()
+        if (archive && !context.provider.supportsArchive) return JSONObject()
         if(archive) return JSONObject().apply {
             archiveKeys.forEach { key ->
                 when(val value=backup.opt(key)) {

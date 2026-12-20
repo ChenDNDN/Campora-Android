@@ -3,7 +3,7 @@ package cn.campora.app.data
 import cn.campora.app.school.api.*
 
 import cn.campora.app.feature.home.CampusBusinessContext
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.school.CampusSchools
 import cn.campora.app.school.SchoolIdentity
 import cn.campora.app.school.bupt.BuptUcloudClient
@@ -169,7 +169,7 @@ class BackupExportBehaviorTest {
         // Switching school to TUST must NOT export BUPT backup
         val tustContext = CampusBusinessContext(
             provider = SchoolProviders.resolve("tust"),
-            campus = CampusSchools.selectedCampus(CampusSchools.tust, "binhai"),
+            campus = CampusSchools.selectedCampus(CampusSchools.resolve("tust"), "tust_binhai"),
             identity = SchoolIdentity("tust01", "赵六", 1_700_000_000_000L, "tust"),
             qqSignedIn = false,
             schoolSessionLabel = "已验证",

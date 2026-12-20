@@ -1,7 +1,7 @@
 package cn.campora.app.school.api
 
 import cn.campora.app.school.SchoolIdentity
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
