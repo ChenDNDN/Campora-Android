@@ -1,3 +1,15 @@
+# 1.3.37 / 131（修复 1.3.36 启动白屏闪退）
+
+- **修复 Glance 传递依赖 `work-runtime:2.7.1` 导致的冷启动闪退（`app/build.gradle.kts` / `app/proguard-rules.pro`）**：
+  - `androidx.glance:glance:1.2.0` 默认传递引入旧版 `androidx.work:work-runtime:2.7.1`，在 Android 14–16（`targetSdk 36`）下冷启动时 `WorkManagerInitializer` 会直接导致白屏闪退；
+  - 显式升级锁定至 `androidx.work:work-runtime-ktx:2.12.0`；
+  - 补充 Jetpack Glance 接收器、组件类、`GlanceStateDefinition` 及 `protobuf` 的 R8 keep 规则，防止 Release 压缩误删反射入口。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 及未签名 R8 `:app:assembleRelease`；
+  - iQOO 13（Android 16 / OriginOS）真机覆盖安装与冷启动验证 — **未验证**。
+
+---
+
 # 1.3.36 / 130（桌面组件迁移至 Jetpack Glance 与主流厂商桌面适配）
 
 - **技术栈迁移至 Jetpack Glance 1.2.0（`app/build.gradle.kts` / `CourseGlanceWidget.kt` / `CourseWidgetProvider.kt` / `CourseWidgetEngine.kt`）**：

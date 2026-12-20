@@ -5,6 +5,18 @@
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations
 
+# Keep Jetpack Glance widget entry points and state definitions intact under R8.
+-keep public class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver {
+    <init>();
+}
+-keep public class * extends androidx.glance.appwidget.GlanceAppWidget {
+    <init>();
+}
+-keepclassmembers class * extends androidx.glance.state.GlanceStateDefinition {
+    <init>();
+}
+-keep class androidx.glance.appwidget.protobuf.** { *; }
+
 # Keep QQ Open SDK callbacks and SDK entry points intact.
 -keep class com.tencent.** { *; }
 -keep class * implements com.tencent.tauth.IUiListener { *; }
