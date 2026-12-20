@@ -1,6 +1,6 @@
 package cn.campora.app.feature.academic
 
-import cn.campora.app.school.bupt.MobileAcademicModels
+import cn.campora.app.feature.home.LocalSchoolProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -55,10 +55,10 @@ internal object TimetableLayout {
         return output
     }
 
-    private val periods = MobileAcademicModels.slots.map { (start, end) -> minute(start)!! to minute(end)!! }
-
     // Compress breaks to the boundary between adjacent equal-height lesson rows.
-    fun pointerRow(minute: Int): Float? {
+    fun pointerRow(minute: Int, slots: List<Pair<String, String>>): Float? {
+        if (slots.isEmpty()) return null
+        val periods = slots.map { (start, end) -> TimetableLayout.minute(start)!! to TimetableLayout.minute(end)!! }
         if (minute !in periods.first().first..periods.last().second) return null
         periods.forEachIndexed { i, (start, end) ->
             if (minute <= end) return i + (minute - start).coerceAtLeast(0).toFloat() / (end - start)
@@ -105,14 +105,15 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
     val accent = CampusPalette.accent(dark)
     val onAccent = CampusPalette.onAccent(dark)
     val pointer = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
-    val slots = MobileAcademicModels.slots
+    val slots = LocalSchoolProvider.current.slots
+    if (slots.isEmpty()) return
     val density = androidx.compose.ui.platform.LocalDensity.current
     val rowHeight = with(density) { maxOf(40.dp, 32.sp.toDp()).roundToPx().toDp() }
     val height = rowHeight * slots.size
     val headerHeight = 42.dp
     val rail = with(density) { maxOf(34.dp, 28.sp.toDp()) }
     val todayColumn = (1..7).firstOrNull { d -> termStart?.let { AcademicLogic.courseDate(it, week, d) } == now.toLocalDate() }
-    val pointerRow = TimetableLayout.pointerRow(now.hour * 60 + now.minute)
+    val pointerRow = TimetableLayout.pointerRow(now.hour * 60 + now.minute, slots)
     val scroll = key(week) { rememberScrollState(initial = if ((todayColumn ?: 0) > 5) Int.MAX_VALUE else 0) }
     val containerShape = RoundedCornerShape(24.dp)
     val badgeClearance = if (!dueBadgeText.isNullOrBlank()) 32.dp else 0.dp

@@ -1,5 +1,7 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.school.api.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -77,9 +79,6 @@ import cn.campora.app.feature.home.Page
 import cn.campora.app.feature.home.campusName
 import cn.campora.app.motion.CampusAnimatedMorphIcon
 import cn.campora.app.motion.CampusMorphPair
-import cn.campora.app.school.bupt.MobileAcademicRepository
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.MobileQuery
 
 internal data class RoomTag(
     val label: String,
@@ -233,7 +232,7 @@ internal object AcademicRoomsLogic {
     campus: String,
     open: (String) -> Unit,
     mobile: MobileAcademicState? = null,
-    repo: MobileAcademicRepository? = null
+    repo: AcademicProvider? = null
 ) {
     val dark = LocalCampusDark.current
     val cardFill = CampusPalette.card(dark)
@@ -249,8 +248,9 @@ internal object AcademicRoomsLogic {
     val nowTime = now.toLocalTime()
 
     val online = mobile != null && repo != null && mobile.connected && mobile.account != null
-    var selectedCampus by rememberSaveable(campus) {
-        mutableStateOf(if (campus in setOf("shahe", "xitucheng")) campus else "shahe")
+    val campuses = LocalSchoolProvider.current.school.campuses
+    var selectedCampus by rememberSaveable(campus, campuses) {
+        mutableStateOf(campus.takeIf { id -> campuses.any { it.first == id } } ?: campuses.firstOrNull()?.first.orEmpty())
     }
     val snapshot = if (online) {
         mobile.rooms[selectedCampus]
@@ -312,7 +312,7 @@ internal object AcademicRoomsLogic {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CampusSegmentedControl(
-                        options = listOf("shahe" to "沙河校区", "xitucheng" to "西土城路校区"),
+                        options = campuses,
                         selectedOption = selectedCampus,
                         modifier = Modifier.weight(1f),
                         onSelect = { id ->

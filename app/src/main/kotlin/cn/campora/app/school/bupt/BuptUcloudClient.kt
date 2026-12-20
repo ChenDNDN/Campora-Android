@@ -1,5 +1,9 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.TeachingSession
+
+import cn.campora.app.school.api.*
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -18,103 +22,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import cn.campora.app.data.*
 
-internal data class UcloudResource(
-    val id: String,
-    val name: String
-) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name)
 
-    companion object {
-        fun fromJson(o: JSONObject): UcloudResource? {
-            val id = o.optString("id").trim().ifBlank { o.optString("resourceId").trim() }
-            val name = o.optString("name").trim().ifBlank { o.optString("resourceName").trim() }
-            if (name.isBlank()) return null
-            return UcloudResource(id, name)
-        }
-    }
-}
-
-internal data class UcloudCourse(
-    val id: String,
-    val name: String,
-    val teachers: String
-) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("teachers", teachers)
-    companion object {
-        fun fromJson(o: JSONObject): UcloudCourse? {
-            val id = o.optString("id").trim()
-            val name = o.optString("name").trim()
-            if (id.isBlank() || name.isBlank()) return null
-            return UcloudCourse(id, name, o.optString("teachers").trim())
-        }
-    }
-}
-
-internal data class UcloudAssignment(
-    val id: String,
-    val siteId: String,
-    val course: String,
-    val title: String,
-    val due: String,
-    val status: String,
-    val chapter: String = "",
-    val content: String = "",
-    val resources: List<String> = emptyList(),
-    val resourceLinks: List<UcloudResource> = emptyList()
-) {
-    fun toSnapshotItem(): JSONObject = JSONObject()
-        .put("id", id)
-        .put("siteId", siteId)
-        .put("course", course)
-        .put("title", title)
-        .put("due", due)
-        .put("status", status)
-        .put("chapter", chapter)
-        .put("content", content)
-        .put("resources", JSONArray(resources))
-        .apply {
-            if (resourceLinks.isNotEmpty()) {
-                put("resourceLinks", JSONArray().apply { resourceLinks.forEach { put(it.toJson()) } })
-            }
-        }
-
-    companion object {
-        fun fromSnapshotItem(o: JSONObject): UcloudAssignment? {
-            val id = o.optString("id").trim()
-            val title = o.optString("title").trim()
-            if (id.isBlank() || title.isBlank()) return null
-            val resArr = o.optJSONArray("resources")
-            val resList = if (resArr == null) emptyList() else (0 until resArr.length()).mapNotNull {
-                resArr.optString(it).trim().takeIf { s -> s.isNotEmpty() }
-            }
-            val linkArr = o.optJSONArray("resourceLinks")
-            val links = if (linkArr == null) emptyList() else (0 until linkArr.length()).mapNotNull {
-                linkArr.optJSONObject(it)?.let(UcloudResource::fromJson)
-            }
-            return UcloudAssignment(
-                id = id,
-                siteId = o.optString("siteId").trim(),
-                course = o.optString("course").trim(),
-                title = title,
-                due = o.optString("due").trim(),
-                status = o.optString("status").trim(),
-                chapter = o.optString("chapter").trim(),
-                content = o.optString("content").trim(),
-                resources = resList,
-                resourceLinks = links
-            )
-        }
-    }
-}
-
-internal data class UcloudAssignmentDetail(
-    val id: String,
-    val content: String,
-    val comment: String = "",
-    val score: String = "",
-    val resources: List<String> = emptyList(),
-    val resourceLinks: List<UcloudResource> = emptyList()
-)
 
 internal class UcloudSessionRejected : Exception("教学云会话已失效")
 
@@ -160,7 +68,7 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
         }
     }
 
-    suspend fun listCurrentCourses(session: TeachingSession): List<UcloudCourse> = withContext(Dispatchers.IO) {
+    suspend fun listCurrentCourses(session: TeachingSession): List<LearningCourse> = withContext(Dispatchers.IO) {
         val uid = resolvedUserId(session)
         val url = "$base/ykt-site/site/list/student/current".toHttpUrl().newBuilder()
             .addQueryParameter("size", "999999")
@@ -171,10 +79,10 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
         parseCoursesJson(executeJson(headers(session).url(url).get().build()))
     }
 
-    suspend fun listCourseAssignments(session: TeachingSession, course: UcloudCourse): List<UcloudAssignment> =
+    suspend fun listCourseAssignments(session: TeachingSession, course: LearningCourse): List<LearningAssignment> =
         withContext(Dispatchers.IO) {
             val uid = resolvedUserId(session)
-            val all = mutableListOf<UcloudAssignment>()
+            val all = mutableListOf<LearningAssignment>()
             var page = 1
             var totalPages = 1
             while (page <= totalPages && page <= 15) {
@@ -196,7 +104,7 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             all.distinctBy { it.id }
         }
 
-    suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String): UcloudAssignmentDetail =
+    suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String): LearningAssignmentDetail =
         withContext(Dispatchers.IO) {
             val url = "$base/ykt-site/work/detail".toHttpUrl().newBuilder()
                 .addQueryParameter("assignmentId", assignmentId)
@@ -239,28 +147,28 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             return "https://apiucloud.bupt.edu.cn/blade-source/resource/download?resourceId=$encoded&oauthKey=$digest"
         }
 
-        internal fun extractResources(obj: JSONObject): List<UcloudResource> {
+        internal fun extractResources(obj: JSONObject): List<LearningResource> {
             val arr = obj.optJSONArray("assignmentResource") ?: return emptyList()
             return (0 until arr.length()).mapNotNull { i ->
                 val item = arr.optJSONObject(i) ?: return@mapNotNull null
                 val name = item.optString("resourceName").trim().ifBlank { item.optString("name").trim() }
                 if (name.isBlank()) return@mapNotNull null
                 val id = item.optString("resourceId").trim().ifBlank { item.optString("id").trim() }
-                UcloudResource(id = id, name = name)
+                LearningResource(id = id, name = name)
             }.distinctBy { "${it.id}|${it.name}" }
         }
 
         internal fun extractResourceNames(obj: JSONObject): List<String> =
             extractResources(obj).map { it.name }.distinct()
 
-        internal fun parseCoursesJson(json: JSONObject): List<UcloudCourse> {
+        internal fun parseCoursesJson(json: JSONObject): List<LearningCourse> {
             val records = json.optJSONObject("data")?.optJSONArray("records") ?: return emptyList()
             return (0 until records.length()).mapNotNull { i ->
                 val item = records.optJSONObject(i) ?: return@mapNotNull null
                 val id = item.optString("id").trim().ifBlank { item.optString("siteId").trim() }
                 val name = item.optString("siteName").trim()
                 if (id.isBlank() || name.isBlank()) null
-                else UcloudCourse(id, name, extractTeachers(item))
+                else LearningCourse(id, name, extractTeachers(item))
             }.distinctBy { it.id }
         }
 
@@ -273,9 +181,9 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             }
         }
 
-        internal fun parseWorksPageJson(json: JSONObject, course: UcloudCourse): Pair<List<UcloudAssignment>, Int> {
-            val data = json.optJSONObject("data") ?: return emptyList<UcloudAssignment>() to 1
-            val records = data.optJSONArray("records") ?: return emptyList<UcloudAssignment>() to 1
+        internal fun parseWorksPageJson(json: JSONObject, course: LearningCourse): Pair<List<LearningAssignment>, Int> {
+            val data = json.optJSONObject("data") ?: return emptyList<LearningAssignment>() to 1
+            val records = data.optJSONArray("records") ?: return emptyList<LearningAssignment>() to 1
             val pages = data.optInt("pages", 1).coerceAtLeast(1)
             val items = (0 until records.length()).mapNotNull { i ->
                 val item = records.optJSONObject(i) ?: return@mapNotNull null
@@ -287,7 +195,7 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
                     item.optString("assignmentStatus").trim().ifBlank { item.optString("status").trim() }
                 )
                 val parsedResources = extractResources(item)
-                UcloudAssignment(
+                LearningAssignment(
                     id = id,
                     siteId = item.optString("siteId").trim().ifBlank { course.id },
                     course = item.optString("siteName").trim().ifBlank { course.name },
@@ -303,14 +211,14 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             return items to pages
         }
 
-        internal fun parseDetailJson(assignmentId: String, json: JSONObject): UcloudAssignmentDetail {
+        internal fun parseDetailJson(assignmentId: String, json: JSONObject): LearningAssignmentDetail {
             val data = json.optJSONObject("data") ?: JSONObject()
             val content = cleanHtmlText(data.optString("assignmentContent"))
             val comment = cleanHtmlText(data.optString("assignmentComment"))
             val scoreRaw = data.opt("assignmentScore")?.toString()?.trim().orEmpty()
                 .takeUnless { it == "null" || it == "0" || it.isBlank() }.orEmpty()
             val parsedResources = extractResources(data)
-            return UcloudAssignmentDetail(
+            return LearningAssignmentDetail(
                 id = assignmentId,
                 content = content,
                 comment = comment,
@@ -321,7 +229,7 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
         }
 
         internal fun toAssignmentSnapshotJson(
-            assignments: List<UcloudAssignment>,
+            assignments: List<LearningAssignment>,
             fetchedAt: String = OffsetDateTime.now(zone).toString()
         ): JSONObject {
             val arr = JSONArray()

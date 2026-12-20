@@ -51,7 +51,9 @@ internal val LocalSchoolProvider = staticCompositionLocalOf<SchoolProvider> { Sc
 internal val LocalArchiveViewing = staticCompositionLocalOf { false }
 internal val LocalArchiveExit = staticCompositionLocalOf<() -> Unit> { {} }
 
-internal fun campusName(value: String) = if (value == "xitucheng") "西土城路校区" else "沙河校区"
+internal fun campusName(value: String): String =
+    cn.campora.app.school.registry.SchoolRegistry.forCampus(value)?.school?.campuses
+        ?.firstOrNull { it.first == value }?.second ?: "未选择校区"
 internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 
 @Composable internal fun Page(
@@ -167,7 +169,7 @@ internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val live = s?.optBoolean("mobileLive") == true
         Text(if (live) "学校移动教务 · 已查询" else if (s == null) "尚未获取数据" else "离线备份 · 未认证", fontWeight = FontWeight.SemiBold)
         Text(
-            if (s == null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人离线备份。"
+            if (s == null) "可在我的 › 学校 › 教务查询连接并同步，或导入本人离线备份。"
             else "获取时间：" + s.text("fetchedAt").ifBlank { "未提供" } + "。请以学校官方系统为准。",
             fontSize = 13.sp
         )

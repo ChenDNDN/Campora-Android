@@ -1,5 +1,7 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.*
 
 import android.content.Context
@@ -21,15 +23,7 @@ import cn.campora.app.data.*
 import cn.campora.app.feature.home.*
 import cn.campora.app.school.*
 
-internal data class MobileAcademicState(
-    val account:String?=null,val connected:Boolean=false,val busy:Boolean=false,val loginSucceeded:Boolean=false,val status:String="",
-    val schedule:JSONObject?=null,val grades:JSONObject?=null,val exams:JSONObject?=null,
-    val rooms:Map<String,JSONObject> = emptyMap(),val terms:List<String> = emptyList(),
-    val savedPassword:Boolean=false,val autoRefresh:Boolean=true,
-    val activeQueries:Set<MobileQuery> = emptySet(),val completedQueries:Set<MobileQuery> = emptySet(),
-    val failedQueries:Set<MobileQuery> = emptySet(),val gradeTerm:String="",val examTerm:String="",val currentGradeTerm:String="",
-    val examReports:Map<String,JSONObject> = emptyMap()
-)
+
 private data class MobileStoredSession(val token:String?,val password:String?,val autoRefresh:Boolean)
 private class MobileTokenStore(context:Context) {
     private val prefs=context.getSharedPreferences("mobile_academic_private_v1",Context.MODE_PRIVATE)
@@ -67,7 +61,7 @@ private class MobileTokenStore(context:Context) {
 }
 
 /** Account-bound session. Password is stored only after explicit opt-in and successful login. */
-internal class MobileAcademicRepository(context:Context,private val scope:CoroutineScope) {
+internal class MobileAcademicRepository(context:Context,private val scope:CoroutineScope) : AcademicProvider {
     private val store=MobileTokenStore(context)
     private val lock=Mutex()
     private var api=MobileAcademic()
@@ -79,11 +73,11 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     private var lastRefresh=0L
     private var savedSecret:String?=null
     private val _state=MutableStateFlow(MobileAcademicState())
-    val state=_state.asStateFlow()
+    override val state=_state.asStateFlow()
     private suspend fun persist(account:String,token:String?,password:String?,auto:Boolean) {
         withContext(Dispatchers.IO) { lock.withLock { store.save(account,token,password,auto) } }
     }
-    fun bind(identity:SchoolIdentity?) {
+    override fun bind(identity:SchoolIdentity?) {
         val account=identity?.takeIf { it.schoolId=="bupt" }?.studentId
         if(account==_state.value.account) return
         ++generation
@@ -163,7 +157,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             action() // at most one re-login and retry per failed request
         }
     }
-    fun connect(account:String,password:String,campus:String,savePassword:Boolean=false) {
+    override fun connect(account:String,password:String,campus:String,savePassword:Boolean) {
         if(account!=_state.value.account || _state.value.connected || password.length !in 1..1024) return
         desiredCampus=campus.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe"
         execute {
@@ -179,7 +173,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             if(_state.value.autoRefresh) syncAll() else _state.value=_state.value.copy(status="连接成功")
         }
     }
-    fun savePassword(password:String) {
+    override fun savePassword(password:String) {
         val account=_state.value.account ?: return
         if(!_state.value.connected || password.length !in 1..1024) return
         execute {
@@ -196,7 +190,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             } finally { candidate.clear() }
         }
     }
-    fun forgetPassword() {
+    override fun forgetPassword() {
         val account=_state.value.account ?: return
         execute {
             persist(account,if(api.connected) api.sessionToken() else null,null,_state.value.autoRefresh)
@@ -204,7 +198,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             _state.value=_state.value.copy(savedPassword=false,status="已删除保存的密码")
         }
     }
-    fun setAutoRefresh(enabled:Boolean) {
+    override fun setAutoRefresh(enabled:Boolean) {
         val account=_state.value.account ?: return
         execute {
             persist(account,if(api.connected) api.sessionToken() else null,savedSecret,enabled)
@@ -212,7 +206,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             if(enabled && (api.connected || savedSecret!=null)) syncAll()
         }
     }
-    fun foreground(active:Boolean) {
+    override fun foreground(active:Boolean) {
         foregroundJob?.cancel();foregroundJob=null
         if(active) foregroundJob=scope.launch {
             while(isActive) {
@@ -222,7 +216,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             }
         }
     }
-    suspend fun disconnect(clearIdentity:Boolean=false) {
+    override suspend fun disconnect(clearIdentity:Boolean) {
         ++generation
         val previous=job;job=null;previous?.cancel();api.clear();api=MobileAcademic()
         savedSecret=null;lastCampusAttempt="";lastRefresh=0
@@ -233,19 +227,19 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             withContext(Dispatchers.IO) { lock.withLock { store.clear() } }
         } finally { _state.value=_state.value.copy(busy=false) }
     }
-    fun requestDisconnect() {
+    override fun requestDisconnect() {
         scope.launch {
             try { disconnect() }
             catch(e:CancellationException) { throw e }
             catch(_:Exception) { _state.value=_state.value.copy(status="清除本机会话失败，请重试") }
         }
     }
-    fun ensureCampus(campus:String) {
+    override fun ensureCampus(campus:String) {
         if(campus !in setOf("shahe","xitucheng")) return
         desiredCampus=campus
         if(_state.value.autoRefresh && _state.value.connected && !_state.value.busy && lastCampusAttempt!=campus) query(MobileQuery.ROOMS,"",campus)
     }
-    fun query(kind:MobileQuery,term:String,campus:String) {
+    override fun query(kind:MobileQuery,term:String,campus:String) {
         if(!_state.value.connected && savedSecret==null) return
         execute {
             if(kind==MobileQuery.GRADES) _state.value=_state.value.copy(gradeTerm=term)
@@ -254,7 +248,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             _state.value=_state.value.copy(status="刷新完成")
         }
     }
-    fun refresh(campus:String) {
+    override fun refresh(campus:String) {
         if(!_state.value.connected && savedSecret==null) return
         desiredCampus=campus.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe"
         execute { syncAll() }
@@ -321,13 +315,4 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     }
 }
 
-/** Live projection only. Legacy archives are a separate, explicit view in CampusBusinessPolicy. */
-internal fun scopedAcademicData(mobile:MobileAcademicState,schoolId:String,identity:SchoolIdentity?,campus:String):JSONObject {
-    if(schoolId!="bupt" || identity?.schoolId!="bupt" || mobile.account!=identity.studentId || !mobile.connected) return JSONObject()
-    return JSONObject().apply {
-        mobile.schedule?.let { put("academicSchedule",it) }
-        mobile.grades?.let { put("gradeSnapshot",it) }
-        mobile.exams?.let { put("examSnapshot",it) }
-        mobile.rooms[campus]?.let { room -> put("classroomSnapshots",JSONArray(listOf(room))) }
-    }
-}
+

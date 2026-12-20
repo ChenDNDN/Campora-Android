@@ -1,15 +1,13 @@
 package cn.campora.app.data
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.feature.home.CampusBusinessContext
 import cn.campora.app.feature.home.SchoolProviders
 import cn.campora.app.school.CampusSchools
 import cn.campora.app.school.SchoolIdentity
 import cn.campora.app.school.bupt.BuptUcloudClient
-import cn.campora.app.school.bupt.BuptUcloudState
 import cn.campora.app.school.bupt.MobileAcademicModels
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -81,12 +79,12 @@ class BackupExportBehaviorTest {
             JSONObject().put("nodeName", "第1节").put("classrooms", "S1-101,S1-102"),
             "shahe"
         )
-        val ucloudState = BuptUcloudState(
+        val ucloudState = AssignmentState(
             account = identity.studentId,
             fetchedAt = "2026-12-17T10:00:00+08:00",
-            courses = listOf(UcloudCourse("c1", "计算机网络", "张老师")),
+            courses = listOf(LearningCourse("c1", "计算机网络", "张老师")),
             assignments = listOf(
-                UcloudAssignment("hw1", "c1", "计算机网络", "实验一", "2026-12-25 23:59", "99")
+                LearningAssignment("hw1", "c1", "计算机网络", "实验一", "2026-12-25 23:59", "99")
             )
         )
         val mobile = MobileAcademicState(

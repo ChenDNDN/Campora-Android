@@ -1,5 +1,7 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.*
 
 import kotlinx.coroutines.Dispatchers
@@ -139,9 +141,7 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
     }
 }
 
-internal enum class MobileQuery(val label:String) {
-    SCHEDULE("课程表"), EXAMS("考试安排"), GRADES("学期考试成绩"), ROOMS("空闲教室"), TERMS("学期列表")
-}
+
 
 internal fun mobileCampusId(campus:String):String = if(campus=="xitucheng") "01" else "04"
 internal fun validMobileToken(value:String)=value.isNotBlank() && value.length<=32768 && value.all { it.code in 33..126 }

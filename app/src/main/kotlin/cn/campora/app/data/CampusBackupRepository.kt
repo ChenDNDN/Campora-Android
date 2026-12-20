@@ -1,5 +1,7 @@
 package cn.campora.app.data
 
+import cn.campora.app.feature.home.SchoolProviders
+
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
@@ -334,7 +336,11 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")] = value }
     }
 
-    val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    val campus = context.settings.data.map { settings ->
+        val provider = SchoolProviders.resolve(settings[stringPreferencesKey("school")].orEmpty())
+        CampusSchools.selectedCampus(provider.school, settings[stringPreferencesKey(provider.campusKey)].orEmpty())
+            .ifBlank { provider.defaultCampus }
+    }
     internal val designTheme = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
         CampusDesignTheme.fromId(it[stringPreferencesKey("tab_bar_style")] ?: it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")])
     }
@@ -354,11 +360,18 @@ class CampusRepository(private val context: Context) {
 
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     internal val dailyChannels = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
-        DailyChannelPolicy.normalize(it[stringPreferencesKey("daily_channels")])
+        val provider = SchoolProviders.resolve(it[stringPreferencesKey("school")].orEmpty())
+        DailyChannelPolicy.forSchool(it[stringPreferencesKey(provider.channelKey)], provider)
     }
 
-    internal suspend fun setDailyChannels(channels: List<DailyDestination>) {
-        context.settings.edit { it[stringPreferencesKey("daily_channels")] = DailyChannelPolicy.encode(channels) }
+    internal suspend fun setDailyChannels(schoolId: String, channels: List<DailyDestination>) {
+        val provider = SchoolProviders.resolve(schoolId)
+        require(channels.isNotEmpty() && channels.all { it in provider.channels })
+        context.settings.edit { settings ->
+            if (settings[stringPreferencesKey("school")] == schoolId) {
+                settings[stringPreferencesKey(provider.channelKey)] = DailyChannelPolicy.encode(channels)
+            }
+        }
     }
 
     // Synchronous launch flag eliminates cold-start race / DataStore flush delay that flashed Welcome.
@@ -389,14 +402,14 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("theme")] = value }
     }
 
-    suspend fun setCampus(value: String) {
-        context.settings.edit { it[stringPreferencesKey("campus")] = value }
-    }
-
-    internal val tustCampus = context.settings.data.map { it[stringPreferencesKey("campus_tust")] ?: "" }
-    internal suspend fun setTustCampus(value: String) {
-        require(CampusSchools.tust.campuses.any { it.first == value })
-        context.settings.edit { it[stringPreferencesKey("campus_tust")] = value }
+    suspend fun setCampus(schoolId: String, value: String) {
+        val provider = SchoolProviders.resolve(schoolId)
+        require(provider.school.campuses.any { it.first == value })
+        context.settings.edit { settings ->
+            if (settings[stringPreferencesKey("school")] == schoolId) {
+                settings[stringPreferencesKey(provider.campusKey)] = value
+            }
+        }
     }
 
     suspend fun setAppIcon(value: AppIconOption) {
@@ -404,7 +417,7 @@ class CampusRepository(private val context: Context) {
     }
 
     suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
-    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("school/bupt/campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
+    suspend fun reference(asset: String): JSONObject = withContext(Dispatchers.IO) { context.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) } }
     suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val out = java.io.ByteArrayOutputStream()

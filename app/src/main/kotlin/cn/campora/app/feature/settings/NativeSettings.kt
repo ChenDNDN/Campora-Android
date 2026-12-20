@@ -1,5 +1,7 @@
 package cn.campora.app.feature.settings
 
+import cn.campora.app.feature.home.SchoolProviders
+
 import cn.campora.app.school.bupt.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -539,7 +541,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                             }
-                            if(selectedSchool.id=="bupt") {
+                            if(SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
                                 SettingsCapsuleDivider()
                                 Row(Modifier.fillMaxWidth().settingsRowHeight()
                                     .campusClickable(enabled=!schoolBusy) { openSection("教务查询") }
@@ -617,7 +619,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     }
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
-                    DailyChannelManagerContent(dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
+                    if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
+                    else DailyChannelManagerContent(SchoolProviders.resolve(selectedSchool.id).channels,dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
                 }
                 "应用图标" -> item {
                     val cardSurface=CampusPalette.card(dark)
@@ -668,10 +671,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
                 "教务查询" -> item(key="mobile-academic") {
                     val verified=identity
-                    if(selectedSchool.id!="bupt") {
+                    if(!SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
-                            Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
+                            Text("当前学校暂未接入移动教务。",color=muted)
                         }
                     } else if(verified==null || verified.schoolId!=selectedSchool.id) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,

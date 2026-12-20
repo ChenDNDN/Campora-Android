@@ -441,7 +441,7 @@ class MainActivity : ComponentActivity() {
             settingsOpen=true
             return
         }
-        val external=BusinessNavigation.external(key)
+        val external=BusinessNavigation.external(key, business.provider)
         if(external!=null) {
             if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) {
                 if(key=="official_cloud" && business.school.id=="bupt" && business.identity!=null) {
@@ -721,7 +721,7 @@ class MainActivity : ComponentActivity() {
                                             if(root && tab=="home" && tab==activeTab) {
                                                 HomeFloatingHeaderTitle(data,business,archive)
                                             }
-                                            if(daily && tab==activeTab) {
+                                            if(daily && tab==activeTab && dailyChannels.isNotEmpty()) {
                                                 DailyTabStrip(
                                                     channels=dailyChannels,
                                                     selected=dailyPager.currentPage,
@@ -776,7 +776,9 @@ class MainActivity : ComponentActivity() {
                     campusPage("schedule") {
                         key(dailyVisit) {
                             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dailyJumpAlpha.value }) {
-                            DailyPager(dailyPager,dailyChannels) { dailyRoute ->
+                            if (dailyChannels.isEmpty()) {
+                                GatedBusiness(business,"schedule",archive,{goLatest(it)}) {}
+                            } else DailyPager(dailyPager,dailyChannels) { dailyRoute ->
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
                                     when(dailyRoute) {
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
@@ -995,7 +997,7 @@ class MainActivity : ComponentActivity() {
             key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }
         }
         if(dailyChannelSheetOpen) {
-            DailyChannelSheet(dailyChannels,vm::setDailyChannels) { dailyChannelSheetOpen=false }
+            DailyChannelSheet(business.provider.channels,dailyChannels,vm::setDailyChannels) { dailyChannelSheetOpen=false }
         }
         if(archivePrompt) SchoolConfirmationCard(
             title="浏览备份文件？",

@@ -7,8 +7,6 @@ import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import cn.campora.app.school.bupt.SchoolCas
-import cn.campora.app.school.bupt.TeachingSession
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
@@ -17,6 +15,14 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+internal data class TeachingSession(
+    val identity: SchoolIdentity,
+    val access: String,
+    val refresh: String,
+    val expiresAt: Long,
+    val userId: String = ""
+)
 
 internal data class SchoolIdentity(val studentId: String, val name: String, val verifiedAt: Long, val schoolId: String = "bupt")
 

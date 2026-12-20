@@ -1,5 +1,7 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.school.api.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -84,14 +86,9 @@ import cn.campora.app.feature.account.CampusDanger
 import cn.campora.app.feature.home.Page
 import cn.campora.app.motion.CampusAnimatedMorphIcon
 import cn.campora.app.motion.CampusMorphPair
-import cn.campora.app.school.bupt.BuptUcloudClient
-import cn.campora.app.school.bupt.BuptUcloudState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
-import cn.campora.app.school.bupt.UcloudResource
 
 internal object AcademicAssignmentsLogic {
-    fun courseOptions(ucloudCourses: List<UcloudCourse>, rows: List<JSONObject>): List<String> {
+    fun courseOptions(ucloudCourses: List<LearningCourse>, rows: List<JSONObject>): List<String> {
         val fromUcloud = ucloudCourses.map { it.name.trim() }.filter { it.isNotBlank() }
         val fromItems = rows.map { it.text("course").trim() }.filter { it.isNotBlank() }
         return (fromUcloud + fromItems).distinct()
@@ -139,15 +136,15 @@ internal object AcademicAssignmentsLogic {
     }
 
     fun mergeResources(
-        detailLinks: List<UcloudResource>,
+        detailLinks: List<LearningResource>,
         detailNames: List<String>,
-        item: UcloudAssignment?
-    ): List<UcloudResource> {
+        item: LearningAssignment?
+    ): List<LearningResource> {
         if (detailLinks.isNotEmpty()) return detailLinks
-        if (detailNames.isNotEmpty()) return detailNames.map { UcloudResource("", it) }
+        if (detailNames.isNotEmpty()) return detailNames.map { LearningResource("", it) }
         if (item == null) return emptyList()
         if (item.resourceLinks.isNotEmpty()) return item.resourceLinks
-        return item.resources.map { UcloudResource("", it) }
+        return item.resources.map { LearningResource("", it) }
     }
 }
 
@@ -257,7 +254,7 @@ internal object AcademicAssignmentsLogic {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AcademicAssignmentsPage(
     data: JSONObject,
-    ucloud: BuptUcloudState?,
+    ucloud: AssignmentState?,
     open: (String) -> Unit,
     onSyncUcloud: () -> Unit = {},
     onLoadDetail: (String) -> Unit = {},
@@ -276,6 +273,7 @@ internal object AcademicAssignmentsLogic {
     val now by rememberCampusMinuteClock()
     val nowLocal = now.toLocalDateTime()
 
+    val provider = cn.campora.app.feature.home.LocalSchoolProvider.current
     val snapshot = data.optJSONObject("assignmentSnapshot")
     val allRows = snapshot?.optJSONArray("items").objects()
     var filterMode by rememberSaveable { mutableStateOf("pending") }
@@ -455,7 +453,7 @@ internal object AcademicAssignmentsLogic {
                         var expanded by rememberSaveable(itemId.ifBlank { "$idx-$courseName" }) { mutableStateOf(false) }
                         val liveDetail = if (itemId.isNotBlank()) ucloud?.details?.get(itemId) else null
                         val loadingDetail = itemId.isNotBlank() && ucloud?.loadingDetailIds?.contains(itemId) == true
-                        val parsedItem = remember(row) { UcloudAssignment.fromSnapshotItem(row) }
+                        val parsedItem = remember(row) { LearningAssignment.fromSnapshotItem(row) }
                         val resourceList = AcademicAssignmentsLogic.mergeResources(
                             liveDetail?.resourceLinks.orEmpty(),
                             liveDetail?.resources.orEmpty(),
@@ -571,8 +569,8 @@ internal object AcademicAssignmentsLogic {
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             resourceList.forEach { res ->
-                                                val downloadUrl = remember(res.id) {
-                                                    if (res.id.isNotBlank()) BuptUcloudClient.resourceDownloadUrl(res.id) else ""
+                                                val downloadUrl = remember(res.id, provider, ucloud != null) {
+                                                    if (ucloud != null && res.id.isNotBlank()) provider.attachmentUrl(res.id) else ""
                                                 }
                                                 Row(
                                                     Modifier.clip(RoundedCornerShape(12.dp))
@@ -623,7 +621,7 @@ internal object AcademicAssignmentsLogic {
         item(key = "assignments-footer") {
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOfNotNull(
-                if (ucloud != null) "北邮教学云" else "离线备份作业",
+                if (ucloud != null) "教学云" else "离线备份作业",
                 if (ucloud != null && ucloud.courses.isNotEmpty()) "${ucloud.courses.size} 门课程" else null,
                 "获取时间：$fetched"
             ).joinToString(" · ")

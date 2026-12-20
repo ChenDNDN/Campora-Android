@@ -47,13 +47,12 @@ internal object ReminderSyncPolicy {
         archive:Boolean
     ):ReminderSyncPlanResult {
         val fromBackup=archive && opt.useArchive
-        val isBupt=business.school.id=="bupt"
-        val hasIdentity=isBupt && business.identity?.schoolId=="bupt"
+        val hasIdentity = business.identity != null && business.identity.schoolId == business.school.id
         val mobileConnected=hasIdentity &&
             business.mobile.connected &&
             business.mobile.account==business.identity.studentId
         val mobileBusy=hasIdentity && business.mobile.busy && !mobileConnected
-        val busCampus=if(isBupt && business.campus in setOf("shahe","xitucheng")) business.campus else ""
+        val busCampus=if("bus" in business.provider.capabilities && business.school.campuses.any { it.first == business.campus }) business.campus else ""
         val homeworkAvailable=if(fromBackup) {
             business.provider.supportsMobileAcademic && data.has("assignmentSnapshot")
         } else {

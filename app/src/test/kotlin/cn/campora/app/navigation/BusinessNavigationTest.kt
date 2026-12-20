@@ -11,7 +11,7 @@ class BusinessNavigationTest {
         assertTrue(BusinessNavigation.isInternal("my"))
         assertEquals(BusinessNavigation.tabs.map { it.route },destinations.map { it.route })
         assertEquals(setOf("home","schedule","services","my"),BusinessNavigation.tabs.map { it.route }.toSet())
-        assertTrue(BusinessNavigation.groups.flatMap { it.entries }.all { it.url!=null || BusinessNavigation.isInternal(it.route) })
+        assertTrue(BusinessNavigation.groups.flatMap { it.entries }.all { it.external || BusinessNavigation.isInternal(it.route) })
     }
     @Test fun dailyTabsAreOrderedAndSeparateFromFullScreenRoutes() {
         assertEquals(listOf("课程表","作业","考试","空教室","班车"),dailyDestinations.map { it.label })
@@ -57,7 +57,7 @@ class BusinessNavigationTest {
     @Test fun removedGlobalSearchAndExternalRoutes() {
         assertFalse(BusinessNavigation.isInternal("search"))
         assertFalse(BusinessNavigation.titles.containsKey("search"))
-        assertEquals("https://ucloud.bupt.edu.cn/",BusinessNavigation.external("official_cloud"))
+        assertEquals("https://ucloud.bupt.edu.cn/",BusinessNavigation.external("official_cloud", SchoolProviders.resolve("bupt")))
         assertFalse(BusinessNavigation.isInternal("official_cloud"))
     }
 }

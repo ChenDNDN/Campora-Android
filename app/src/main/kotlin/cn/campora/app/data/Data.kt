@@ -1,5 +1,7 @@
 package cn.campora.app.data
 
+import cn.campora.app.school.api.*
+
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -138,13 +140,16 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     internal fun submitSchoolLogin(username:String,password:String,rememberPassword:Boolean=false) {
         if(_schoolBusy.value || !CampusSchools.isSelected(selectedSchool.value.id) || username.isBlank() || password.isEmpty()) return
-        if (selectedSchool.value.id !in setOf("bupt", "tust")) {
-            _schoolStatus.value = "当前学校暂不支持统一身份认证"
-            return
-        }
-        if(selectedSchool.value.id=="tust") {
-            launchTust { tustFlow.start(username,password) }
-            return
+        when (SchoolProviders.resolve(selectedSchool.value.id).auth) {
+            SchoolAuthMode.UNAVAILABLE -> {
+                _schoolStatus.value = "当前学校暂不支持统一身份认证"
+                return
+            }
+            SchoolAuthMode.CHALLENGE -> {
+                launchTust { tustFlow.start(username,password) }
+                return
+            }
+            SchoolAuthMode.SINGLE_SIGN_ON -> Unit
         }
         _schoolBusy.value=true
         _schoolStatus.value=""
@@ -454,17 +459,12 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
-    val campus = repo.campus.map { pref -> pref.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe" }
-        .stateIn(viewModelScope,SharingStarted.Eagerly,"shahe")
-    // Keep legacy BUPT business data and preferences isolated from TUST.
-    internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
-        CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
-    }.stateIn(viewModelScope,SharingStarted.Eagerly,"")
+    internal val schoolCampus = repo.campus.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     internal val businessContext=combine(repo.school,schoolCampus,schoolIdentity,qqAccount.state,mobileAcademic.state) {
         school,campus,identity,qq,mobile ->
         CampusBusinessContext.resolve(school,campus,identity,qq.profile!=null,"身份已记录",mobile)
     }.combine(buptUcloud.state) { context,ucloud ->
-        val scopedUcloud=if(context.school.id=="bupt" && context.identity!=null && ucloud.account==context.identity.studentId) ucloud else BuptUcloudState()
+        val scopedUcloud=if(context.school.id=="bupt" && context.identity!=null && ucloud.account==context.identity.studentId) ucloud else AssignmentState()
         context.copy(ucloud=scopedUcloud)
     }.combine(schoolSessionState) { context,label ->
         context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
@@ -483,8 +483,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
-    internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,dailyDestinations)
-    internal fun setDailyChannels(channels:List<DailyDestination>) = run { repo.setDailyChannels(channels) }
+    internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
+    internal fun setDailyChannels(channels:List<DailyDestination>) = run { repo.setDailyChannels(selectedSchool.value.id, channels) }
     internal val accountOnboardingSeen:StateFlow<Boolean?> = repo.accountOnboardingSeen.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
@@ -498,7 +498,15 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
     private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()
     init {
-        run { _reference.value = repo.reference() }
+        viewModelScope.launch {
+            selectedSchool.collectLatest { school ->
+                _reference.value = JSONObject()
+                val asset = SchoolProviders.resolve(school.id).referenceAsset ?: return@collectLatest
+                try { _reference.value = repo.reference(asset) }
+                catch (_: java.io.IOException) { _message.value = "校园资料暂不可用" }
+                catch (_: org.json.JSONException) { _message.value = "校园资料格式异常" }
+            }
+        }
         run { repo.load() }
     }
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
@@ -507,7 +515,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         val school=selectedSchool.value
         require(CampusSchools.availableCampuses(school.id)
             .any { it.first==value }) { "请先选择学校及对应校区" }
-        if(school.id=="tust") repo.setTustCampus(value) else repo.setCampus(value)
+        repo.setCampus(school.id, value)
     }
     fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
         viewModelScope.launch {

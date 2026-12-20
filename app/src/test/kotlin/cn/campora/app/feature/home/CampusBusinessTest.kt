@@ -1,9 +1,7 @@
 package cn.campora.app.feature.home
 
-import cn.campora.app.school.bupt.BuptUcloudState
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
+import cn.campora.app.school.api.*
+
 import org.json.JSONObject
 import org.json.JSONArray
 import org.junit.Assert.*
@@ -84,11 +82,11 @@ class CampusBusinessTest {
         val archive=CampusBusinessPolicy.visibleGroups(context(),true).flatMap { it.entries }.map { it.route }
         assertTrue("assignments" in archive && "posts" in archive)
         assertTrue(CampusBusinessPolicy.visibleGroups(context(CampusSchools.tust),true).isEmpty())
-        val syncedUcloud=BuptUcloudState(
+        val syncedUcloud=AssignmentState(
             account="123456",
             configured=true,
-            courses=listOf(UcloudCourse("10","数据结构","张老师")),
-            assignments=listOf(UcloudAssignment("99","10","数据结构","第一次实验","2026-12-20 23:59","99")),
+            courses=listOf(LearningCourse("10","数据结构","张老师")),
+            assignments=listOf(LearningAssignment("99","10","数据结构","第一次实验","2026-12-20 23:59","99")),
             fetchedAt="2026-12-15T20:00:00+08:00"
         )
         val withUcloud=CampusBusinessContext.resolve(CampusSchools.bupt,"shahe",identity,false,"教学云会话已获取",live,syncedUcloud)

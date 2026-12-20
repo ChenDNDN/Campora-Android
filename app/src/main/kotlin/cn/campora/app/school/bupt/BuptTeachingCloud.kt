@@ -25,13 +25,7 @@ import cn.campora.app.school.*
 internal fun shouldRefreshTeachingSession(expiresAt: Long, now: Long): Boolean =
     expiresAt <= now + 120_000L
 
-internal data class TeachingSession(
-    val identity: SchoolIdentity,
-    val access: String,
-    val refresh: String,
-    val expiresAt: Long,
-    val userId: String = ""
-)
+
 
 internal data class BuptLoginOutcome(
     val identity: SchoolIdentity,

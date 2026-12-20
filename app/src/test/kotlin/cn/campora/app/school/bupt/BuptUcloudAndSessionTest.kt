@@ -1,5 +1,7 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.api.*
+
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,7 +44,7 @@ class BuptUcloudAndSessionTest {
                 )
             )
         )
-        assertEquals(setOf("TustLogin.kt", "TustChallenge.kt", "TustRedirectPolicy.kt"), tustFiles)
+        assertEquals(setOf("TustLogin.kt", "TustChallenge.kt", "TustRedirectPolicy.kt", "TustSchoolProvider.kt"), tustFiles)
     }
 
     @Test fun webSessionBridgeAllowsOnlyBuptHostsAndFormatsCookies() {
@@ -226,7 +228,7 @@ class BuptUcloudAndSessionTest {
                 expiresAt = 1_900_000_000_000L,
                 userId = "1430436570924810294"
             )
-            val works = client.listCourseAssignments(session, UcloudCourse("site-1", "编译原理", "陈老师"))
+            val works = client.listCourseAssignments(session, LearningCourse("site-1", "编译原理", "陈老师"))
             worker.join(2000)
 
             assertFalse(sawAuthHeader)
