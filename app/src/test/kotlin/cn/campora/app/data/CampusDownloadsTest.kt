@@ -7,6 +7,21 @@ import org.junit.Test
 
 class CampusDownloadsTest {
     @Test
+    fun sessionChangeInvalidatesRetryAndPreservesFinishedFiles() {
+        val item = CampusDownloadItem(
+            "42", "notes.pdf", "application/pdf", "https://example.org/notes", "校内网页",
+            requiresSession = true, referer = "https://example.org/", createdAtMs = 1L,
+            status = DownloadStatus.DOWNLOADING
+        )
+        val cleared = item.withoutSession()
+        assertEquals(DownloadStatus.CANCELLED, cleared.status)
+        assertTrue(cleared.url.isEmpty() && cleared.referer.isEmpty())
+        val saved = item.copy(status = DownloadStatus.COMPLETED, contentUri = "content://downloads/42")
+        assertEquals(saved.contentUri, saved.withoutSession().contentUri)
+        assertEquals(DownloadStatus.COMPLETED, saved.withoutSession().status)
+    }
+
+    @Test
     fun resolvesUtf8ContentDispositionAndFallbacks() {
         val name = CampusDownloadRules.resolveDownloadFileName(
             url = "https://ucloud.bupt.edu.cn/api/download?id=123",

@@ -19,7 +19,7 @@ internal object PersonalManagementNavigation {
             "my/school" -> if(selected) "学校" else "选择学校"
             "my/auth" -> if(selected) "统一身份认证" else "选择学校"
             "my/academic" -> when {
-                schoolId=="bupt" -> "教务查询"
+                cn.campora.app.school.api.SchoolProviders.resolve(schoolId).supportsMobileAcademic -> "教务查询"
                 selected -> "学校"
                 else -> "选择学校"
             }

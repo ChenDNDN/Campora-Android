@@ -13,6 +13,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import okhttp3.Call
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -43,7 +47,7 @@ internal data class CampusDownloadItem(
     val url: String,
     val sourceLabel: String,
     val contentUri: String = "",
-    val cookieHeader: String = "",
+    val requiresSession: Boolean = false,
     val referer: String = "",
     val userAgent: String = "",
     val bytesRead: Long = 0L,
@@ -52,6 +56,16 @@ internal data class CampusDownloadItem(
     val status: DownloadStatus,
     val error: String = ""
 )
+
+internal fun CampusDownloadItem.withoutSession(): CampusDownloadItem {
+    if (!requiresSession) return this
+    val running = status == DownloadStatus.DOWNLOADING
+    return copy(
+        url = "", referer = "", userAgent = "",
+        status = if (running) DownloadStatus.CANCELLED else status,
+        error = if (running) "登录状态已变更，请从原页面重新下载" else error
+    )
+}
 
 internal object CampusDownloadRules {
     private const val MAX_DOWNLOAD_BYTES = 512L * 1024L * 1024L
@@ -254,6 +268,19 @@ internal class CampusDownloadsRepository(
     }
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val calls = ConcurrentHashMap<String, Call>()
+    private val writes = Channel<Unit>(Channel.CONFLATED)
+    private val stateLock = Any()
+
+    private fun stop(id: String) {
+        activeJobs.remove(id)?.cancel()
+        calls.remove(id)?.cancel()
+    }
+
+    fun endSchoolSession() = synchronized(stateLock) {
+        _items.value.filter { it.requiresSession }.forEach { stop(it.id) }
+        updateItems { items -> items.map { it.withoutSession() } }
+    }
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -262,8 +289,11 @@ internal class CampusDownloadsRepository(
                     item.copy(status = DownloadStatus.FAILED, error = "下载已中断")
                 } else item
             }
-            _items.value = loaded
-            saveIndex(loaded)
+            synchronized(stateLock) {
+                _items.value = (_items.value + loaded).distinctBy { it.id }
+            }
+            saveIndex(_items.value)
+            for (signal in writes) saveIndex(_items.value)
         }
     }
 
@@ -304,7 +334,7 @@ internal class CampusDownloadsRepository(
             mimeType = resolvedMime,
             url = url,
             sourceLabel = sourceLabel,
-            cookieHeader = cookieHeader,
+            requiresSession = true,
             referer = referer,
             userAgent = userAgent,
             totalBytes = totalBytesHint,
@@ -313,12 +343,12 @@ internal class CampusDownloadsRepository(
         )
         updateItems { listOf(item) + it }
         emitNotice("正在下载：$fileName", isError = false, showViewAction = true)
-        startJob(item)
+        startJob(item, cookieHeader)
         return true
     }
 
     fun cancel(id: String) {
-        activeJobs.remove(id)?.cancel()
+        stop(id)
         updateItems { list ->
             list.map {
                 if (it.id == id && it.status == DownloadStatus.DOWNLOADING) {
@@ -331,6 +361,13 @@ internal class CampusDownloadsRepository(
     fun retry(id: String) {
         val current = _items.value.firstOrNull { it.id == id } ?: return
         if (current.status == DownloadStatus.DOWNLOADING) return
+        if (current.url.isBlank()) {
+            emitNotice("请从原页面重新下载", isError = true)
+            return
+        }
+        val cookie = if (current.requiresSession) {
+            runCatching { android.webkit.CookieManager.getInstance().getCookie(current.url) }.getOrNull().orEmpty()
+        } else ""
         val reset = current.copy(
             status = DownloadStatus.DOWNLOADING,
             bytesRead = 0L,
@@ -340,11 +377,11 @@ internal class CampusDownloadsRepository(
         )
         updateItems { list -> list.map { if (it.id == id) reset else it } }
         emitNotice("正在下载：${reset.fileName}", isError = false, showViewAction = true)
-        startJob(reset)
+        startJob(reset, cookie)
     }
 
     fun delete(id: String) {
-        activeJobs.remove(id)?.cancel()
+        stop(id)
         val removed = _items.value.firstOrNull { it.id == id }
         updateItems { list -> list.filterNot { it.id == id } }
         if (removed != null && removed.contentUri.isNotBlank()) {
@@ -355,8 +392,7 @@ internal class CampusDownloadsRepository(
     }
 
     fun clearAll() {
-        activeJobs.values.forEach { it.cancel() }
-        activeJobs.clear()
+        activeJobs.keys.toList().forEach(::stop)
         val old = _items.value
         updateItems { emptyList() }
         scope.launch(Dispatchers.IO) {
@@ -406,16 +442,25 @@ internal class CampusDownloadsRepository(
         }
     }
 
-    private fun startJob(item: CampusDownloadItem) {
-        val job = scope.launch(Dispatchers.IO) {
+    private fun startJob(item: CampusDownloadItem, cookie: String) {
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val owner = checkNotNull(coroutineContext[Job])
+            var call: Call? = null
             var pendingUri: Uri? = null
             try {
                 val reqBuilder = Request.Builder().url(item.url)
-                if (item.cookieHeader.isNotBlank()) reqBuilder.header("Cookie", item.cookieHeader)
+                if (cookie.isNotBlank()) reqBuilder.header("Cookie", cookie)
                 if (item.referer.isNotBlank()) reqBuilder.header("Referer", item.referer)
                 if (item.userAgent.isNotBlank()) reqBuilder.header("User-Agent", item.userAgent)
 
-                client.newCall(reqBuilder.build()).execute().use { response ->
+                val request = client.newCall(reqBuilder.build())
+                call = request
+                synchronized(stateLock) {
+                    ensureActive()
+                    calls[item.id] = request
+                }
+                request.execute().use { response ->
+                    ensureActive()
                     if (!response.isSuccessful) {
                         throw IllegalStateException("服务器返回 HTTP ${response.code}")
                     }
@@ -451,6 +496,7 @@ internal class CampusDownloadsRepository(
                     resolver.openOutputStream(targetUri)?.use { out ->
                         body.byteStream().use { input ->
                             while (true) {
+                                ensureActive()
                                 val n = input.read(buf)
                                 if (n == -1) break
                                 read += n
@@ -461,7 +507,7 @@ internal class CampusDownloadsRepository(
                                 val now = System.currentTimeMillis()
                                 if (now - lastEmit >= 160L) {
                                     lastEmit = now
-                                    patchItem(item.id) {
+                                    patchItem(item.id, owner) {
                                         it.copy(
                                             fileName = finalName,
                                             mimeType = finalMime,
@@ -475,12 +521,13 @@ internal class CampusDownloadsRepository(
                         }
                     } ?: throw IllegalStateException("无法写入文件")
 
+                    ensureActive()
                     val doneValues = ContentValues().apply {
                         put(MediaStore.Downloads.IS_PENDING, 0)
                     }
                     resolver.update(targetUri, doneValues, null, null)
 
-                    patchItem(item.id, persist = true) {
+                    patchItem(item.id, owner, persist = true) {
                         it.copy(
                             fileName = finalName,
                             mimeType = finalMime,
@@ -491,6 +538,8 @@ internal class CampusDownloadsRepository(
                             error = ""
                         )
                     }
+                    pendingUri = null
+                    ensureActive()
                     emitNotice("下载完成：$finalName", isError = false, showViewAction = true)
                 }
             } catch (e: CancellationException) {
@@ -502,30 +551,37 @@ internal class CampusDownloadsRepository(
                 pendingUri?.let { uri ->
                     runCatching { context.contentResolver.delete(uri, null, null) }
                 }
+                ensureActive()
                 val msg = e.message?.takeIf { it.isNotBlank() }?.take(80) ?: "下载失败"
-                patchItem(item.id, persist = true) {
+                patchItem(item.id, owner, persist = true) {
                     it.copy(status = DownloadStatus.FAILED, error = msg)
                 }
                 emitNotice("下载失败：${item.fileName}", isError = true, showViewAction = true)
             } finally {
-                activeJobs.remove(item.id)
+                call?.let { calls.remove(item.id, it) }
+                activeJobs.remove(item.id, owner)
             }
         }
         activeJobs[item.id] = job
+        job.start()
     }
 
-    private fun patchItem(id: String, persist: Boolean = false, transform: (CampusDownloadItem) -> CampusDownloadItem) {
-        val next = _items.value.map { if (it.id == id) transform(it) else it }
-        _items.value = next
-        if (persist) {
-            scope.launch(Dispatchers.IO) { saveIndex(next) }
-        }
+    private fun patchItem(
+        id: String, owner: Job, persist: Boolean = false,
+        transform: (CampusDownloadItem) -> CampusDownloadItem
+    ) = synchronized(stateLock) {
+        owner.ensureActive()
+        if (activeJobs[id] !== owner) throw CancellationException("Download replaced")
+        _items.value = _items.value.map { if (it.id == id) transform(it) else it }
+        if (persist) writes.trySend(Unit)
+        Unit
     }
 
     private fun updateItems(transform: (List<CampusDownloadItem>) -> List<CampusDownloadItem>) {
-        val next = transform(_items.value)
-        _items.value = next
-        scope.launch(Dispatchers.IO) { saveIndex(next) }
+        synchronized(stateLock) {
+            _items.value = transform(_items.value)
+            writes.trySend(Unit)
+        }
     }
 
     private fun loadIndex(): List<CampusDownloadItem> = runCatching {
@@ -539,10 +595,11 @@ internal class CampusDownloadsRepository(
                 id = o.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null,
                 fileName = o.optString("fileName").ifBlank { "download" },
                 mimeType = o.optString("mimeType").ifBlank { "application/octet-stream" },
-                url = o.optString("url"),
+                url = "",
+                requiresSession = true,
                 sourceLabel = o.optString("sourceLabel").ifBlank { "校内网页" },
                 contentUri = o.optString("contentUri"),
-                referer = o.optString("referer"),
+                referer = "",
                 userAgent = o.optString("userAgent"),
                 bytesRead = o.optLong("bytesRead", 0L),
                 totalBytes = o.optLong("totalBytes", -1L),
@@ -563,10 +620,10 @@ internal class CampusDownloadsRepository(
                         .put("id", item.id)
                         .put("fileName", item.fileName)
                         .put("mimeType", item.mimeType)
-                        .put("url", item.url)
+                        // School links can contain temporary credentials. Keep them in memory only.
                         .put("sourceLabel", item.sourceLabel)
                         .put("contentUri", item.contentUri)
-                        .put("referer", item.referer)
+                        .put("requiresSession", item.requiresSession)
                         .put("userAgent", item.userAgent)
                         .put("bytesRead", item.bytesRead)
                         .put("totalBytes", item.totalBytes)

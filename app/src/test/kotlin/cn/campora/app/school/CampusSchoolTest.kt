@@ -22,8 +22,8 @@ class CampusSchoolTest {
     @Test fun tustCampusesAreIndependent() {
         assertEquals(listOf("tust_binhai" to "滨海校区","tust_hexi" to "河西校区"),
             CampusSchools.availableCampuses("tust"))
-        assertEquals("tust_hexi",CampusSchools.selectedCampus(CampusSchools.tust,"tust_hexi"))
-        assertEquals("",CampusSchools.selectedCampus(CampusSchools.tust,"shahe"))
-        assertEquals("",CampusSchools.selectedCampus(CampusSchools.bupt,"tust_hexi"))
+        assertEquals("tust_hexi",CampusSchools.selectedCampus(CampusSchools.resolve("tust"),"tust_hexi"))
+        assertEquals("",CampusSchools.selectedCampus(CampusSchools.resolve("tust"),"shahe"))
+        assertEquals("",CampusSchools.selectedCampus(CampusSchools.resolve("bupt"),"tust_hexi"))
     }
 }

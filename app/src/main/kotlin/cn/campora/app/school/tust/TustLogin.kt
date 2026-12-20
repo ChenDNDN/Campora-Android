@@ -28,7 +28,7 @@ import cn.campora.app.school.*
 
 /** Experimental native adapter. Reference: RoomGap CAS protocol (MIT).
  * Only the owner enters the password and any SMS code. No MFA bypass. */
-internal class TustLogin(context:Context) {
+internal class TustLogin(context:Context) : cn.campora.app.school.api.ChallengeLogin {
     private val deviceFile=AtomicFile(File(context.applicationContext.noBackupFilesDir,"tust_device_seed"))
     private val origin="https://id.tust.edu.cn"
     private val base=origin+"/authserver"
@@ -39,7 +39,7 @@ internal class TustLogin(context:Context) {
     private var service=profile
     private var smsPage:String?=null
     private var challenge:TustChallenge?=null
-    val method:TustMethod? get()=challenge?.method
+    override val method:TustMethod? get()=challenge?.method
     private var fingerprintValue=""
     private var lastSend=0L
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -59,7 +59,7 @@ internal class TustLogin(context:Context) {
                 }
         }).build()
     private fun allowed(url:HttpUrl)=TustRedirectPolicy.allowed(url)
-    fun clear() {
+    override fun clear() {
         account="";smsPage=null;challenge=null;fingerprintValue="";lastSend=0L;service=profile
         synchronized(cookies) { cookies.clear() }
         client.dispatcher.cancelAll()
@@ -137,7 +137,7 @@ internal class TustLogin(context:Context) {
         request((base+"/bfp/info").toHttpUrl().newBuilder().addQueryParameter("bfp",fingerprintValue)
             .addQueryParameter("_",System.currentTimeMillis().toString()).build().toString(),referer=referer)
     }
-    suspend fun start(username:String,password:String):SchoolIdentity?=withContext(Dispatchers.IO) {
+    override suspend fun start(username:String,password:String):SchoolIdentity?=withContext(Dispatchers.IO) {
         clear()
         account=username.trim()
         require(account.matches(Regex("[A-Za-z0-9]{4,40}")) && password.isNotEmpty())
@@ -171,7 +171,7 @@ internal class TustLogin(context:Context) {
             } else readIdentity()
         } catch(e:Exception) { clear();throw e }
     }
-    suspend fun sendSms()=withContext(Dispatchers.IO) {
+    override suspend fun sendSms()=withContext(Dispatchers.IO) {
         val page=smsPage?:fail("TUST-09：认证已过期，请重新认证。")
         val active=challenge?:fail("TUST-09：认证已过期，请重新认证。")
         val channel=active.method.channel?:fail("TUST-06：该验证方式不需要发送验证码。")
@@ -183,7 +183,7 @@ internal class TustLogin(context:Context) {
         if(res.optString("res")!="success") fail("TUST-SMS：学校未确认验证码发送，请稍后重试。")
         lastSend=now
     }
-    suspend fun complete(code:String):SchoolIdentity=withContext(Dispatchers.IO) {
+    override suspend fun complete(code:String):SchoolIdentity=withContext(Dispatchers.IO) {
         val page=smsPage?:fail("TUST-09：认证已过期，请重新认证。")
         val active=challenge?:fail("TUST-09：认证已过期，请重新认证。")
         if(!active.method.validCode(code)) fail("TUST-11：验证码格式不正确。")

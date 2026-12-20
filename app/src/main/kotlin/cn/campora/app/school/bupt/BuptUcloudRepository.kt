@@ -1,5 +1,7 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.api.*
+
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -32,27 +34,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import cn.campora.app.school.*
 
-internal data class BuptUcloudState(
-    val account: String? = null,
-    val configured: Boolean = true,
-    val busy: Boolean = false,
-    val status: String = "",
-    val courses: List<UcloudCourse> = emptyList(),
-    val assignments: List<UcloudAssignment> = emptyList(),
-    val fetchedAt: String = "",
-    val details: Map<String, UcloudAssignmentDetail> = emptyMap(),
-    val loadingDetailIds: Set<String> = emptySet()
-) {
-    val snapshot: JSONObject?
-        get() = if (account != null && fetchedAt.isNotBlank()) {
-            BuptUcloudClient.toAssignmentSnapshotJson(assignments, fetchedAt)
-        } else null
-}
+
 
 internal interface UcloudApiGateway {
-    suspend fun listCurrentCourses(session: TeachingSession): List<UcloudCourse>
-    suspend fun listCourseAssignments(session: TeachingSession, course: UcloudCourse): List<UcloudAssignment>
-    suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String): UcloudAssignmentDetail
+    suspend fun listCurrentCourses(session: TeachingSession): List<LearningCourse>
+    suspend fun listCourseAssignments(session: TeachingSession, course: LearningCourse): List<LearningAssignment>
+    suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String): LearningAssignmentDetail
 }
 
 private class BuptUcloudClientGateway : UcloudApiGateway {
@@ -61,7 +48,7 @@ private class BuptUcloudClientGateway : UcloudApiGateway {
     override suspend fun listCurrentCourses(session: TeachingSession) =
         client.listCurrentCourses(session)
 
-    override suspend fun listCourseAssignments(session: TeachingSession, course: UcloudCourse) =
+    override suspend fun listCourseAssignments(session: TeachingSession, course: LearningCourse) =
         client.listCourseAssignments(session, course)
 
     override suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String) =
@@ -69,24 +56,12 @@ private class BuptUcloudClientGateway : UcloudApiGateway {
 }
 
 internal interface BuptUcloudCacheStore {
-    suspend fun save(account: String, fetchedAt: String, courses: List<UcloudCourse>, assignments: List<UcloudAssignment>)
-    suspend fun read(expectedAccount: String): Triple<String, List<UcloudCourse>, List<UcloudAssignment>>?
+    suspend fun save(account: String, fetchedAt: String, courses: List<LearningCourse>, assignments: List<LearningAssignment>)
+    suspend fun read(expectedAccount: String): Triple<String, List<LearningCourse>, List<LearningAssignment>>?
     suspend fun clear()
 }
 
-internal data class TeachingAuthOutcome(
-    val identity: SchoolIdentity,
-    val session: TeachingSession?,
-    val ssoCookies: List<PersistedSsoCookie> = emptyList()
-)
 
-internal sealed interface RefreshSchoolSessionOutcome {
-    data class Refreshed(val session: TeachingSession) : RefreshSchoolSessionOutcome
-    data class Recovered(val session: TeachingSession) : RefreshSchoolSessionOutcome
-    data object Expired : RefreshSchoolSessionOutcome
-    data object NetworkError : RefreshSchoolSessionOutcome
-    data object Ignored : RefreshSchoolSessionOutcome
-}
 
 internal class TeachingSessionCoordinator(
     private val configured: () -> Boolean,
@@ -314,7 +289,7 @@ private class BuptUcloudEncryptedCache(
         }
     }
 
-    override suspend fun save(account: String, fetchedAt: String, courses: List<UcloudCourse>, assignments: List<UcloudAssignment>) =
+    override suspend fun save(account: String, fetchedAt: String, courses: List<LearningCourse>, assignments: List<LearningAssignment>) =
         withContext(ioDispatcher) {
             mutex.withLock {
                 val payload = JSONObject()
@@ -333,7 +308,7 @@ private class BuptUcloudEncryptedCache(
             }
         }
 
-    override suspend fun read(expectedAccount: String): Triple<String, List<UcloudCourse>, List<UcloudAssignment>>? =
+    override suspend fun read(expectedAccount: String): Triple<String, List<LearningCourse>, List<LearningAssignment>>? =
         withContext(ioDispatcher) {
             mutex.withLock {
                 val raw = prefs.getString("data", null) ?: return@withLock null
@@ -347,11 +322,11 @@ private class BuptUcloudEncryptedCache(
                 val fetchedAt = json.optString("fetchedAt").trim()
                 val cArr = json.optJSONArray("courses")
                 val courses = if (cArr == null) emptyList() else (0 until cArr.length()).mapNotNull {
-                    cArr.optJSONObject(it)?.let(UcloudCourse::fromJson)
+                    cArr.optJSONObject(it)?.let(LearningCourse::fromJson)
                 }
                 val aArr = json.optJSONArray("assignments")
                 val assignments = if (aArr == null) emptyList() else (0 until aArr.length()).mapNotNull {
-                    aArr.optJSONObject(it)?.let(UcloudAssignment::fromSnapshotItem)
+                    aArr.optJSONObject(it)?.let(LearningAssignment::fromSnapshotItem)
                 }
                 Triple(fetchedAt, courses, assignments)
             }
@@ -385,7 +360,7 @@ internal class BuptUcloudRepository(
 
     private val mutex = Mutex()
     private val zone = ZoneId.of("Asia/Shanghai")
-    private val _state = MutableStateFlow(BuptUcloudState(configured = isConfigured()))
+    private val _state = MutableStateFlow(AssignmentState(configured = isConfigured()))
     val state = _state.asStateFlow()
 
     @Volatile private var currentSession: TeachingSession? = null
@@ -421,7 +396,7 @@ internal class BuptUcloudRepository(
         detailJobs.values.forEach { it.cancel() }
         detailJobs.clear()
         currentSession = session
-        _state.value = BuptUcloudState(
+        _state.value = AssignmentState(
             account = identity.studentId,
             configured = isConfigured(),
             status = if (isConfigured()) "" else "尚未配置教学云客户端"
@@ -525,7 +500,7 @@ internal class BuptUcloudRepository(
         }
     }
 
-    private suspend fun fetchAll(session: TeachingSession): Pair<List<UcloudCourse>, List<UcloudAssignment>> {
+    private suspend fun fetchAll(session: TeachingSession): Pair<List<LearningCourse>, List<LearningAssignment>> {
         val courses = client.listCurrentCourses(session)
         val sem = Semaphore(4)
         val works = coroutineScope {
@@ -534,7 +509,7 @@ internal class BuptUcloudRepository(
             }.awaitAll()
         }.flatten()
         val deduped = works.distinctBy { it.id }.sortedWith(
-            compareBy<UcloudAssignment>({ it.status != "99" && it.status != "2" }, { it.due.ifBlank { "9999" } })
+            compareBy<LearningAssignment>({ it.status != "99" && it.status != "2" }, { it.due.ifBlank { "9999" } })
         )
         return courses to deduped
     }
@@ -589,7 +564,7 @@ internal class BuptUcloudRepository(
         detailJobs.values.forEach { it.cancel() }
         detailJobs.clear()
         currentSession = null
-        _state.value = BuptUcloudState(configured = isConfigured())
+        _state.value = AssignmentState(configured = isConfigured())
         runSerializedCache { runCatching { cache.clear() } }
     }
 }

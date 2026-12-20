@@ -1,5 +1,7 @@
 package cn.campora.app.feature.home
 
+import cn.campora.app.school.api.SchoolProvider
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -66,6 +68,11 @@ internal val dailyDestinations = listOf(
 
 internal object DailyChannelPolicy {
     private val byRoute = dailyDestinations.associateBy { it.route }
+
+    fun forSchool(raw: String?, provider: SchoolProvider): List<DailyDestination> {
+        val available = provider.channels
+        return normalize(raw).filter { it in available }.ifEmpty { available }
+    }
 
     fun normalize(raw: String?): List<DailyDestination> {
         if (raw.isNullOrBlank()) return dailyDestinations
@@ -362,6 +369,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
 }
 
 @Composable internal fun DailyChannelManagerContent(
+    available: List<DailyDestination>,
     channels: List<DailyDestination>,
     panel: Color,
     outline: Color,
@@ -381,14 +389,14 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     LaunchedEffect(channels, draggingRoute) {
         if (draggingRoute == null) draftChannels = channels
     }
-    val hidden = DailyChannelPolicy.hidden(draftChannels)
+    val hidden = DailyChannelPolicy.hidden(draftChannels).filter { it in available }
     val rowHeightPx = with(density) { SettingsCapsule.smallHeight.toPx() }
     var measuredRowHeight by remember { mutableFloatStateOf(rowHeightPx) }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "已显示频道（${draftChannels.size}/${dailyDestinations.size}）· 长按拖动排序",
+                "已显示频道（${draftChannels.size}/${available.size}）· 长按拖动排序",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = muted,
@@ -546,6 +554,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun DailyChannelSheet(
+    available: List<DailyDestination>,
     channels: List<DailyDestination>,
     onUpdate: (List<DailyDestination>) -> Unit,
     onDismiss: () -> Unit
@@ -593,7 +602,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            DailyChannelManagerContent(channels, panel, outline, ink, muted, onUpdate)
+            DailyChannelManagerContent(available, channels, panel, outline, ink, muted, onUpdate)
         }
     }
 }

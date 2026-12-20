@@ -1,5 +1,7 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.*
 
 import kotlinx.coroutines.runBlocking

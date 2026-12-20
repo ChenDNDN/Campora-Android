@@ -1,11 +1,10 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.feature.home.External
 import cn.campora.app.feature.home.Page
 
-import cn.campora.app.school.bupt.MobileAcademicRepository
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.MobileQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -139,7 +138,7 @@ internal object AcademicExamsLogic {
 @Composable internal fun AcademicExamsPage(
     data: JSONObject,
     mobile: MobileAcademicState?,
-    repo: MobileAcademicRepository?,
+    repo: AcademicProvider?,
     campus: String,
     open: (String) -> Unit
 ) {
@@ -368,7 +367,7 @@ internal object AcademicExamsLogic {
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
-                External("https://jwgl.bupt.edu.cn/", "在浏览器打开学校教务系统", open)
+                cn.campora.app.feature.home.LocalSchoolProvider.current.academicPortals["exams"]?.let { External(it, "在浏览器打开学校教务系统", open) }
             }
         }
     }

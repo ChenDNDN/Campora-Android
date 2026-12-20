@@ -1,10 +1,11 @@
 package cn.campora.app.feature.settings
 
-import cn.campora.app.school.bupt.*
+import cn.campora.app.school.api.SchoolProviders
+
+import cn.campora.app.feature.academic.MobileAcademicPage
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
@@ -254,18 +253,18 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     LaunchedEffect(infoEligible) {
         if(!infoEligible) pendingInfoMenu=false
     }
-    val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
-    val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
-    val schoolLoginSucceeded by vm.schoolLoginSucceeded.collectAsStateWithLifecycle()
-    val tustSms by vm.tustSms.collectAsStateWithLifecycle()
-    val tustMethod by vm.tustMethod.collectAsStateWithLifecycle()
-    val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
-    val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
-    val schoolSsoCookies by vm.schoolSsoCookies.collectAsStateWithLifecycle()
-    val schoolSavedPassword by vm.schoolSavedPassword.collectAsStateWithLifecycle()
-    val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
+    val identity by vm.schools.schoolIdentity.collectAsStateWithLifecycle()
+    val schoolBusy by vm.schools.schoolBusy.collectAsStateWithLifecycle()
+    val schoolLoginSucceeded by vm.schools.schoolLoginSucceeded.collectAsStateWithLifecycle()
+    val challengePending by vm.schools.challengePending.collectAsStateWithLifecycle()
+    val verificationMethod by vm.schools.verificationMethod.collectAsStateWithLifecycle()
+    val schoolStatus by vm.schools.schoolStatus.collectAsStateWithLifecycle()
+    val schoolSessionState by vm.schools.schoolSessionState.collectAsStateWithLifecycle()
+    val schoolSsoCookies by vm.schools.schoolSsoCookies.collectAsStateWithLifecycle()
+    val schoolSavedPassword by vm.schools.schoolSavedPassword.collectAsStateWithLifecycle()
+    val selectedSchool by vm.schools.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("统一身份认证")}
-    val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
+    val schoolCampus by vm.schools.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
     val hasSchool=CampusSchools.isSelected(selectedSchool.id)
@@ -284,7 +283,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             return
         }
         val originStack=sectionStack.toList()
-        vm.selectSchool(target,confirmed,onDone={
+        vm.schools.selectSchool(target,confirmed,onDone={
             // Back cancels the picker UI; a late write must not reopen it.
             if(currentlyActive && sectionStack.toList()==originStack) {
                 when(val destination=PersonalManagementNavigation.afterSchoolSelection(originStack,target)) {
@@ -447,7 +446,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                     } else if(!verifiedForSchool || schoolLoginSucceeded) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,loginDraft,hideHeader=sharedSchoolHeader)
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,challengePending,verificationMethod,loginDraft,hideHeader=sharedSchoolHeader)
                     } else {
                         SchoolIdentityPage(
                             school=selectedSchool,identity=identity,sessionState=schoolSessionState,
@@ -455,9 +454,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             hideHeader=sharedSchoolHeader,
                             hasSsoCookies=schoolSsoCookies.isNotEmpty(),
                             savedPassword=schoolSavedPassword,
-                            onSavePassword={vm.saveSchoolAuthPassword(it)},
-                            onForgetPassword={vm.forgetSchoolAuthPassword()},
-                            onForget={vm.forgetSchoolIdentity()}
+                            onSavePassword={vm.schools.saveSchoolAuthPassword(it)},
+                            onForgetPassword={vm.schools.forgetSchoolAuthPassword()},
+                            onForget={vm.schools.forgetSchoolIdentity()}
                         )
                     }
                     }
@@ -473,7 +472,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     item(key="auth-error-intro") {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             Text("认证遇到问题？",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                            Text("按右侧字母索引查找错误码，B 对应 BUPT，T 对应 TUST，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
+                            Text("按右侧字母索引查找错误码，学校错误按学校缩写分组，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
                             val currentCode=schoolErrorCode(schoolStatus)
                             if(currentCode!=null) {
                                 Column(Modifier.fillMaxWidth().settingsCapsule(panel).padding(16.dp),
@@ -539,7 +538,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                             }
-                            if(selectedSchool.id=="bupt") {
+                            if(SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
                                 SettingsCapsuleDivider()
                                 Row(Modifier.fillMaxWidth().settingsRowHeight()
                                     .campusClickable(enabled=!schoolBusy) { openSection("教务查询") }
@@ -617,7 +616,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     }
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
-                    DailyChannelManagerContent(dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
+                    if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
+                    else DailyChannelManagerContent(SchoolProviders.resolve(selectedSchool.id).channels,dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
                 }
                 "应用图标" -> item {
                     val cardSurface=CampusPalette.card(dark)
@@ -668,10 +668,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
                 "教务查询" -> item(key="mobile-academic") {
                     val verified=identity
-                    if(selectedSchool.id!="bupt") {
+                    if(!SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
-                            Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
+                            Text("当前学校暂未接入移动教务。",color=muted)
                         }
                     } else if(verified==null || verified.schoolId!=selectedSchool.id) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
@@ -690,7 +690,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                     } else key(verified.studentId) {
-                        MobileAcademicPage(vm.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted,
+                        MobileAcademicPage(vm.schools.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted,
                             school=selectedSchool,hideHeader=sharedSchoolHeader)
                     }
                 }
@@ -1008,99 +1008,5 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     activity?.finishAndRemoveTask()
                 },onFailure={applyingIcon=false})
             })
-    }
-}
-
-@Composable private fun AboutMenuRow(label:String,ink:Color,muted:Color,external:Boolean=false,subtitle:String="",onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().settingsRowHeight(large=subtitle.isNotEmpty()).campusClickable(onClick=onClick)
-        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label,fontSize=16.sp,color=ink)
-            if(subtitle.isNotEmpty()) Text(subtitle,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        if(external) Icon(CampusVectorIcons.externalArrow,"外部链接",tint=muted,modifier=Modifier.size(16.dp))
-        else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(22.dp))
-    }
-}
-
-@Composable internal fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
-    Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
-        entries.forEachIndexed { i,e ->
-            if(i>0) SettingsCapsuleDivider(startIndent=if(e.icon!=null) 56.dp else SettingsCapsule.horizontal)
-            val actionModifier=if(e.checked!=null) Modifier.toggleable(
-                value=e.checked,role=Role.Switch,interactionSource=rememberCampusPressSource(),
-                indication=LocalIndication.current,onValueChange={e.action()}
-            ) else Modifier.campusClickable(onClick=e.action)
-            Row(Modifier.fillMaxWidth().settingsRowHeight(large=e.sub.isNotEmpty()).then(actionModifier).padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                if(e.icon!=null) {
-                    Icon(e.icon,null,tint=ink,modifier=Modifier.size(24.dp))
-                    Spacer(Modifier.width(16.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(e.title,fontSize=16.sp,color=ink)
-                    if(e.sub.isNotEmpty()) Text(e.sub,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
-                }
-                if(e.trailing.isNotEmpty()) Text(e.trailing,fontSize=14.sp,color=muted,modifier=Modifier.padding(start=6.dp))
-                Spacer(Modifier.width(7.dp))
-                if(e.checked!=null) CampusToggle(e.checked)
-                else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
-
-/** Shared single-choice row for grouped Settings/School cards (without outer capsule). */
-@Composable internal fun GeneralChoiceRow(label:String,selected:String,options:List<Pair<String,String>>,
-    ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
-    val selectable=enabled && options.isNotEmpty()
-    val menu=remember { MutableTransitionState(false) }
-    LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
-    val triggerSource=rememberCampusPressSource()
-    val triggerPressed by triggerSource.collectIsPressedAsState()
-    val shade=(if(LocalCampusDark.current) Color.White else Color.Black).copy(alpha=.10f)
-    Box(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().settingsRowHeight()
-            .background(if(triggerPressed && selectable) shade else Color.Transparent)
-            .clickable(enabled=selectable,role=Role.Button,interactionSource=triggerSource,indication=null) { menu.targetState=!menu.targetState }
-            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-            verticalAlignment=Alignment.CenterVertically) {
-            Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
-            Text(options.firstOrNull { it.first==selected }?.second ?: emptyLabel,
-                fontSize=14.sp,color=muted)
-            Spacer(Modifier.width(7.dp))
-            CampusAnimatedMorphIcon(CampusMorphPair.ChevronFlip,menu.targetState,muted,Modifier.size(20.dp),
-                if(menu.targetState) "收起" else "展开")
-        }
-        CampusOverflowMenu(menu,belowTrigger=true,menuWidth=196.dp) {
-            Column(Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index,(id,title) ->
-                    val source=rememberCampusPressSource()
-                    val pressed by source.collectIsPressedAsState()
-                    val top=if(index==0) 6.dp else 0.dp
-                    val bottom=if(index==options.lastIndex) 6.dp else 0.dp
-                    val interactive=selectable && menu.targetState && menu.isIdle
-                    Row(Modifier.fillMaxWidth().heightIn(min=46.dp+top+bottom)
-                        .background(if(pressed && interactive) shade else Color.Transparent)
-                        .clickable(enabled=interactive,role=Role.Button,interactionSource=source,indication=null) {
-                            menu.targetState=false
-                            if(id!=selected) onSelect(id)
-                        }.padding(top=top,bottom=bottom).padding(horizontal=20.dp,vertical=10.dp),
-                        verticalAlignment=Alignment.CenterVertically) {
-                        Text(title,Modifier.weight(1f),fontSize=16.sp,color=ink)
-                        if(id==selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Shared single-choice control wrapped in a standalone 27dp small capsule. */
-@Composable internal fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
-    panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
-    Box(Modifier.fillMaxWidth().settingsCapsule(panel)) {
-        GeneralChoiceRow(label,selected,options,ink,muted,enabled,emptyLabel,onSelect)
     }
 }

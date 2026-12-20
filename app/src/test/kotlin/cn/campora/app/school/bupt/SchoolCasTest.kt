@@ -7,7 +7,7 @@ import cn.campora.app.school.*
 class SchoolCasTest {
     @Test fun readsOnlySuccessfulServerIdentity() {
         val xml="""<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationSuccess><cas:user>20260001</cas:user><cas:attributes><cas:uid>20260001</cas:uid><cas:name>测试用户</cas:name></cas:attributes></cas:authenticationSuccess></cas:serviceResponse>"""
-        assertEquals(SchoolIdentity("20260001","测试用户",42L),SchoolCas.parse(xml.toByteArray(),42L))
+        assertEquals(SchoolIdentity("20260001","测试用户",42L,"bupt"),SchoolCas.parse(xml.toByteArray(),42L))
     }
     @Test fun rejectsFailureAndMissingName() {
         val fail="""<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationFailure>INVALID_TICKET</cas:authenticationFailure></cas:serviceResponse>"""

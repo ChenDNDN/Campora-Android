@@ -6,6 +6,13 @@
 - **工具链**：`compileSdk 37.1` / `targetSdk 36` / `minSdk 31`；AGP `9.4.1` / Gradle `9.6` / Kotlin `2.4.21` / JDK `21`。
 - **资源域划分**：`app/src/main/res/` 严格按 `brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/`（及 `ui/` 非 Drawable 自定义 `<glyph>` XML）组织，详见 [RESOURCES.md](RESOURCES.md)。
 
+## 1.3.33 多校依赖规则
+
+- `school/api` 定义统一数据和服务约定。`school/registry/SchoolRegistry.kt` 是公共代码装配具体学校实现的唯一位置。学校之间不能互相导入。现有教学服务由北邮实现，天科大只注册已有认证和校区能力。
+- 新增学校先实现 `SchoolProvider` 并在注册中心登记。认证策略和实际服务必须匹配，不能将新学校凭据提交给已有学校。校区标识、偏好键和功能声明由学校提供。为新协议单独实现服务与验证，不得只打开能力开关。
+- `SchoolBoundaryTest` 随单元测试检查包路径、跨校引用、资源与能力。保留校区和频道偏好，退出或切校清理身份相关状态。脱敏标签仅供显示。备份 v1 显式指定北邮格式，不推断其他学校的备份归属。
+- `MainActivity` 处理系统入口，`CampusApp` 负责应用根界面，`CampusViewModel` 持有 `SchoolSessionManager`。设置组件、作业与空教室逻辑、扫码图片解码、云端模型与元数据仓库分别维护。
+
 ## 核心模块与职责
 
 - **应用入口与导航动效**：`MainActivity`、`BusinessNavigation`（四独立返回栈主标签：`主页 / 日常 / 功能 / 我的`）、`CampusMotionController`（Campus Motion 2.1 单控制器镜像转场与不透明预测返回）、`PushDrawerMotion`（左上角 80% 宽侧推面板）、`PageScrollMemory`。

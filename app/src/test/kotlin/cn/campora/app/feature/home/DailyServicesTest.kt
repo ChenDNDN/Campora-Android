@@ -1,5 +1,7 @@
 package cn.campora.app.feature.home
 
+import cn.campora.app.school.api.SchoolProviders
+
 import cn.campora.app.school.bupt.busTrips
 import cn.campora.app.school.bupt.formatBusCountdown
 import cn.campora.app.school.bupt.nextBusTrip
@@ -46,13 +48,13 @@ class DailyServicesTest {
     }
 
     @Test fun pointerUsesLessonRowsAndCompressesBreaks() {
-        assertNull(TimetableLayout.pointerRow(479))
-        assertEquals(0f,TimetableLayout.pointerRow(480))
-        assertEquals(1f,TimetableLayout.pointerRow(526))
-        assertEquals(5f,TimetableLayout.pointerRow(750))
-        assertEquals(5f,TimetableLayout.pointerRow(780))
-        assertEquals(14f,TimetableLayout.pointerRow(1255))
-        assertNull(TimetableLayout.pointerRow(1256))
+        assertNull(TimetableLayout.pointerRow(479, SchoolProviders.resolve("bupt").slots))
+        assertEquals(0f,TimetableLayout.pointerRow(480, SchoolProviders.resolve("bupt").slots))
+        assertEquals(1f,TimetableLayout.pointerRow(526, SchoolProviders.resolve("bupt").slots))
+        assertEquals(5f,TimetableLayout.pointerRow(750, SchoolProviders.resolve("bupt").slots))
+        assertEquals(5f,TimetableLayout.pointerRow(780, SchoolProviders.resolve("bupt").slots))
+        assertEquals(14f,TimetableLayout.pointerRow(1255, SchoolProviders.resolve("bupt").slots))
+        assertNull(TimetableLayout.pointerRow(1256, SchoolProviders.resolve("bupt").slots))
     }
 
     @Test fun cameraRestartsSampleWindowAfterHitch() {

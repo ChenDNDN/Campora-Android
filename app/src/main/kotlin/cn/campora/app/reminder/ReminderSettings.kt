@@ -46,18 +46,20 @@ internal object ReminderSyncPolicy {
         data:JSONObject,
         archive:Boolean
     ):ReminderSyncPlanResult {
-        val fromBackup=archive && opt.useArchive
-        val isBupt=business.school.id=="bupt"
-        val hasIdentity=isBupt && business.identity?.schoolId=="bupt"
-        val mobileConnected=hasIdentity &&
+        val fromBackup = archive && opt.useArchive && business.provider.supportsArchive
+        val hasAcademic = business.provider.supportsMobileAcademic
+        val hasAssignments = "assignments" in business.provider.capabilities
+        val hasIdentity = (hasAcademic || hasAssignments) &&
+            business.identity != null && business.identity.schoolId == business.school.id
+        val mobileConnected=hasIdentity && hasAcademic &&
             business.mobile.connected &&
             business.mobile.account==business.identity.studentId
         val mobileBusy=hasIdentity && business.mobile.busy && !mobileConnected
-        val busCampus=if(isBupt && business.campus in setOf("shahe","xitucheng")) business.campus else ""
+        val busCampus=if("bus" in business.provider.capabilities && business.school.campuses.any { it.first == business.campus }) business.campus else ""
         val homeworkAvailable=if(fromBackup) {
             business.provider.supportsMobileAcademic && data.has("assignmentSnapshot")
         } else {
-            !archive && hasIdentity && data.has("assignmentSnapshot")
+            !archive && hasIdentity && hasAssignments && data.has("assignmentSnapshot")
         }
         val scheduleAvailable=if(fromBackup) {
             business.provider.supportsMobileAcademic && data.has("academicSchedule")

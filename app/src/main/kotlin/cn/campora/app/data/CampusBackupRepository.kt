@@ -1,5 +1,7 @@
 package cn.campora.app.data
 
+import cn.campora.app.school.api.SchoolProviders
+
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
@@ -36,6 +38,7 @@ import cn.campora.app.feature.home.DailyDestination
 import cn.campora.app.school.CampusSchools
 import cn.campora.app.school.SchoolIdentity
 
+private val archiveFormat get() = cn.campora.app.school.registry.SchoolRegistry.archiveV1
 private const val CURRENT_BACKUP_APP_ID = "cn.campora.app"
 private const val LIMIT = 2 * 1024 * 1024
 
@@ -74,7 +77,7 @@ object BackupCodec {
         listOf("tasks", "materials", "reservations", "posts", "favorites").forEach { array(data, it, 1000) }
         require(data.isNull("academicSchedule") || data.optJSONObject("academicSchedule") != null)
         data.optJSONObject("academicSchedule")?.let { s ->
-            require(s.text("source") == "bupt-undergraduate" && s.optInt("schemaVersion") == 1)
+            require(s.text("source") == archiveFormat.schedule && s.optInt("schemaVersion") == 1)
             val start = LocalDate.parse(s.getString("termStart")); val total = s.getInt("weeks")
             AcademicLogic.week(start, start, total)
             val seen = mutableSetOf<String>()
@@ -87,7 +90,7 @@ object BackupCodec {
         listOf("examSnapshot" to "exams", "gradeSnapshot" to "grades", "assignmentSnapshot" to "assignments").forEach { (key, kind) ->
             require(data.isNull(key) || data.optJSONObject(key) != null)
             data.optJSONObject(key)?.let { s ->
-                require(s.text("kind") == kind && s.text("source") == if (kind == "assignments") "bupt-ucloud" else "bupt-mobile-$kind")
+                require(s.text("kind") == kind && s.text("source") == archiveFormat.snapshots.getValue(kind))
                 require(s.text("accountLabel").matches(Regex("\\*{4}[A-Za-z0-9]{0,4}")))
                 OffsetDateTime.parse(s.getString("fetchedAt"))
                 if (kind == "grades") array(s, "terms", 40).objects().forEach { array(it, "items", 500) }
@@ -95,7 +98,7 @@ object BackupCodec {
             }
         }
         array(data, "classroomSnapshots", 2).objects().forEach { s ->
-            require(s.text("source") == "bupt-mobile-classrooms" && s.text("kind") == "rooms" && s.text("campus") in setOf("shahe", "xitucheng"))
+            require(s.text("source") == archiveFormat.classrooms && s.text("kind") == "rooms" && s.text("campus") in archiveFormat.campuses)
             LocalDate.parse(s.getString("date")); array(s, "periods", 32).objects().forEach { array(it, "rooms", 3000) }
         }
         return data
@@ -184,7 +187,7 @@ internal object CampusBackupBuilder {
         if ((clean.optJSONArray("courses")?.length() ?: 0) == 0 && clean.text("termStart").isBlank()) {
             return null
         }
-        clean.put("source", "bupt-undergraduate")
+        clean.put("source", archiveFormat.schedule)
         clean.put("schemaVersion", 1)
         return clean
     }
@@ -221,29 +224,15 @@ internal object CampusBackupBuilder {
             val item = raw.optJSONObject(i) ?: continue
             val clean = sanitizeObject(item)
             val campus = clean.text("campus")
-            if (campus !in setOf("shahe", "xitucheng")) continue
+            if (campus !in archiveFormat.campuses) continue
             if (runCatching { LocalDate.parse(clean.text("date")) }.isFailure) continue
             val periods = clean.optJSONArray("periods") ?: continue
             if (periods.length() == 0) continue
             clean.put("kind", "rooms")
-            clean.put("source", "bupt-mobile-classrooms")
+            clean.put("source", archiveFormat.classrooms)
             valid.put(clean)
         }
         return valid.takeIf { it.length() > 0 }
-    }
-
-    private fun storedBackupBelongsToScope(
-        stored: JSONObject,
-        identity: SchoolIdentity?,
-        archive: Boolean
-    ): Boolean {
-        if (identity == null) return true
-        val expectedLabel = maskedAccountLabel(identity.studentId)
-        val labels = listOf("examSnapshot", "gradeSnapshot", "assignmentSnapshot")
-            .mapNotNull { stored.optJSONObject(it)?.text("accountLabel")?.takeIf(String::isNotBlank) }
-        if (labels.any { it != expectedLabel }) return false
-        if (labels.isNotEmpty()) return true
-        return archive
     }
 
     fun hasExportableContent(data: JSONObject): Boolean {
@@ -263,18 +252,18 @@ internal object CampusBackupBuilder {
         archive: Boolean
     ): JSONObject {
         val out = JSONObject()
-        val supportsBuptAcademic = context.ready && context.provider.supportsMobileAcademic && context.school.id == "bupt"
-        val buptIdentity = context.identity?.takeIf { supportsBuptAcademic && it.schoolId == "bupt" }
-        val studentId = buptIdentity?.studentId.orEmpty()
+        val supportsArchive = context.ready && context.provider.supportsMobileAcademic && context.school.id == archiveFormat.schoolId
+        val verifiedIdentity = context.identity?.takeIf { supportsArchive && it.schoolId == archiveFormat.schoolId }
+        // Imported files have no authenticated account identifier. Never infer ownership
+        // from a display label or relabel someone else's archive with the active ID.
+        val studentId = if (archive) "" else verifiedIdentity?.studentId.orEmpty()
 
-        val liveData = if (supportsBuptAcademic && !archive) {
+        val liveData = if (supportsArchive && !archive) {
             val base = CampusBusinessPolicy.data(context, JSONObject(), archive = false)
-            if (buptIdentity != null && context.mobile.account == buptIdentity.studentId && context.mobile.connected) {
-                val roomList = listOfNotNull(
-                    context.mobile.rooms[context.campus],
-                    context.mobile.rooms["shahe"].takeIf { context.campus != "shahe" },
-                    context.mobile.rooms["xitucheng"].takeIf { context.campus != "xitucheng" }
-                ).take(2)
+            if (verifiedIdentity != null && context.mobile.account == verifiedIdentity.studentId && context.mobile.connected) {
+                val roomList = (listOf(context.campus) + archiveFormat.campuses)
+                    .distinct().filter { it in archiveFormat.campuses }
+                    .mapNotNull { context.mobile.rooms[it] }.take(2)
                 if (roomList.isNotEmpty()) base.put("classroomSnapshots", JSONArray(roomList))
             }
             base
@@ -282,7 +271,7 @@ internal object CampusBackupBuilder {
             JSONObject()
         }
 
-        val allowStoredAcademic = supportsBuptAcademic && storedBackupBelongsToScope(storedBackup, buptIdentity, archive)
+        val allowStoredAcademic = supportsArchive && archive
 
         fun pickObject(key: String): JSONObject? {
             val liveObj = liveData.optJSONObject(key)
@@ -299,20 +288,20 @@ internal object CampusBackupBuilder {
             }
         }
         pickObject("examSnapshot")?.let {
-            normalizeLabeledSnapshot("examSnapshot", "exams", "bupt-mobile-exams", "items", it, studentId)
+            normalizeLabeledSnapshot("examSnapshot", "exams", archiveFormat.snapshots.getValue("exams"), "items", it, studentId)
         }?.let { out.put("examSnapshot", it) }
         pickObject("gradeSnapshot")?.let {
-            normalizeLabeledSnapshot("gradeSnapshot", "grades", "bupt-mobile-grades", "terms", it, studentId)
+            normalizeLabeledSnapshot("gradeSnapshot", "grades", archiveFormat.snapshots.getValue("grades"), "terms", it, studentId)
         }?.let { out.put("gradeSnapshot", it) }
         pickObject("assignmentSnapshot")?.let {
-            normalizeLabeledSnapshot("assignmentSnapshot", "assignments", "bupt-ucloud", "items", it, studentId)
+            normalizeLabeledSnapshot("assignmentSnapshot", "assignments", archiveFormat.snapshots.getValue("assignments"), "items", it, studentId)
         }?.let { out.put("assignmentSnapshot", it) }
 
         val rawRooms = liveData.optJSONArray("classroomSnapshots")
             ?: if (allowStoredAcademic) storedBackup.optJSONArray("classroomSnapshots") else null
         rawRooms?.let(::normalizeClassrooms)?.let { out.put("classroomSnapshots", it) }
 
-        if (storedBackupBelongsToScope(storedBackup, context.identity, archive)) {
+        if (allowStoredAcademic) {
             listKeys.forEach { key ->
                 storedBackup.optJSONArray(key)?.takeIf { it.length() > 0 }?.let { arr ->
                     out.put(key, sanitizeArray(arr))
@@ -346,7 +335,11 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")] = value }
     }
 
-    val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    val campus = context.settings.data.map { settings ->
+        val provider = SchoolProviders.resolve(settings[stringPreferencesKey("school")].orEmpty())
+        CampusSchools.selectedCampus(provider.school, settings[stringPreferencesKey(provider.campusKey)].orEmpty())
+            .ifBlank { provider.defaultCampus }
+    }
     internal val designTheme = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
         CampusDesignTheme.fromId(it[stringPreferencesKey("tab_bar_style")] ?: it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")])
     }
@@ -366,11 +359,18 @@ class CampusRepository(private val context: Context) {
 
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     internal val dailyChannels = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
-        DailyChannelPolicy.normalize(it[stringPreferencesKey("daily_channels")])
+        val provider = SchoolProviders.resolve(it[stringPreferencesKey("school")].orEmpty())
+        DailyChannelPolicy.forSchool(it[stringPreferencesKey(provider.channelKey)], provider)
     }
 
-    internal suspend fun setDailyChannels(channels: List<DailyDestination>) {
-        context.settings.edit { it[stringPreferencesKey("daily_channels")] = DailyChannelPolicy.encode(channels) }
+    internal suspend fun setDailyChannels(schoolId: String, channels: List<DailyDestination>) {
+        val provider = SchoolProviders.resolve(schoolId)
+        require(channels.isNotEmpty() && channels.all { it in provider.channels })
+        context.settings.edit { settings ->
+            if (settings[stringPreferencesKey("school")] == schoolId) {
+                settings[stringPreferencesKey(provider.channelKey)] = DailyChannelPolicy.encode(channels)
+            }
+        }
     }
 
     // Synchronous launch flag eliminates cold-start race / DataStore flush delay that flashed Welcome.
@@ -401,14 +401,14 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("theme")] = value }
     }
 
-    suspend fun setCampus(value: String) {
-        context.settings.edit { it[stringPreferencesKey("campus")] = value }
-    }
-
-    internal val tustCampus = context.settings.data.map { it[stringPreferencesKey("campus_tust")] ?: "" }
-    internal suspend fun setTustCampus(value: String) {
-        require(CampusSchools.tust.campuses.any { it.first == value })
-        context.settings.edit { it[stringPreferencesKey("campus_tust")] = value }
+    suspend fun setCampus(schoolId: String, value: String) {
+        val provider = SchoolProviders.resolve(schoolId)
+        require(provider.school.campuses.any { it.first == value })
+        context.settings.edit { settings ->
+            if (settings[stringPreferencesKey("school")] == schoolId) {
+                settings[stringPreferencesKey(provider.campusKey)] = value
+            }
+        }
     }
 
     suspend fun setAppIcon(value: AppIconOption) {
@@ -416,7 +416,7 @@ class CampusRepository(private val context: Context) {
     }
 
     suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
-    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("school/bupt/campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
+    suspend fun reference(asset: String): JSONObject = withContext(Dispatchers.IO) { context.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) } }
     suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val out = java.io.ByteArrayOutputStream()
@@ -448,7 +448,7 @@ class CampusRepository(private val context: Context) {
         }
     }
 
-    suspend fun export(uri: Uri, value: JSONObject = _data.value) = withContext(Dispatchers.IO) {
+    suspend fun export(uri: Uri, value: JSONObject) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val bytes = BackupCodec.encodeValidated(value)
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("无法写入文件")

@@ -1,4 +1,6 @@
-package cn.campora.app.school.bupt
+package cn.campora.app.feature.academic
+
+import cn.campora.app.school.api.*
 
 import cn.campora.app.*
 
@@ -41,7 +43,7 @@ import cn.campora.app.school.*
 }
 
 @Composable internal fun MobileAcademicPage(
-    repo:MobileAcademicRepository,account:String,campus:String,bg:Color,panel:Color,outline:Color,ink:Color,muted:Color,
+    repo:AcademicProvider,account:String,campus:String,bg:Color,panel:Color,outline:Color,ink:Color,muted:Color,
     school:CampusSchool?=null,hideHeader:Boolean=false
 ) {
     val state by repo.state.collectAsStateWithLifecycle()

@@ -1,5 +1,9 @@
 package cn.campora.app.school.bupt
 
+import cn.campora.app.school.TeachingSession
+
+import cn.campora.app.school.api.*
+
 import cn.campora.app.school.PersistedSsoCookie
 import cn.campora.app.school.SchoolIdentity
 import cn.campora.app.school.SchoolSessionExpired
@@ -20,14 +24,14 @@ import kotlin.coroutines.ContinuationInterceptor
 class TeachingSessionAndUcloudBehaviorTest {
 
     private class FakeUcloudGateway(
-        private val coursesHandler: suspend (TeachingSession) -> List<UcloudCourse>,
-        private val assignmentsHandler: suspend (TeachingSession, UcloudCourse) -> List<UcloudAssignment> = { _, _ -> emptyList() },
-        private val detailHandler: suspend (TeachingSession, String) -> UcloudAssignmentDetail = { _, id ->
-            UcloudAssignmentDetail(id = id, content = "detail-$id")
+        private val coursesHandler: suspend (TeachingSession) -> List<LearningCourse>,
+        private val assignmentsHandler: suspend (TeachingSession, LearningCourse) -> List<LearningAssignment> = { _, _ -> emptyList() },
+        private val detailHandler: suspend (TeachingSession, String) -> LearningAssignmentDetail = { _, id ->
+            LearningAssignmentDetail(id = id, content = "detail-$id")
         }
     ) : UcloudApiGateway {
         override suspend fun listCurrentCourses(session: TeachingSession) = coursesHandler(session)
-        override suspend fun listCourseAssignments(session: TeachingSession, course: UcloudCourse) =
+        override suspend fun listCourseAssignments(session: TeachingSession, course: LearningCourse) =
             assignmentsHandler(session, course)
         override suspend fun getAssignmentDetail(session: TeachingSession, assignmentId: String) =
             detailHandler(session, assignmentId)
@@ -35,18 +39,18 @@ class TeachingSessionAndUcloudBehaviorTest {
 
     private class FakeUcloudCacheStore : BuptUcloudCacheStore {
         val log = mutableListOf<String>()
-        var readResult: Triple<String, List<UcloudCourse>, List<UcloudAssignment>>? = null
+        var readResult: Triple<String, List<LearningCourse>, List<LearningAssignment>>? = null
 
         override suspend fun save(
             account: String,
             fetchedAt: String,
-            courses: List<UcloudCourse>,
-            assignments: List<UcloudAssignment>
+            courses: List<LearningCourse>,
+            assignments: List<LearningAssignment>
         ) {
             log.add("save:$account")
         }
 
-        override suspend fun read(expectedAccount: String): Triple<String, List<UcloudCourse>, List<UcloudAssignment>>? {
+        override suspend fun read(expectedAccount: String): Triple<String, List<LearningCourse>, List<LearningAssignment>>? {
             log.add("read:$expectedAccount")
             return readResult
         }
@@ -139,10 +143,10 @@ class TeachingSessionAndUcloudBehaviorTest {
             val api = FakeUcloudGateway(
                 coursesHandler = { session ->
                     if (session.access == "tok_rejected") throw UcloudSessionRejected()
-                    listOf(UcloudCourse("c1", "编译原理", "陈老师"))
+                    listOf(LearningCourse("c1", "编译原理", "陈老师"))
                 },
                 assignmentsHandler = { _, c ->
-                    listOf(UcloudAssignment("a1", c.id, c.name, "词法分析", "2026-12-28 23:59", "99"))
+                    listOf(LearningAssignment("a1", c.id, c.name, "词法分析", "2026-12-28 23:59", "99"))
                 }
             )
             repo = BuptUcloudRepository(null, scope, api, cache, isConfigured = { true })

@@ -1,18 +1,17 @@
 package cn.campora.app.reminder
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.feature.home.CampusBusinessContext
 import cn.campora.app.feature.home.CampusBusinessPolicy
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.school.SchoolIdentity
-import cn.campora.app.school.bupt.BuptUcloudState
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertFalse
 
 class ReminderDecouplingBehaviorTest {
 
@@ -42,14 +41,14 @@ class ReminderDecouplingBehaviorTest {
         """.trimIndent()
     )
 
-    private fun sampleUcloud() = BuptUcloudState(
+    private fun sampleUcloud() = AssignmentState(
         account = identityA.studentId,
         fetchedAt = "2026-12-07T07:00:00+08:00",
-        courses = listOf(UcloudCourse("u1", "算法设计", "王老师")),
+        courses = listOf(LearningCourse("u1", "算法设计", "王老师")),
         assignments = listOf(
-            UcloudAssignment("hw_pending", "u1", "算法设计", "未提交作业", "2026-12-08 23:59", "99"),
-            UcloudAssignment("hw_done", "u1", "算法设计", "已提交作业", "2026-12-08 23:59", "0"),
-            UcloudAssignment("hw_graded", "u1", "算法设计", "已批改作业", "2026-12-08 23:59", "1")
+            LearningAssignment("hw_pending", "u1", "算法设计", "未提交作业", "2026-12-08 23:59", "99"),
+            LearningAssignment("hw_done", "u1", "算法设计", "已提交作业", "2026-12-08 23:59", "0"),
+            LearningAssignment("hw_graded", "u1", "算法设计", "已批改作业", "2026-12-08 23:59", "1")
         )
     )
 
@@ -124,7 +123,7 @@ class ReminderDecouplingBehaviorTest {
 
     @Test
     fun switchingSchoolOrLoggingOutClearsAllIdentityAndBusReminders() {
-        val ucloudData = JSONObject().put("assignmentSnapshot", sampleUcloud().snapshot)
+        val ucloudData = JSONObject().put("assignmentSnapshot", cn.campora.app.school.api.SchoolProviders.resolve("bupt").assignmentSnapshot(sampleUcloud()))
         val opt = ReminderOptions(enabled = true, before = true, exams = true, homework = true, bus = true)
 
         // School logout -> identity == null on BUPT clears course/exam/homework scope (bus still respects BUPT campus)
@@ -145,7 +144,7 @@ class ReminderDecouplingBehaviorTest {
         // Switching to TUST clears everything including busCampus
         val tustBusiness = CampusBusinessContext(
             provider = SchoolProviders.resolve("tust"),
-            campus = "binhai",
+            campus = "tust_binhai",
             identity = SchoolIdentity("tust01", "李四", 1_700_000_000_000L, "tust"),
             qqSignedIn = false,
             schoolSessionLabel = "已验证",
@@ -154,6 +153,8 @@ class ReminderDecouplingBehaviorTest {
         )
         val tustPlan = ReminderSyncPolicy.plan(opt, tustBusiness, ucloudData, archive = false)
         assertEquals("", tustPlan.scope)
+        assertFalse(tustPlan.spec.homeworkAvailable)
+        assertEquals(0, tustPlan.input.length())
         assertEquals("", tustPlan.spec.busCampus)
         assertTrue(ReminderPlan.planEvents(opt, tustPlan.scope, tustPlan.spec, tustPlan.input, emptyList(), baseNow).isEmpty())
     }

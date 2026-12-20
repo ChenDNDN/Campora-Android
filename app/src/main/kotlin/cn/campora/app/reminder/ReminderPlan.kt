@@ -2,7 +2,7 @@ package cn.campora.app.reminder
 
 import cn.campora.app.feature.academic.visibleCourses
 
-import cn.campora.app.school.bupt.busTrips
+import cn.campora.app.school.registry.SchoolRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.*
@@ -122,17 +122,8 @@ internal object ReminderPlan {
             }
         }.filter { retain(it, now, opt) }.distinct().sortedBy { it.start }
     }
-    fun buses(reference:JSONObject,campus:String,day:LocalDate):List<ReminderEvent> {
-        val rows=reference.optJSONObject("busSchedule")?.optJSONArray(campus) ?: return emptyList()
-        val west=campus=="xitucheng"
-        return listOf(day,day.plusDays(1)).flatMap { date ->
-            busTrips(rows,date.dayOfWeek.value).map { (time,_) ->
-                val start=epoch(date,LocalTime.parse(time))
-                ReminderEvent(ReminderKind.BUS,if(west) "西土城路 → 沙河" else "沙河 → 西土城路",
-                    if(west) "教三楼西侧" else "学生活动中心南侧",start,start)
-            }
-        }
-    }
+    fun buses(reference: JSONObject, campus: String, day: LocalDate): List<ReminderEvent> =
+        SchoolRegistry.forCampus(campus)?.buses(reference, campus, day).orEmpty()
 
     fun course(events:List<ReminderEvent>,now:Long,opt:ReminderOptions):CourseCard? {
         val courses=events.filter { it.kind==ReminderKind.COURSE }

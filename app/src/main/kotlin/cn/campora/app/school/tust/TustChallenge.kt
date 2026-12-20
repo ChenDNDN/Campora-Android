@@ -5,7 +5,7 @@ import cn.campora.app.*
 import org.jsoup.Jsoup
 
 /** Current method only: never choose an unadvertised alternative or skip MFA. */
-internal enum class TustMethod(val type:String,val label:String,val channel:String?) {
+internal enum class TustMethod(val type:String,override val label:String,val channel:String?) : cn.campora.app.school.api.VerificationMethod {
     SMS("3","短信验证码","reAuthDynamicCodeType"),
     WECHAT("4","企业微信验证码","reAuthWChatDynamicCodeType"),
     CPDAILY("5","今日校园验证码","reAuthCpdailyDynamicCodeType"),
@@ -13,7 +13,9 @@ internal enum class TustMethod(val type:String,val label:String,val channel:Stri
     EMAIL("11","邮箱验证码","reAuthEmailDynamicCodeType"),
     DINGTALK("12","钉钉验证码","reAuthDingTalkDynamicCodeType"),
     WELINK("13","WeLink 验证码","reAuthWeLinkDynamicCodeType");
-    fun validCode(code:String)=if(this==OTP) code.matches(Regex("[0-9]{6}"))
+    override val numericOtp get() = this == OTP
+    override val canRequestCode get() = channel != null
+    override fun validCode(code:String)=if(this==OTP) code.matches(Regex("[0-9]{6}"))
         else code.matches(Regex("[A-Za-z0-9]{4,12}"))
 }
 internal data class TustChallenge(val method:TustMethod,val userId:String)

@@ -559,125 +559,49 @@ internal class QqAccountRepository(
         }
     }
 
-    fun updateNickname(nickname:String,onDone:(Boolean)->Unit={}) {
-        val current=session ?: return
-        if(_state.value.busy || _state.value.cloudBusy) return
-        val clean=nickname.trim()
-        if(clean.isEmpty() || clean.length>64) { message("昵称不能为空且不超过 64 个字符"); onDone(false); return }
-        val opGen=sessionGeneration
-        _state.value=_state.value.copy(cloudBusy=true,message="正在更新昵称")
-        cloudSyncJob?.cancel()
-        cloudSyncJob=scope.launch {
-            val res=ensureCloudToken(current,opGen).fold(
-                onSuccess={ cloudClient.updateNickname(it,clean) },
-                onFailure={ Result.failure(it) }
-            )
-            val latest=currentActiveSession(opGen,current) ?: return@launch
-            res.onSuccess { user ->
-                val updated=latest.withCloudUser(user)
-                val saved=persistForGeneration(opGen,updated,latest)
-                if(!isActiveSession(opGen,latest)) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    onDone(false)
-                    return@launch
-                }
-                session=updated
-                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="已更新昵称")
-                onDone(true)
-            }.onFailure { err ->
-                if(err is CancellationException) throw err
-                if(!isActiveSession(opGen,current)) return@launch
-                _state.value=_state.value.copy(
-                    cloudBusy=false,
-                    message=CamporaCloudCodec.friendlyError(err,"更新昵称失败，请稍后重试")
-                )
-                onDone(false)
-            }
+    fun updateNickname(nickname: String, onDone: (Boolean) -> Unit = {}) {
+        if (session == null || _state.value.busy || _state.value.cloudBusy) return
+        val clean = nickname.trim()
+        if (clean.isEmpty() || clean.length > 64) {
+            message("昵称不能为空且不超过 64 个字符")
+            onDone(false)
+            return
+        }
+        editProfile("正在更新昵称", "已更新昵称", "更新昵称失败，请稍后重试", onDone) {
+            cloudClient.updateNickname(it, clean)
         }
     }
 
-    fun uploadAvatar(imageBase64:String,onDone:(Boolean)->Unit={}) {
-        val current=session ?: return
-        if(_state.value.busy || _state.value.cloudBusy) return
-        val opGen=sessionGeneration
-        _state.value=_state.value.copy(cloudBusy=true,message="正在上传头像")
-        cloudSyncJob?.cancel()
-        cloudSyncJob=scope.launch {
-            val res=ensureCloudToken(current,opGen).fold(
-                onSuccess={ cloudClient.uploadAvatar(it,imageBase64) },
-                onFailure={ Result.failure(it) }
-            )
-            val latest=currentActiveSession(opGen,current) ?: return@launch
-            res.onSuccess { user ->
-                val updated=latest.withCloudUser(user)
-                val saved=persistForGeneration(opGen,updated,latest)
-                if(!isActiveSession(opGen,latest)) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    onDone(false)
-                    return@launch
-                }
-                session=updated
-                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="头像已更新")
-                onDone(true)
-            }.onFailure { err ->
-                if(err is CancellationException) throw err
-                if(!isActiveSession(opGen,current)) return@launch
-                _state.value=_state.value.copy(
-                    cloudBusy=false,
-                    message=CamporaCloudCodec.friendlyError(err,"上传头像失败，请稍后重试")
-                )
-                onDone(false)
-            }
+    fun uploadAvatar(imageBase64: String, onDone: (Boolean) -> Unit = {}) =
+        editProfile("正在上传头像", "头像已更新", "上传头像失败，请稍后重试", onDone) {
+            cloudClient.uploadAvatar(it, imageBase64)
         }
-    }
 
-    fun clearAvatar(onDone:(Boolean)->Unit={}) {
-        val current=session ?: return
-        if(_state.value.busy || _state.value.cloudBusy) return
-        val opGen=sessionGeneration
-        _state.value=_state.value.copy(cloudBusy=true,message="正在清除头像")
-        cloudSyncJob?.cancel()
-        cloudSyncJob=scope.launch {
-            val res=ensureCloudToken(current,opGen).fold(
-                onSuccess={ cloudClient.deleteAvatar(it) },
-                onFailure={ Result.failure(it) }
-            )
-            val latest=currentActiveSession(opGen,current) ?: return@launch
-            res.onSuccess { user ->
-                val updated=latest.withCloudUser(user)
-                val saved=persistForGeneration(opGen,updated,latest)
-                if(!isActiveSession(opGen,latest)) return@launch
-                if(!saved) {
-                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
-                    onDone(false)
-                    return@launch
-                }
-                session=updated
-                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="已清除头像")
-                onDone(true)
-            }.onFailure { err ->
-                if(err is CancellationException) throw err
-                if(!isActiveSession(opGen,current)) return@launch
-                _state.value=_state.value.copy(
-                    cloudBusy=false,
-                    message=CamporaCloudCodec.friendlyError(err,"清除头像失败，请稍后重试")
-                )
-                onDone(false)
-            }
+    fun clearAvatar(onDone: (Boolean) -> Unit = {}) =
+        editProfile("正在清除头像", "已清除头像", "清除头像失败，请稍后重试", onDone) {
+            cloudClient.deleteAvatar(it)
         }
-    }
 
-    fun restoreQqAvatar(onDone:(Boolean)->Unit={}) {
+    fun restoreQqAvatar(onDone: (Boolean) -> Unit = {}) =
+        editProfile("正在恢复 QQ 高清头像", "已恢复 QQ 高清头像", "恢复 QQ 头像失败，请稍后重试", onDone) {
+            cloudClient.restoreQqAvatar(it)
+        }
+
+    private fun editProfile(
+        pending: String,
+        success: String,
+        failure: String,
+        onDone: (Boolean) -> Unit,
+        update: suspend (String) -> Result<CamporaCloudUser>
+    ) {
         val current=session ?: return
         if(_state.value.busy || _state.value.cloudBusy) return
         val opGen=sessionGeneration
-        _state.value=_state.value.copy(cloudBusy=true,message="正在恢复 QQ 高清头像")
+        _state.value=_state.value.copy(cloudBusy=true,message=pending)
         cloudSyncJob?.cancel()
         cloudSyncJob=scope.launch {
             val res=ensureCloudToken(current,opGen).fold(
-                onSuccess={ cloudClient.restoreQqAvatar(it) },
+                onSuccess={ update(it) },
                 onFailure={ Result.failure(it) }
             )
             val latest=currentActiveSession(opGen,current) ?: return@launch
@@ -691,14 +615,14 @@ internal class QqAccountRepository(
                     return@launch
                 }
                 session=updated
-                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="已恢复 QQ 高清头像")
+                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message=success)
                 onDone(true)
             }.onFailure { err ->
                 if(err is CancellationException) throw err
                 if(!isActiveSession(opGen,current)) return@launch
                 _state.value=_state.value.copy(
                     cloudBusy=false,
-                    message=CamporaCloudCodec.friendlyError(err,"恢复 QQ 头像失败，请稍后重试")
+                    message=CamporaCloudCodec.friendlyError(err,failure)
                 )
                 onDone(false)
             }

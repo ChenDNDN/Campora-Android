@@ -1,15 +1,13 @@
 package cn.campora.app.data
 
+import cn.campora.app.school.api.*
+
 import cn.campora.app.feature.home.CampusBusinessContext
-import cn.campora.app.feature.home.SchoolProviders
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.school.CampusSchools
 import cn.campora.app.school.SchoolIdentity
 import cn.campora.app.school.bupt.BuptUcloudClient
-import cn.campora.app.school.bupt.BuptUcloudState
 import cn.campora.app.school.bupt.MobileAcademicModels
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -81,12 +79,12 @@ class BackupExportBehaviorTest {
             JSONObject().put("nodeName", "第1节").put("classrooms", "S1-101,S1-102"),
             "shahe"
         )
-        val ucloudState = BuptUcloudState(
+        val ucloudState = AssignmentState(
             account = identity.studentId,
             fetchedAt = "2026-12-17T10:00:00+08:00",
-            courses = listOf(UcloudCourse("c1", "计算机网络", "张老师")),
+            courses = listOf(LearningCourse("c1", "计算机网络", "张老师")),
             assignments = listOf(
-                UcloudAssignment("hw1", "c1", "计算机网络", "实验一", "2026-12-25 23:59", "99")
+                LearningAssignment("hw1", "c1", "计算机网络", "实验一", "2026-12-25 23:59", "99")
             )
         )
         val mobile = MobileAcademicState(
@@ -171,7 +169,7 @@ class BackupExportBehaviorTest {
         // Switching school to TUST must NOT export BUPT backup
         val tustContext = CampusBusinessContext(
             provider = SchoolProviders.resolve("tust"),
-            campus = CampusSchools.selectedCampus(CampusSchools.tust, "binhai"),
+            campus = CampusSchools.selectedCampus(CampusSchools.resolve("tust"), "tust_binhai"),
             identity = SchoolIdentity("tust01", "赵六", 1_700_000_000_000L, "tust"),
             qqSignedIn = false,
             schoolSessionLabel = "已验证",
@@ -181,14 +179,21 @@ class BackupExportBehaviorTest {
         val leakCheckTust = CampusBackupBuilder.build(tustContext, storedA, archive = false)
         assertFalse(CampusBackupBuilder.hasExportableContent(leakCheckTust))
 
-        // Same Student A (2023111111) CAN re-export matching offline backup
-        val studentAContext = studentBContext.copy(
-            identity = SchoolIdentity("2023111111", "张三", 1_700_000_000_000L, "bupt"),
-            mobile = MobileAcademicState(account = "2023111111")
+        // Masked labels are display-only, including when the two suffixes match.
+        val sameSuffix = studentBContext.copy(
+            identity = SchoolIdentity("2024111111", "同尾号", 1L, "bupt"),
+            mobile = MobileAcademicState(account = "2024111111")
         )
-        val ownExport = CampusBackupBuilder.build(studentAContext, storedA, archive = false)
-        assertTrue(CampusBackupBuilder.hasExportableContent(ownExport))
-        BackupCodec.decode(BackupCodec.encodeValidated(ownExport))
+        for (context in listOf(sameSuffix, sameSuffix.copy(identity = null))) {
+            val online = CampusBackupBuilder.build(context, storedA, archive = false)
+            assertFalse(CampusBackupBuilder.hasExportableContent(online))
+        }
+        val archive = CampusBackupBuilder.build(studentBContext, storedA, archive = true)
+        assertEquals("****1111", archive.getJSONObject("examSnapshot").getString("accountLabel"))
+        BackupCodec.decode(BackupCodec.encodeValidated(archive))
+        assertFalse(CampusBackupBuilder.hasExportableContent(
+            CampusBackupBuilder.build(tustContext, storedA, archive = true)
+        ))
     }
 
     @Test

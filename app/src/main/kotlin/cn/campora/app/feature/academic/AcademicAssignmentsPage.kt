@@ -1,5 +1,7 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.school.api.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,13 +30,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,9 +60,6 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
-import cn.campora.app.design.CampusButton
-import cn.campora.app.design.CampusButtonStyle
-import cn.campora.app.design.CampusClock
 import cn.campora.app.design.CampusHintNote
 import cn.campora.app.design.CampusOverflowMenu
 import cn.campora.app.design.CampusPalette
@@ -77,79 +73,10 @@ import cn.campora.app.design.SettingsGlyphs
 import cn.campora.app.design.campusClickable
 import cn.campora.app.design.rememberCampusMinuteClock
 import cn.campora.app.design.rememberCampusPressSource
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 import cn.campora.app.feature.account.CampusDanger
 import cn.campora.app.feature.home.Page
 import cn.campora.app.motion.CampusAnimatedMorphIcon
 import cn.campora.app.motion.CampusMorphPair
-import cn.campora.app.school.bupt.BuptUcloudClient
-import cn.campora.app.school.bupt.BuptUcloudState
-import cn.campora.app.school.bupt.UcloudAssignment
-import cn.campora.app.school.bupt.UcloudCourse
-import cn.campora.app.school.bupt.UcloudResource
-
-internal object AcademicAssignmentsLogic {
-    fun courseOptions(ucloudCourses: List<UcloudCourse>, rows: List<JSONObject>): List<String> {
-        val fromUcloud = ucloudCourses.map { it.name.trim() }.filter { it.isNotBlank() }
-        val fromItems = rows.map { it.text("course").trim() }.filter { it.isNotBlank() }
-        return (fromUcloud + fromItems).distinct()
-    }
-
-    fun filterRows(rows: List<JSONObject>, statusFilter: String, selectedCourse: String): List<JSONObject> =
-        rows.filter { row ->
-            AcademicLogic.assignmentMatches(row.text("status"), statusFilter) &&
-                (selectedCourse.isBlank() || row.text("course") == selectedCourse)
-        }
-
-    fun statusMeta(rawStatus: String): Pair<String, Boolean> = when (rawStatus.trim()) {
-        "99", "" -> "未提交" to true
-        "2" -> "已驳回" to true
-        "0" -> "已提交" to false
-        "1" -> "已批改" to false
-        else -> "状态未提供" to false
-    }
-
-    private val dueDateRegex = Regex("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})(?:[T\\s]+(\\d{1,2}):(\\d{2}))?")
-
-    fun parseDueDateTime(raw: String): LocalDateTime? {
-        val m = dueDateRegex.find(raw.trim()) ?: return null
-        val y = m.groupValues[1].toIntOrNull() ?: return null
-        val mo = m.groupValues[2].toIntOrNull() ?: return null
-        val d = m.groupValues[3].toIntOrNull() ?: return null
-        val hh = m.groupValues[4].toIntOrNull() ?: 23
-        val mm = m.groupValues[5].toIntOrNull() ?: 59
-        return runCatching { LocalDateTime.of(LocalDate.of(y, mo, d), LocalTime.of(hh.coerceIn(0, 23), mm.coerceIn(0, 59))) }.getOrNull()
-    }
-
-    /** Picks the most actionable pending assignment: soonest upcoming, else latest overdue, else undated. */
-    fun nearestPending(
-        rows: List<JSONObject>,
-        now: LocalDateTime = CampusClock.now().toLocalDateTime()
-    ): Pair<JSONObject, Boolean>? {
-        val pending = rows.filter { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
-        if (pending.isEmpty()) return null
-        val dated = pending.mapNotNull { row -> parseDueDateTime(row.text("due"))?.let { row to it } }
-        val upcoming = dated.filter { !it.second.isBefore(now) }.minByOrNull { it.second }
-        if (upcoming != null) return upcoming.first to false
-        val overdue = dated.filter { it.second.isBefore(now) }.maxByOrNull { it.second }
-        if (overdue != null) return overdue.first to true
-        return pending.first() to false
-    }
-
-    fun mergeResources(
-        detailLinks: List<UcloudResource>,
-        detailNames: List<String>,
-        item: UcloudAssignment?
-    ): List<UcloudResource> {
-        if (detailLinks.isNotEmpty()) return detailLinks
-        if (detailNames.isNotEmpty()) return detailNames.map { UcloudResource("", it) }
-        if (item == null) return emptyList()
-        if (item.resourceLinks.isNotEmpty()) return item.resourceLinks
-        return item.resources.map { UcloudResource("", it) }
-    }
-}
 
 @Composable private fun AssignmentMetaLine(icon: ImageVector, text: String, muted: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,7 +184,7 @@ internal object AcademicAssignmentsLogic {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AcademicAssignmentsPage(
     data: JSONObject,
-    ucloud: BuptUcloudState?,
+    ucloud: AssignmentState?,
     open: (String) -> Unit,
     onSyncUcloud: () -> Unit = {},
     onLoadDetail: (String) -> Unit = {},
@@ -276,6 +203,7 @@ internal object AcademicAssignmentsLogic {
     val now by rememberCampusMinuteClock()
     val nowLocal = now.toLocalDateTime()
 
+    val provider = cn.campora.app.feature.home.LocalSchoolProvider.current
     val snapshot = data.optJSONObject("assignmentSnapshot")
     val allRows = snapshot?.optJSONArray("items").objects()
     var filterMode by rememberSaveable { mutableStateOf("pending") }
@@ -455,7 +383,7 @@ internal object AcademicAssignmentsLogic {
                         var expanded by rememberSaveable(itemId.ifBlank { "$idx-$courseName" }) { mutableStateOf(false) }
                         val liveDetail = if (itemId.isNotBlank()) ucloud?.details?.get(itemId) else null
                         val loadingDetail = itemId.isNotBlank() && ucloud?.loadingDetailIds?.contains(itemId) == true
-                        val parsedItem = remember(row) { UcloudAssignment.fromSnapshotItem(row) }
+                        val parsedItem = remember(row) { LearningAssignment.fromSnapshotItem(row) }
                         val resourceList = AcademicAssignmentsLogic.mergeResources(
                             liveDetail?.resourceLinks.orEmpty(),
                             liveDetail?.resources.orEmpty(),
@@ -571,8 +499,8 @@ internal object AcademicAssignmentsLogic {
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             resourceList.forEach { res ->
-                                                val downloadUrl = remember(res.id) {
-                                                    if (res.id.isNotBlank()) BuptUcloudClient.resourceDownloadUrl(res.id) else ""
+                                                val downloadUrl = remember(res.id, provider, ucloud != null) {
+                                                    if (ucloud != null && res.id.isNotBlank()) provider.attachmentUrl(res.id) else ""
                                                 }
                                                 Row(
                                                     Modifier.clip(RoundedCornerShape(12.dp))
@@ -623,7 +551,7 @@ internal object AcademicAssignmentsLogic {
         item(key = "assignments-footer") {
             val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
             val meta = listOfNotNull(
-                if (ucloud != null) "北邮教学云" else "离线备份作业",
+                if (ucloud != null) "教学云" else "离线备份作业",
                 if (ucloud != null && ucloud.courses.isNotEmpty()) "${ucloud.courses.size} 门课程" else null,
                 "获取时间：$fetched"
             ).joinToString(" · ")

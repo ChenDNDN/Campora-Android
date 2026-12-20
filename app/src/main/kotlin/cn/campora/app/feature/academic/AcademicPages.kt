@@ -1,5 +1,7 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.school.api.*
+
 import android.net.Uri
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
@@ -91,9 +93,6 @@ import cn.campora.app.feature.home.PanelDivider
 import cn.campora.app.feature.home.campusName
 import cn.campora.app.feature.home.today
 import cn.campora.app.navigation.BusinessNavigation
-import cn.campora.app.school.bupt.MobileAcademicRepository
-import cn.campora.app.school.bupt.MobileAcademicState
-import cn.campora.app.school.bupt.MobileQuery
 
 private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 
@@ -521,7 +520,7 @@ internal fun academicTermLabel(term: String, currentTermHint: String = ""): Stri
 @Composable internal fun Grades(
     data: JSONObject,
     mobile: MobileAcademicState,
-    repo: MobileAcademicRepository,
+    repo: AcademicProvider,
     campus: String,
     open: (String) -> Unit
 ) {

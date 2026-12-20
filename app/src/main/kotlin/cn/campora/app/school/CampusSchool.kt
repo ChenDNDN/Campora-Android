@@ -1,5 +1,9 @@
 package cn.campora.app.school
 
+import cn.campora.app.school.registry.SchoolRegistry
+
+internal enum class SchoolAuthMode { UNAVAILABLE, SINGLE_SIGN_ON, CHALLENGE }
+
 internal data class CampusSchool(val id:String,val name:String,val teachingCloudUrl:String,
     val campuses:List<Pair<String,String>> = emptyList(),
     val firstPinyin:String="",val firstStrokes:Int=0) {
@@ -7,13 +11,9 @@ internal data class CampusSchool(val id:String,val name:String,val teachingCloud
 }
 internal object CampusSchools {
     val none=CampusSchool("none","未选择","")
-    val bupt=CampusSchool("bupt","北京邮电大学","https://ucloud.bupt.edu.cn/",
-        listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"),"bei",5)
-    val tust=CampusSchool("tust","天津科技大学","",
-        listOf("tust_binhai" to "滨海校区","tust_hexi" to "河西校区"),"tian",4)
     fun sorted(schools:List<CampusSchool>)=schools.sortedWith(compareBy<CampusSchool>(
         {it.initial},{it.firstPinyin},{it.firstStrokes},{it.name}))
-    val supported=sorted(listOf(bupt,tust))
+    val supported=sorted(SchoolRegistry.providers.map { it.school })
     val groups=supported.groupBy { it.initial }.toSortedMap()
     fun find(id:String):CampusSchool?=if(id==none.id) none else supported.firstOrNull { it.id==id }
     fun resolve(id:String):CampusSchool=find(id)?:none

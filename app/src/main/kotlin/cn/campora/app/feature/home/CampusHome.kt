@@ -1,5 +1,7 @@
 package cn.campora.app.feature.home
 
+import cn.campora.app.school.api.ServiceKind
+
 import android.net.Uri
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -125,14 +127,14 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     val date = now.toLocalDate()
     val nowTime = now.toLocalTime()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val bupt = school.id == "bupt"
+    val supportsAcademic = context.provider.supportsMobileAcademic
     val showDashboard = context.provider.supportsMobileAcademic && (archive || context.stage == CampusStage.ACADEMIC_CONNECTED)
     val schedule = if (showDashboard) data.optJSONObject("academicSchedule") else null
     val week = dashboardWeek(schedule, date)
     val courses = remember(data, schedule, date) { dashboardLessons(data, schedule, date) }
     val tomorrow = remember(data, schedule, date) { dashboardLessons(data, schedule, date.plusDays(1)) }
     val feature = HomeDashboardLogic.featured(courses, tomorrow, now)
-    val assignments = if (archive || (bupt && context.identity != null)) data.optJSONObject("assignmentSnapshot") else null
+    val assignments = if (archive || (supportsAcademic && context.identity != null)) data.optJSONObject("assignmentSnapshot") else null
     val pending = remember(assignments) {
         assignments?.optJSONArray("items").objects().count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
     }
@@ -226,20 +228,20 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                 }
             } else {
                 val title = when {
-                    schedule == null && bupt -> "连接教务，查看课程"
+                    schedule == null && supportsAcademic -> "连接教务，查看课程"
                     schedule == null -> "暂未获取本校课表"
                     week == null -> "当前不在已获取学期内"
                     courses.isEmpty() -> "今日无课程"
                     else -> "今日课程已结束"
                 }
                 val detail = when {
-                    schedule == null && bupt -> "完成学校认证并连接教务即可查看课表"
+                    schedule == null && supportsAcademic -> "完成学校认证并连接教务即可查看课表"
                     schedule == null -> "前往学校管理进行设置"
                     week == null -> "查看已获取学期的完整课表"
                     tomorrow.isNotEmpty() -> "明日第一节课  ${tomorrow.first().start.format(homeTimeFormat)} · ${tomorrow.first().name}"
                     else -> "查看完整课表"
                 }
-                HomeSurface(itemMod, onClick = { go(if (schedule != null) "schedule" else if (bupt) "my/academic" else "my/school") }) {
+                HomeSurface(itemMod, onClick = { go(if (schedule != null) "schedule" else if (supportsAcademic) "my/academic" else "my/school") }) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HomeCardTitle("课程表", SettingsGlyphs.clock)
                         Text(title, style = CampusTypography.coreValue)
@@ -260,7 +262,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         when {
                             assignments?.optBoolean("mobileLive") == true -> "已同步"
                             assignments != null -> "离线备份"
-                            bupt && context.identity != null -> "前往同步"
+                            supportsAcademic && context.identity != null -> "前往同步"
                             else -> "认证后查看"
                         },
                         { go("assignments") }
@@ -288,7 +290,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
             Column(Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HomeSection("校园服务", "全部") { go("services") }
                 HomeSurface {
-                    if (bupt) {
+                    if (supportsAcademic) {
                         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
                             val columns = if (maxWidth < 56.dp + with(LocalDensity.current) { CampusTypography.badge.fontSize.toDp() * 16 }) 2 else 4
                             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns) {

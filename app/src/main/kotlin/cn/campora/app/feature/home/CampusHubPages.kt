@@ -110,11 +110,11 @@ import cn.campora.app.navigation.BusinessNavigation
             CampusListGroup {
                 group.entries.forEachIndexed { index, entry ->
                     if (index > 0) CampusDivider()
-                    val opensInAppWeb = entry.route == "official_cloud" && context.school.id == "bupt" && context.identity != null
+                    val opensInAppWeb = entry.route == "official_cloud" && context.provider.webRoutes.isNotEmpty() && context.identity != null
                     CampusListRow(
                         icon = destinationGlyph(entry.route),
                         title = entry.title,
-                        trailing = if (entry.url != null && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
+                        trailing = if (entry.external && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
                         onClick = { go(entry.route) }
                     )
                 }
@@ -122,7 +122,7 @@ import cn.campora.app.navigation.BusinessNavigation
         }
     }
 
-    if (context.ready && context.provider.supportsMobileAcademic && !archive) {
+    if (context.ready && context.provider.supportsArchive && !archive) {
         item(key = "more-archive-entry") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -193,18 +193,18 @@ import cn.campora.app.navigation.BusinessNavigation
 @Composable internal fun BusinessCategory(
     group: BusinessGroup,
     go: (String) -> Unit,
-    buptAuthenticated: Boolean = false
+    webAuthenticated: Boolean = false
 ) = Page {
     item { Heading(group.title) }
     item {
         CampusListGroup {
             group.entries.forEachIndexed { i, d ->
                 if (i > 0) CampusDivider()
-                val opensInAppWeb = d.route == "official_cloud" && buptAuthenticated
+                val opensInAppWeb = d.route == "official_cloud" && webAuthenticated
                 CampusListRow(
                     icon = destinationGlyph(d.route),
                     title = d.title,
-                    trailing = if (d.url != null && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
+                    trailing = if (d.external && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
                     onClick = { go(d.route) }
                 )
             }
@@ -216,16 +216,16 @@ import cn.campora.app.navigation.BusinessNavigation
     ref: JSONObject,
     open: (String) -> Unit,
     go: (String) -> Unit = {},
-    buptAuthenticated: Boolean = false
+    webAuthenticated: Boolean = false
 ) = Page {
     item {
         Heading("校园通知", "内置参考通知，非实时列表")
         Spacer(Modifier.height(10.dp))
-        if (buptAuthenticated) {
-            CampusButton(text = "免密查看北邮官方通知") { go("bupt_web/notices") }
+        if (webAuthenticated) {
+            CampusButton(text = "免密查看学校官方通知") { go("school_web/notices") }
             Spacer(Modifier.height(8.dp))
         }
-        External(cn.campora.app.school.bupt.BuptWebSessionBridge.OFFICIAL_NOTICES_URL, "浏览器打开官方通知", open)
+        External(LocalSchoolProvider.current.noticesUrl, "浏览器打开官方通知", open)
     }
     val notices = ref.optJSONArray("notices").objects()
     if (notices.isEmpty()) item { Text("没有内置参考通知", color = MaterialTheme.colorScheme.onSurfaceVariant) }

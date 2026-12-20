@@ -1,0 +1,71 @@
+package cn.campora.app.feature.academic
+
+import cn.campora.app.school.api.*
+
+import org.json.JSONObject
+import cn.campora.app.data.text
+import cn.campora.app.design.CampusClock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+internal object AcademicAssignmentsLogic {
+    fun courseOptions(ucloudCourses: List<LearningCourse>, rows: List<JSONObject>): List<String> {
+        val fromUcloud = ucloudCourses.map { it.name.trim() }.filter { it.isNotBlank() }
+        val fromItems = rows.map { it.text("course").trim() }.filter { it.isNotBlank() }
+        return (fromUcloud + fromItems).distinct()
+    }
+
+    fun filterRows(rows: List<JSONObject>, statusFilter: String, selectedCourse: String): List<JSONObject> =
+        rows.filter { row ->
+            AcademicLogic.assignmentMatches(row.text("status"), statusFilter) &&
+                (selectedCourse.isBlank() || row.text("course") == selectedCourse)
+        }
+
+    fun statusMeta(rawStatus: String): Pair<String, Boolean> = when (rawStatus.trim()) {
+        "99", "" -> "未提交" to true
+        "2" -> "已驳回" to true
+        "0" -> "已提交" to false
+        "1" -> "已批改" to false
+        else -> "状态未提供" to false
+    }
+
+    private val dueDateRegex = Regex("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})(?:[T\\s]+(\\d{1,2}):(\\d{2}))?")
+
+    fun parseDueDateTime(raw: String): LocalDateTime? {
+        val m = dueDateRegex.find(raw.trim()) ?: return null
+        val y = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        val d = m.groupValues[3].toIntOrNull() ?: return null
+        val hh = m.groupValues[4].toIntOrNull() ?: 23
+        val mm = m.groupValues[5].toIntOrNull() ?: 59
+        return runCatching { LocalDateTime.of(LocalDate.of(y, mo, d), LocalTime.of(hh.coerceIn(0, 23), mm.coerceIn(0, 59))) }.getOrNull()
+    }
+
+    /** Picks the most actionable pending assignment: soonest upcoming, else latest overdue, else undated. */
+    fun nearestPending(
+        rows: List<JSONObject>,
+        now: LocalDateTime = CampusClock.now().toLocalDateTime()
+    ): Pair<JSONObject, Boolean>? {
+        val pending = rows.filter { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
+        if (pending.isEmpty()) return null
+        val dated = pending.mapNotNull { row -> parseDueDateTime(row.text("due"))?.let { row to it } }
+        val upcoming = dated.filter { !it.second.isBefore(now) }.minByOrNull { it.second }
+        if (upcoming != null) return upcoming.first to false
+        val overdue = dated.filter { it.second.isBefore(now) }.maxByOrNull { it.second }
+        if (overdue != null) return overdue.first to true
+        return pending.first() to false
+    }
+
+    fun mergeResources(
+        detailLinks: List<LearningResource>,
+        detailNames: List<String>,
+        item: LearningAssignment?
+    ): List<LearningResource> {
+        if (detailLinks.isNotEmpty()) return detailLinks
+        if (detailNames.isNotEmpty()) return detailNames.map { LearningResource("", it) }
+        if (item == null) return emptyList()
+        if (item.resourceLinks.isNotEmpty()) return item.resourceLinks
+        return item.resources.map { LearningResource("", it) }
+    }
+}

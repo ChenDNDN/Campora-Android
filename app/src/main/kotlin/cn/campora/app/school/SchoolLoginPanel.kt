@@ -44,7 +44,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.campora.app.school.tust.TustMethod
+import cn.campora.app.school.api.VerificationMethod
+import cn.campora.app.school.api.SchoolProviders
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 
@@ -76,12 +77,12 @@ internal class SchoolLoginDraft {
     val rememberPassword=mutableStateOf(false)
 }
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
-    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,draft:SchoolLoginDraft,hideHeader:Boolean=false) {
+    bg:Color,outline:Color,ink:Color,muted:Color,challengePending:Boolean=false,verificationMethod:VerificationMethod?=null,draft:SchoolLoginDraft,hideHeader:Boolean=false) {
     var account by draft.account
     var password by draft.password
     var smsCode by draft.smsCode
     var rememberPassword by draft.rememberPassword
-    val smsStep=school.id=="tust" && tustSms
+    val smsStep=SchoolProviders.resolve(school.id).auth == SchoolAuthMode.CHALLENGE && challengePending
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
@@ -115,28 +116,28 @@ internal class SchoolLoginDraft {
             authFailed = false
         }
     }
-    val canSubmit=!busy && !succeeded && !authFailed && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
+    val canSubmit=!busy && !succeeded && !authFailed && if(smsStep) verificationMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
-        if(smsStep) { vm.submitTustSms(smsCode);smsCode="" }
-        else { vm.submitSchoolLogin(account,password,rememberPassword=school.id=="bupt" && rememberPassword);password="" }
+        if(smsStep) { vm.schools.submitChallengeSms(smsCode);smsCode="" }
+        else { vm.schools.submitSchoolLogin(account,password,rememberPassword=SchoolProviders.resolve(school.id).auth == SchoolAuthMode.SINGLE_SIGN_ON && rememberPassword);password="" }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
         SchoolIdentityHeader(school,fill,ink,invisible=hideHeader)
         if(smsStep) {
-            val otp=tustMethod==TustMethod.OTP
-            val methodLabel=tustMethod?.label?:"验证码"
+            val otp=verificationMethod?.numericOtp == true
+            val methodLabel=verificationMethod?.label?:"验证码"
             Text("学校要求二次认证，请输入"+methodLabel+"。验证通过后，应用将自动请求信任本设备。",color=muted,fontSize=14.sp)
             OutlinedTextField(smsCode,{smsCode=it.filter { c -> if(otp) c in '0'..'9' else c.isLetterOrDigit() }.take(if(otp) 6 else 12)},singleLine=true,
                 enabled=!busy,modifier=Modifier.fillMaxWidth().settingsRowHeight(),
                 label={Text(methodLabel)},shape=RoundedCornerShape(50),
                 keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
-            if(tustMethod?.channel!=null) {
+            if(verificationMethod?.canRequestCode == true) {
                 OutlinedButton(
                     interactionSource=rememberCampusPressSource(),
-                    onClick={vm.sendTustSms()},
+                    onClick={vm.schools.sendChallengeSms()},
                     enabled=!busy,
                     modifier=Modifier.campusPrimaryButtonSize(),
                     shape=RoundedCornerShape(50),
@@ -146,11 +147,11 @@ internal class SchoolLoginDraft {
                 }
             }
             if(status.startsWith("验证码已发送")) Text(status,color=muted,fontSize=13.sp)
-            TextButton(interactionSource=rememberCampusPressSource(),onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
+            TextButton(interactionSource=rememberCampusPressSource(),onClick={vm.schools.cancelChallenge()},enabled=!busy) { Text("返回账号登录") }
         } else {
             SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
-            if(school.id=="bupt") {
+            if(SchoolProviders.resolve(school.id).auth == SchoolAuthMode.SINGLE_SIGN_ON) {
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(
                         Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
