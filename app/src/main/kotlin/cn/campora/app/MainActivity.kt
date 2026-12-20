@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
     var archivePrompt by remember(business.scopeKey,backupData) { mutableStateOf(false) }
     val archive=business.ready && archiveGranted && business.provider.supportsMobileAcademic && hasArchive
     val mobile=CampusBusinessPolicy.visibleMobile(business,archive)
-    val ucloud by vm.buptUcloud.state.collectAsStateWithLifecycle()
+    val ucloud = business.ucloud
     val schoolSsoCookies by vm.schoolSsoCookies.collectAsStateWithLifecycle()
     val campus=schoolCampus
     val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
@@ -377,7 +377,7 @@ class MainActivity : ComponentActivity() {
     val currentToast by toast.current.collectAsStateWithLifecycle()
     var confirmClearDownloads by remember { mutableStateOf(false) }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.export(it, archive) } }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> vm.finishExport(uri) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast.show("无法打开外部链接", isError = true) } }
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
     val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN

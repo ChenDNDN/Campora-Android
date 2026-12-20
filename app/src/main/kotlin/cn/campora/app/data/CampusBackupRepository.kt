@@ -232,20 +232,6 @@ internal object CampusBackupBuilder {
         return valid.takeIf { it.length() > 0 }
     }
 
-    private fun storedBackupBelongsToScope(
-        stored: JSONObject,
-        identity: SchoolIdentity?,
-        archive: Boolean
-    ): Boolean {
-        if (identity == null) return true
-        val expectedLabel = maskedAccountLabel(identity.studentId)
-        val labels = listOf("examSnapshot", "gradeSnapshot", "assignmentSnapshot")
-            .mapNotNull { stored.optJSONObject(it)?.text("accountLabel")?.takeIf(String::isNotBlank) }
-        if (labels.any { it != expectedLabel }) return false
-        if (labels.isNotEmpty()) return true
-        return archive
-    }
-
     fun hasExportableContent(data: JSONObject): Boolean {
         if ((data.optJSONObject("academicSchedule")?.optJSONArray("courses")?.length() ?: 0) > 0) return true
         if ((data.optJSONObject("examSnapshot")?.optJSONArray("items")?.length() ?: 0) > 0) return true
@@ -265,7 +251,9 @@ internal object CampusBackupBuilder {
         val out = JSONObject()
         val supportsBuptAcademic = context.ready && context.provider.supportsMobileAcademic && context.school.id == "bupt"
         val buptIdentity = context.identity?.takeIf { supportsBuptAcademic && it.schoolId == "bupt" }
-        val studentId = buptIdentity?.studentId.orEmpty()
+        // Imported files have no authenticated account identifier. Never infer ownership
+        // from a display label or relabel someone else's archive with the active ID.
+        val studentId = if (archive) "" else buptIdentity?.studentId.orEmpty()
 
         val liveData = if (supportsBuptAcademic && !archive) {
             val base = CampusBusinessPolicy.data(context, JSONObject(), archive = false)
@@ -282,7 +270,7 @@ internal object CampusBackupBuilder {
             JSONObject()
         }
 
-        val allowStoredAcademic = supportsBuptAcademic && storedBackupBelongsToScope(storedBackup, buptIdentity, archive)
+        val allowStoredAcademic = supportsBuptAcademic && archive
 
         fun pickObject(key: String): JSONObject? {
             val liveObj = liveData.optJSONObject(key)
@@ -312,7 +300,7 @@ internal object CampusBackupBuilder {
             ?: if (allowStoredAcademic) storedBackup.optJSONArray("classroomSnapshots") else null
         rawRooms?.let(::normalizeClassrooms)?.let { out.put("classroomSnapshots", it) }
 
-        if (storedBackupBelongsToScope(storedBackup, context.identity, archive)) {
+        if (allowStoredAcademic) {
             listKeys.forEach { key ->
                 storedBackup.optJSONArray(key)?.takeIf { it.length() > 0 }?.let { arr ->
                     out.put(key, sanitizeArray(arr))

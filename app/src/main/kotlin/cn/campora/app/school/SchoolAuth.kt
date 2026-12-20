@@ -190,7 +190,7 @@ internal class SchoolIdentityStore(context: Context) {
 
     fun clearAuthPassword() {
         synchronized(lock) {
-            prefs.edit().remove("auth_pwd").remove("auth_pwd_iv").commit()
+            check(prefs.edit().remove("auth_pwd").remove("auth_pwd_iv").commit())
         }
     }
 

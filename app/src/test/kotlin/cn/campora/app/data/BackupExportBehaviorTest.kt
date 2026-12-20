@@ -181,14 +181,21 @@ class BackupExportBehaviorTest {
         val leakCheckTust = CampusBackupBuilder.build(tustContext, storedA, archive = false)
         assertFalse(CampusBackupBuilder.hasExportableContent(leakCheckTust))
 
-        // Same Student A (2023111111) CAN re-export matching offline backup
-        val studentAContext = studentBContext.copy(
-            identity = SchoolIdentity("2023111111", "张三", 1_700_000_000_000L, "bupt"),
-            mobile = MobileAcademicState(account = "2023111111")
+        // Masked labels are display-only, including when the two suffixes match.
+        val sameSuffix = studentBContext.copy(
+            identity = SchoolIdentity("2024111111", "同尾号", 1L, "bupt"),
+            mobile = MobileAcademicState(account = "2024111111")
         )
-        val ownExport = CampusBackupBuilder.build(studentAContext, storedA, archive = false)
-        assertTrue(CampusBackupBuilder.hasExportableContent(ownExport))
-        BackupCodec.decode(BackupCodec.encodeValidated(ownExport))
+        for (context in listOf(sameSuffix, sameSuffix.copy(identity = null))) {
+            val online = CampusBackupBuilder.build(context, storedA, archive = false)
+            assertFalse(CampusBackupBuilder.hasExportableContent(online))
+        }
+        val archive = CampusBackupBuilder.build(studentBContext, storedA, archive = true)
+        assertEquals("****1111", archive.getJSONObject("examSnapshot").getString("accountLabel"))
+        BackupCodec.decode(BackupCodec.encodeValidated(archive))
+        assertFalse(CampusBackupBuilder.hasExportableContent(
+            CampusBackupBuilder.build(tustContext, storedA, archive = true)
+        ))
     }
 
     @Test

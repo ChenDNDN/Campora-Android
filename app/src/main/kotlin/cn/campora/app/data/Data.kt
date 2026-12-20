@@ -138,6 +138,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     internal fun submitSchoolLogin(username:String,password:String,rememberPassword:Boolean=false) {
         if(_schoolBusy.value || !CampusSchools.isSelected(selectedSchool.value.id) || username.isBlank() || password.isEmpty()) return
+        if (selectedSchool.value.id !in setOf("bupt", "tust")) {
+            _schoolStatus.value = "当前学校暂不支持统一身份认证"
+            return
+        }
         if(selectedSchool.value.id=="tust") {
             launchTust { tustFlow.start(username,password) }
             return
@@ -214,9 +218,20 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun forgetSchoolAuthPassword() {
+        if (_schoolBusy.value) return
+        _schoolBusy.value = true
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { schoolStore.clearAuthPassword() } }
-            _schoolSavedPassword.value=false
+            try {
+                withContext(Dispatchers.IO) { schoolStore.clearAuthPassword() }
+                _schoolSavedPassword.value = false
+                _schoolStatus.value = "已删除保存的密码。"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _schoolStatus.value = "删除密码失败，请重试。"
+            } finally {
+                _schoolBusy.value = false
+            }
         }
     }
     internal fun syncBuptUcloud() {
@@ -390,6 +405,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal fun forgetSchoolIdentity() {
         if(_schoolBusy.value) return
         ++schoolGeneration
+        downloads.endSchoolSession()
+        pendingExport = null
         viewModelScope.launch {
             _schoolBusy.value=true
             try {
@@ -415,6 +432,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         if(id==current) { onDone();return }
         if(!canSwitchSchool(current,id,_schoolIdentity.value!=null,confirmed)) return
         ++schoolGeneration
+        downloads.endSchoolSession()
+        pendingExport = null
         _schoolBusy.value=true
         viewModelScope.launch {
             try {
@@ -507,18 +526,31 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
     fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份，请在功能中单独查看" } }
+    private var pendingExport: JSONObject? = null
+
     internal fun prepareExport(archive: Boolean = false): Boolean {
         val payload = CampusBackupBuilder.build(businessContext.value, repo.data.value, archive)
-        if (!CampusBackupBuilder.hasExportableContent(payload)) {
-            _message.value = "当前没有可导出的课表、成绩、考试或作业数据"
+        pendingExport = payload.takeIf(CampusBackupBuilder::hasExportableContent)
+        if (pendingExport == null) {
+            _message.value = "没有可导出的数据。导出离线备份请先打开该备份。"
             return false
         }
         return true
     }
-    fun export(uri: Uri, archive: Boolean = false) = run {
-        val payload = CampusBackupBuilder.build(businessContext.value, repo.data.value, archive)
-        repo.export(uri, payload)
-        _message.value = "备份已导出"
+
+    fun finishExport(uri: Uri?) {
+        val payload = pendingExport
+        pendingExport = null
+        if (uri == null) return
+        if (payload == null) {
+            _message.value = "身份已改变，请重新导出"
+            return
+        }
+        run {
+            repo.export(uri, payload)
+            _message.value = "备份已导出"
+        }
     }
+
     fun clearMessage() { _message.value = "" }
 }
