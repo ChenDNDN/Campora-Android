@@ -234,4 +234,32 @@ class TeachingSessionAndUcloudBehaviorTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun forcedRecoveryInvokesCookieClearHookAndRecoversFromPasswordWhenSessionNull(): Unit = runBlocking {
+        val now = 1_700_000_000_000L
+        val idA = SchoolIdentity("2023210001", "张三", now, "bupt")
+        val recoveredSession = TeachingSession(idA, "tok_relogin", "", now + 3_600_000L, "u1")
+        var clearedBeforeRecovery = 0
+
+        val coordinator = TeachingSessionCoordinator(
+            configured = { true },
+            currentIdentity = { idA },
+            currentGeneration = { 1 },
+            currentSsoCookies = { emptyList() },
+            refreshWithSession = { null },
+            mintFromCookies = { null },
+            readSavedPassword = { "secret_pwd" },
+            loginWithPassword = { _, _ -> TeachingAuthOutcome(idA, recoveredSession, emptyList()) },
+            persistSession = { _, _, _ -> },
+            onSessionUpdated = { _, _, _ -> },
+            nowMs = { now },
+            onBeforeForcedRecovery = { clearedBeforeRecovery++ }
+        )
+
+        val result = coordinator.ensureFreshSession(forceRefresh = true, rejectedAccessToken = "tok_old")
+        assertEquals(1, clearedBeforeRecovery)
+        assertEquals("tok_relogin", result?.access)
+        assertEquals("tok_relogin", coordinator.currentSession?.access)
+    }
 }

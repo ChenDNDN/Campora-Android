@@ -92,7 +92,7 @@ import cn.campora.app.motion.CampusMorphPair
     val todayDate = now.toLocalDate()
     val nowTime = now.toLocalTime()
 
-    val online = mobile != null && repo != null && mobile.connected && mobile.account != null
+    val online = mobile != null && repo != null && mobile.account != null && (mobile.connected || mobile.savedPassword)
     val provider = LocalSchoolProvider.current
     val campuses = provider.school.campuses
     var selectedCampus by rememberSaveable(campus, campuses) {
@@ -105,9 +105,9 @@ import cn.campora.app.motion.CampusMorphPair
     val isSnapshotToday = snapshotDate == todayDate
     val isLiveToday = snapshot?.optBoolean("mobileLive") == true && isSnapshotToday
 
-    var autoQueriedCampuses by remember(mobile?.account, mobile?.connected) { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(selectedCampus, online, mobile?.busy) {
-        if (online && mobile.rooms[selectedCampus] == null && !mobile.busy && selectedCampus !in autoQueriedCampuses) {
+    var autoQueriedCampuses by remember(mobile?.account, mobile?.connected, mobile?.savedPassword) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(selectedCampus, online) {
+        if (online && mobile.rooms[selectedCampus] == null && selectedCampus !in autoQueriedCampuses) {
             autoQueriedCampuses = autoQueriedCampuses + selectedCampus
             repo.query(MobileQuery.ROOMS, "", selectedCampus)
         }
@@ -165,7 +165,7 @@ import cn.campora.app.motion.CampusMorphPair
                     if (online) {
                         CampusRefreshButton(
                             busy = refreshing,
-                            enabled = !mobile.busy,
+                            enabled = !refreshing,
                             contentDescription = "刷新空教室",
                             onClick = { repo.query(MobileQuery.ROOMS, "", selectedCampus) }
                         )

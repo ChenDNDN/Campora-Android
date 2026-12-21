@@ -98,7 +98,7 @@ internal class SchoolSessionManager(
                     else -> "身份已记录"
                 }
                 if (id != null && teaching != null) {
-                    teaching.bind(id,session,autoSync=(session!=null || cookies.isNotEmpty()),onRefreshSession=::ensureFreshTeachingSession)
+                    teaching.bind(id,session,autoSync=(session!=null || cookies.isNotEmpty() || hasPwd),onRefreshSession=::ensureFreshTeachingSession)
                 }
                 if(teaching?.currentSession!=null) refreshSchoolSession()
             }
@@ -315,8 +315,10 @@ internal class SchoolSessionManager(
             while(true) {
                 val teaching = currentServices
                 val session = teaching?.currentSession
-                if(teaching != null && session!=null && !_schoolBusy.value &&
-                    teaching.shouldRefresh(session.expiresAt,System.currentTimeMillis())) {
+                val hasMatchingId = _schoolIdentity.value?.schoolId == teaching?.schoolId
+                val canRecoverWithoutSession = session == null && (_schoolSavedPassword.value || _schoolSsoCookies.value.isNotEmpty())
+                val shouldRefreshExisting = session != null && teaching.shouldRefresh(session.expiresAt, System.currentTimeMillis())
+                if(teaching != null && hasMatchingId && !_schoolBusy.value && (shouldRefreshExisting || canRecoverWithoutSession)) {
                     refreshSchoolSession()
                 }
                 kotlinx.coroutines.delay(60_000L)
@@ -325,13 +327,26 @@ internal class SchoolSessionManager(
     }
     internal fun refreshSchoolSession() {
         val teaching = currentServices ?: return
-        val session=teaching.currentSession?:return
+        val identity = _schoolIdentity.value?.takeIf { it.schoolId == teaching.schoolId } ?: return
+        val session = teaching.currentSession
+        if (session == null && !_schoolSavedPassword.value && _schoolSsoCookies.value.isEmpty()) return
         if(_schoolBusy.value) return
         val gen=schoolGeneration
-        val studentId=session.identity.studentId
+        val studentId=session?.identity?.studentId ?: identity.studentId
         _schoolBusy.value=true
         viewModelScope.launch {
             try {
+                if (session == null) {
+                    val recovered = teaching.ensureFreshSession(forceRefresh = true, rejectedAccessToken = null)
+                    if (gen == schoolGeneration && _schoolIdentity.value?.studentId == studentId) {
+                        if (recovered != null) {
+                            _schoolStatus.value = "学校会话刷新成功。"
+                        } else if (!_schoolSavedPassword.value) {
+                            _schoolStatus.value = "请重新登录。"
+                        }
+                    }
+                    return@launch
+                }
                 when(teaching.refreshExplicitly()) {
                     is RefreshSchoolSessionOutcome.Refreshed,
                     is RefreshSchoolSessionOutcome.Recovered -> {

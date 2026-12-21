@@ -1,3 +1,20 @@
+# 1.3.44 / 138（修复教学云自动重认证与沙河空教室获取）
+
+- **教学云会话过期自动重新认证（`SchoolAuth.kt` / `BuptTeachingServices.kt` / `BuptUcloudRepository.kt` / `SchoolSessionManager.kt`）**：
+  - 修复 `SchoolIdentityStore.readSession` 因 WebView 换取的会话 `refresh` 为空而在重启后被丢弃的问题；
+  - 强制刷新/恢复前通过 `onBeforeForcedRecovery` 清理已失效的 `iClass-token` Cookie，避免重复返回被服务端拒绝的旧令牌；
+  - 密码静默重登改用独立 `SchoolLoginFlow` 实例并在未返回 OAuth 会话时兜底通过 WebView 换取教学云会话；
+  - 当本地已保存认证密码或有效 SSO Cookie 时，即使当前会话为空，冷启动与前台定时巡检也会自动触发静默重连恢复。
+- **移动教务空教室与沙河校区获取（`MobileAcademic.kt` / `MobileAcademicModels.kt` / `MobileAcademicRepository.kt` / `AcademicRoomsPage.kt`）**：
+  - 对齐 `AcademicClient.java`：`todayClassrooms` 请求改用无 Cookie 状态客户端与 `/sjd/#/restClassroom` `Referer`，识别服务端 `token` 失效/登录过期文案以自动触发重登；
+  - 容错处理 `data: null` 与空 `NODENAME` 占位行，避免合法空教室响应抛异常；
+  - 修复 `busy` 时切换校区导致空教室查询被静默丢弃的问题（加入待查校区队列），并在全量同步时同时拉取沙河与西土城双校区空教室。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`（全部 200 项测试通过）、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.43 / 137（同步品牌 SVG 原稿）
 
 - 深浅图标保留原稿精度，深色图标的水平位移已合入路径坐标。桌面、应用内预览和通知共用品牌资源，单色图标使用浅色原稿轮廓。

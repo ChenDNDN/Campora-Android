@@ -24,6 +24,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     private var generation=0
     private var desiredCampus="shahe"
     private var lastCampusAttempt=""
+    private val pendingRoomCampuses=linkedSetOf<String>()
     private var lastRefresh=0L
     private var savedSecret:String?=null
     private val _state=MutableStateFlow(MobileAcademicState())
@@ -96,6 +97,14 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                     if (g == generation) _state.value = _state.value.copy(
                         busy = false, connected = api.connected, activeQueries = emptySet()
                     )
+                    val nextRoomCampus = if (g == generation) synchronized(pendingRoomCampuses) {
+                        val first = pendingRoomCampuses.firstOrNull()
+                        if (first != null) pendingRoomCampuses.remove(first)
+                        first
+                    } else null
+                    if (nextRoomCampus != null) {
+                        query(MobileQuery.ROOMS, "", nextRoomCampus)
+                    }
                 }
             }
         }
@@ -197,6 +206,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override suspend fun disconnect(clearIdentity:Boolean) {
         ++generation
         val previous=job;job=null;previous?.cancel();api.clear();api=MobileAcademic()
+        synchronized(pendingRoomCampuses) { pendingRoomCampuses.clear() }
         savedSecret=null;lastCampusAttempt="";lastRefresh=0
         val account=if(clearIdentity) null else _state.value.account
         _state.value=MobileAcademicState(account=account,busy=true)
@@ -215,10 +225,18 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override fun ensureCampus(campus:String) {
         if(campus !in setOf("shahe","xitucheng")) return
         desiredCampus=campus
-        if(_state.value.autoRefresh && _state.value.connected && !_state.value.busy && lastCampusAttempt!=campus) query(MobileQuery.ROOMS,"",campus)
+        if(_state.value.autoRefresh && (_state.value.connected || savedSecret!=null) && lastCampusAttempt!=campus) {
+            query(MobileQuery.ROOMS,"",campus)
+        }
     }
     override fun query(kind:MobileQuery,term:String,campus:String) {
         if(!_state.value.connected && savedSecret==null) return
+        if(_state.value.busy) {
+            if(kind==MobileQuery.ROOMS && campus in setOf("shahe","xitucheng")) {
+                synchronized(pendingRoomCampuses) { pendingRoomCampuses.add(campus) }
+            }
+            return
+        }
         execute {
             if(kind==MobileQuery.GRADES) _state.value=_state.value.copy(gradeTerm=term)
             if(kind==MobileQuery.EXAMS) _state.value=_state.value.copy(examTerm=term)
@@ -251,7 +269,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         for(kind in listOf(MobileQuery.SCHEDULE,MobileQuery.TERMS,MobileQuery.GRADES,MobileQuery.EXAMS,MobileQuery.ROOMS)) {
             try {
                 // Home always receives current-term exams even when another term is selected.
-                tracked(kind,"",desiredCampus)
+                tracked(kind, if(kind==MobileQuery.ROOMS) "__sync_all__" else "", desiredCampus)
                 val selected=when(kind) { MobileQuery.GRADES->_state.value.gradeTerm;MobileQuery.EXAMS->_state.value.examTerm;else->"" }
                 if(selected.isNotBlank()) tracked(kind,selected,desiredCampus)
             }
@@ -287,6 +305,13 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                 lastCampusAttempt=campus
                 val result=MobileAcademicModels.rooms(api.query(kind,"",campus),campus)
                 _state.value=_state.value.copy(rooms=_state.value.rooms+(campus to result))
+                if(term == "__sync_all__") {
+                    val other = if(campus == "shahe") "xitucheng" else "shahe"
+                    runCatching {
+                        val otherResult = MobileAcademicModels.rooms(api.query(kind,"",other),other)
+                        _state.value=_state.value.copy(rooms=_state.value.rooms+(other to otherResult))
+                    }
+                }
             }
             MobileQuery.TERMS -> _state.value=_state.value.copy(terms=MobileAcademicModels.terms(api.query(kind,"",campus)))
         }

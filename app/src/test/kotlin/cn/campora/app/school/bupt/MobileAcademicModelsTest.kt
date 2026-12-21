@@ -125,9 +125,9 @@ class MobileAcademicModelsTest {
         }
         assertTrue(err.message.orEmpty().contains("服务器内部错误"))
 
-        // Standalone array:false placeholder without NODENAME (e.g. late night) parses cleanly as 0 periods
+        // Standalone array:false or blank NODENAME with empty CLASSROOMS parses cleanly as 0 periods
         val emptyRooms = MobileAcademicModels.rooms(
-            JSONArray("""[{"CLASSROOMS":{"array":false}}]"""),
+            JSONArray("""[{"CLASSROOMS":{"array":false}},{"NODENAME":"","CLASSROOMS":""}]"""),
             "shahe"
         )
         assertEquals(0, emptyRooms.getJSONArray("periods").length())
@@ -177,9 +177,65 @@ class MobileAcademicModelsTest {
             assertEquals(2, attempts.get())
             assertEquals(1, result.length())
             assertTrue(capturedRequestLine.get().startsWith("POST /bjyddx/todayClassrooms?campusId=04 "))
-            assertEquals("$origin/sjd/", capturedHeaders["referer"])
+            assertEquals("$origin/sjd/#/restClassroom", capturedHeaders["referer"])
             assertEquals("no-store", capturedHeaders["cache-control"])
             assertEquals("tok_test_rooms_123", capturedHeaders["token"])
+        }
+    }
+
+    @Test fun mobileAcademicRoomsHandlesNullDataAndDetectsTokenRejection(): Unit = runBlocking {
+        ServerSocket(0, 2, InetAddress.getLoopbackAddress()).use { server ->
+            val worker = thread {
+                // 1st call: code=1 with data=null -> empty JSONArray
+                server.accept().use { sock ->
+                    val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                    var len = 0
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        val colon = line.indexOf(':')
+                        if (colon > 0 && line.substring(0, colon).trim().equals("content-length", true)) {
+                            len = line.substring(colon + 1).trim().toIntOrNull() ?: 0
+                        }
+                    }
+                    repeat(len) { reader.read() }
+                    val body = """{"code":"1","Msg":"success","data":null}"""
+                    val out = sock.getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray())
+                    out.flush()
+                }
+                // 2nd call: code=0 with token expired message -> MobileSessionRejected
+                server.accept().use { sock ->
+                    val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                    var len = 0
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        val colon = line.indexOf(':')
+                        if (colon > 0 && line.substring(0, colon).trim().equals("content-length", true)) {
+                            len = line.substring(colon + 1).trim().toIntOrNull() ?: 0
+                        }
+                    }
+                    repeat(len) { reader.read() }
+                    val body = """{"code":"0","Msg":"token已失效，请重新登录"}"""
+                    val out = sock.getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray())
+                    out.flush()
+                }
+            }
+            val api = MobileAcademic(origin = "http://127.0.0.1:${server.localPort}")
+            api.restore("tok_test")
+            val emptyData = api.query(MobileQuery.ROOMS, "", "shahe") as JSONArray
+            assertEquals(0, emptyData.length())
+
+            var rejected = false
+            try {
+                api.query(MobileQuery.ROOMS, "", "shahe")
+            } catch (_: MobileSessionRejected) {
+                rejected = true
+            }
+            assertTrue(rejected)
+            worker.join(3000)
         }
     }
 }

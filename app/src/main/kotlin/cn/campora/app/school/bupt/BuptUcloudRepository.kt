@@ -74,7 +74,8 @@ internal class TeachingSessionCoordinator(
     private val loginWithPassword: suspend (String, String) -> TeachingAuthOutcome?,
     private val persistSession: suspend (SchoolIdentity, TeachingSession?, List<PersistedSsoCookie>?) -> Unit,
     private val onSessionUpdated: (TeachingSession?, List<PersistedSsoCookie>?, String?) -> Unit,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onBeforeForcedRecovery: () -> Unit = {}
 ) {
     private val mutex = Mutex()
 
@@ -221,6 +222,9 @@ internal class TeachingSessionCoordinator(
             }
         }
 
+        if (forceRefresh) {
+            onBeforeForcedRecovery()
+        }
         val cookies = currentSsoCookies()
         val fromCookies = runSafe { mintFromCookies(cookies) }
         if (!isValidScope(initialGen, expectedStudentId)) return null
