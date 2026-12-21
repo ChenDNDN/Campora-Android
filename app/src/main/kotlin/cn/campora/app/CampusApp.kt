@@ -666,12 +666,8 @@ import cn.campora.app.school.*
                     else -> CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
                 }
             }
-            val previousScene=scene.back(nav.previous)
-            val canPreview=previousScene!=null && !drawerVisible && (!motion.busy || motion.gesturing) &&
-                (!settingsOpen || scannerOpen || settingsHeader?.canPreviewBack==true)
-            BackHandler(enabled=!drawerVisible && !canPreview && !motion.gesturing) { commitBack() }
+            BackHandler(enabled=!drawerVisible) { commitBack() }
             BackHandler(enabled=drawerVisible && !settingsOpen && !scannerOpen) { settleDrawer(false) }
-            CampusPredictiveBack(canPreview,motion,previousScene) { commitBack() }
             if(settingsShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
@@ -722,7 +718,7 @@ import cn.campora.app.school.*
                     )
                 }
             }
-            // The real previous page is visible but cannot receive touches during a preview.
+            // Block touches while the page transition is in flight.
             SideEffect { mainCommitBack = ::commitBack }
             if(motion.busy || motion.settled!=scene) Box(Modifier.fillMaxSize().blockChromeTouches().clearAndSetSemantics { })
         }
@@ -824,7 +820,7 @@ import cn.campora.app.school.*
                             onboardingBackAction?.invoke()
                         } else if(authOverlayShowing) {
                             authOverlayBackAction?.invoke()
-                        } else if(!motion.gesturing) {
+                        } else {
                             if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
                             else mainCommitBack?.invoke()
                         }

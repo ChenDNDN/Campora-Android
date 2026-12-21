@@ -49,7 +49,7 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
     }
 }
 
-internal class SettingsHeaderBinding(val section:String,val menu:CampusOverflowSelection,val canPreviewBack:Boolean,
+internal class SettingsHeaderBinding(val section:String,val menu:CampusOverflowSelection,
     val back:()->Unit,val showInfo:()->Unit,val openSection:(String)->Unit,val open:(String)->Unit)
 
 internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info, MoreVert }
@@ -249,7 +249,7 @@ internal object CampusHeaderGeometry {
         translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,
+        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,
             Modifier.align(Alignment.TopStart)) {
             HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{ maxOf(motion.value { if(it.header.back) 1f else 0f },authOverlayProgress().coerceIn(0f,1f)) },ink)
         }

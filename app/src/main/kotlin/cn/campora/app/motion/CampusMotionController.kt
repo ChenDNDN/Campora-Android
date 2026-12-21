@@ -1,6 +1,5 @@
 package cn.campora.app.motion
 
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -15,15 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.withContext
 import cn.campora.app.design.*
 import cn.campora.app.feature.home.*
 
-/** Immutable screen identity; the actual stack is committed only after a
- * predictive back gesture completes. The same leg drives every visual slot. */
+/** Immutable screen identity shared by all visual slots. */
 internal enum class CampusPagePlane { Main, Settings, Scanner }
 internal data class CampusMainPage(val route:String,val depth:Int)
 internal data class CampusMotionScene(val tab:String,val page:CampusMainPage,
@@ -40,7 +34,7 @@ internal data class CampusMotionScene(val tab:String,val page:CampusMainPage,
         else -> null
     }
 }
-internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMotionScene,val predictive:Boolean=false) {
+internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMotionScene) {
     val forward:Boolean get()=when {
         from.scanner!=to.scanner -> to.scanner
         from.settings?.lastOrNull()=="切换学校" && to.settings?.lastOrNull()=="学校" -> false
@@ -56,7 +50,7 @@ internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMoti
         return if(upper) (if(forward) 1f-p else p) else (if(forward) -p else p-1f)
     }
     /** One canonical 42% push handoff, sampled backwards for pop (58%).
-     * Predictive back only changes how the fraction is driven, never the visuals. */
+     */
     fun contentAlpha(source:Boolean,p:Float):Float =
         if(forward) {
             if(source) PageMotion.outgoingAlpha(p) else PageMotion.incomingAlpha(p)
@@ -82,7 +76,7 @@ internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMoti
             else -> 0f
         }
     }
-    /** Width-normalized displacement. Scanner never moves, even on gestures. */
+    /** Width-normalized displacement. Scanner never moves. */
     fun planeOffset(plane:CampusPagePlane,p:Float):Float {
         if(scannerFade || from.plane==to.plane || (plane!=from.plane && plane!=to.plane)) return 0f
         return when(plane) {
@@ -98,8 +92,6 @@ internal class CampusMotionController(initial:CampusMotionScene) {
     var leg by mutableStateOf<CampusMotionLeg?>(null)
         private set
     val progress=Animatable(0f)
-    var gesturing by mutableStateOf(false)
-        private set
     val busy:Boolean get()=leg!=null
     val from:CampusMotionScene get()=leg?.from ?: settled
     val to:CampusMotionScene get()=leg?.to ?: settled
@@ -145,7 +137,6 @@ internal class CampusMotionController(initial:CampusMotionScene) {
 
     suspend fun moveTo(target:CampusMotionScene) {
         val token=++generation
-        gesturing=false
         val current=leg
         if(current!=null) {
             if(target==current.from) {
@@ -174,68 +165,11 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         if(generation==token) finish(target)
     }
 
-    suspend fun beginPreview(target:CampusMotionScene):Int? {
-        if(busy || settled==target) return null
-        val token=++generation
-        progress.snapTo(0f)
-        leg=CampusMotionLeg(settled,target,predictive=true)
-        gesturing=true
-        return token
-    }
-    suspend fun seek(token:Int,fraction:Float) {
-        if(token==generation && gesturing) progress.snapTo(fraction.coerceIn(0f,1f))
-    }
-    suspend fun complete(token:Int,velocity:Float,commit:()->Unit) {
-        if(token!=generation) return
-        val destination=leg?.to ?: return
-        gesturing=false
-        settleActiveLeg(1f,velocity)
-        if(token==generation) {
-            finish(destination)
-            commit()
-        }
-    }
-    suspend fun cancel(token:Int,velocity:Float) {
-        if(token!=generation) return
-        val source=leg?.from ?: return
-        gesturing=false
-        settleActiveLeg(0f,velocity)
-        if(token==generation) finish(source)
-    }
-}
-
-@OptIn(androidx.activity.ExperimentalActivityApi::class)
-@Composable internal fun CampusPredictiveBack(enabled:Boolean,motion:CampusMotionController,
-    target:CampusMotionScene?,commit:()->Unit) {
-    val latestTarget by rememberUpdatedState(target)
-    val latestCommit by rememberUpdatedState(commit)
-    PredictiveBackHandler(enabled=enabled) { events ->
-        val destination=latestTarget ?: return@PredictiveBackHandler
-        val token=motion.beginPreview(destination) ?: return@PredictiveBackHandler
-        var previous=0f
-        var previousTime=0L
-        var velocity=0f
-        try {
-            events.collect { event ->
-                val now=System.nanoTime()
-                if(previousTime>0L && now>previousTime) {
-                    velocity=((event.progress-previous)*1_000_000_000f/(now-previousTime)).coerceIn(-4f,4f)
-                }
-                previous=event.progress;previousTime=now
-                motion.seek(token,PageMotion.previewFraction(event.progress))
-            }
-            if(System.nanoTime()-previousTime>120_000_000L) velocity=0f
-            motion.complete(token,velocity) { latestCommit() }
-        } catch(cancelled:CancellationException) {
-            withContext(NonCancellable) { motion.cancel(token,velocity) }
-            throw cancelled
-        }
-    }
 }
 
 /** The two real destination compositions share one progress. Stable keys
- * preserve the current screen on reversal. Gesture and ordinary navigation
- * sample the same mirrored fade-through; scanner uses stationary cover planes. */
+ * preserve the current screen on reversal. Ordinary navigation
+ * samples the same mirrored fade-through; scanner uses stationary cover planes. */
 @Composable internal fun <T:Any> CampusMotionLayers(motion:CampusMotionController,
     current:T,source:T?,destination:T?,modifier:Modifier=Modifier,content:@Composable (T)->Unit) {
     val stateHolder=rememberSaveableStateHolder()

@@ -38,7 +38,6 @@ internal object PageMotion {
     fun routeSpec(scanner:Boolean=false,remainingFraction:Float=1f):FiniteAnimationSpec<Float> =
         if(scanner) tween(durationMillis=(scannerDurationMs*remainingFraction.coerceIn(0f,1f)).roundToInt().coerceAtLeast(1),easing=FastOutSlowInEasing)
         else scalar()
-    fun previewFraction(progress:Float)=progress.coerceIn(0f,1f)
     // Exactly one page can carry ink at a time; the stationary backdrop never fades.
     fun outgoingAlpha(p:Float)=(1f-p.coerceIn(0f,1f)/handoff).coerceIn(0f,1f)
     fun incomingAlpha(p:Float)=((p.coerceIn(0f,1f)-handoff)/(1f-handoff)).coerceIn(0f,1f)
