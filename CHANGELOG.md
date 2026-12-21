@@ -1,3 +1,20 @@
+# 1.3.40 / 134（Liquid Glass 标签栏精修与独立 AI 入口按钮）
+
+- **Liquid Glass 深浅色标签栏精修（`CampusDesignTheme.kt` / `BottomNavigation.kt`）**：
+  - 深色底板调整为 `#242426 @ 60%` 并独立使用 `glassDiffusion = 0.22f`，提升纯黑背景下的玻璃层次与轮廓感；浅色材质保持 `#F8F8FA @ 64%` / `0.18f` 不变；
+  - 统一 `GlasmioTheme` 与 `glassBarColors` 的 `accent` 与文字色：深色选中 `#F5F5F7` / 未选中 `#98989D`，浅色选中 `#1C1C1E` / 未选中 `#6E6E73`；
+  - `BottomGlyph` 新增可选 `trueCutout` 参数，Liquid Glass 选中态日程图标启用 `CompositingStrategy.Offscreen` + `BlendMode.Clear` 真透明镂空（Classic 底栏保持不变）。
+- **独立 AI 入口按钮与原生占位页（`CampusDesignTheme.kt` / `CampusAiPage.kt` / `CampusApp.kt`）**：
+  - 新增单色极简四芒星矢量图标 `AiSparkleIcon`；
+  - Liquid Glass 模式下在标签栏右侧并排悬浮同高 `58dp` 圆形玻璃按钮（`GlasmioIconButton`，`10dp` 间距，与底栏一致材质与折射）；
+  - Classic 模式下仅在「首页」右下角（底栏上方 `16dp`）悬浮 `52dp` 圆形按钮；
+  - 点击进入原生「AI 助手」页面（复用统一固定返回圆钮、顶部渐进模糊与镜像转场），明确标注「功能接入中」，不虚构对话或无效按钮。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.39 / 133（正式 Release 包仅保留 `arm64-v8a`）
 
 - 在 `app/build.gradle.kts` 的 `buildTypes.release` 中添加 `ndk { abiFilters += "arm64-v8a" }`，移除 `armeabi-v7a`、`x86`、`x86_64` 原生库（体积减少约 `7.59 MB`）。

@@ -30,13 +30,15 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
     }
 
-    @Test fun glassLensLabelsAndIconsUseClassicInkWithoutChangingOutsideContent() {
+    @Test fun glassLensLabelsAndIconsUseUnifiedPaletteInk() {
         val light = glassBarColors(false)
         val dark = glassBarColors(true)
         assertEquals(CampusPalette.ink(false), light.accent)
         assertEquals(CampusPalette.ink(true), dark.accent)
-        assertEquals(Color.Black, light.content)
-        assertEquals(Color.White, dark.content)
+        assertEquals(CampusPalette.ink(false), light.content)
+        assertEquals(CampusPalette.ink(true), dark.content)
+        assertEquals(CampusPalette.muted(false), light.secondaryContent)
+        assertEquals(CampusPalette.muted(true), dark.secondaryContent)
         assertFalse(light.isDark)
         assertTrue(dark.isDark)
         assertEquals(Color(0xFF1C1C1E), CampusPalette.accent(false))
@@ -48,11 +50,23 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
     }
 
-    @Test fun glassBarUsesSubtleClearFrostedDiffusionWithBackdropAndFixedPalette() {
-        assertEquals(0.18f, glassBarAppearance.resolvedGlassDiffusion, 1e-4f)
-        assertTrue(glassBarAppearance.usesBackdrop)
-        assertTrue(glassBarAppearance.liquidGlassEnabled)
-        assertFalse(glassBarAppearance.adaptiveColorScheme)
+    @Test fun glassBarUsesTunedDiffusionAndUnifiedPalette() {
+        val light = glassBarAppearance(dark = false)
+        val dark = glassBarAppearance(dark = true)
+        assertEquals(0.18f, light.resolvedGlassDiffusion, 1e-4f)
+        assertEquals(0.22f, dark.resolvedGlassDiffusion, 1e-4f)
+        assertTrue(light.usesBackdrop && dark.usesBackdrop)
+        assertTrue(light.liquidGlassEnabled && dark.liquidGlassEnabled)
+        assertFalse(light.adaptiveColorScheme || dark.adaptiveColorScheme)
+        val lightColors = glassBarColors(dark = false)
+        val darkColors = glassBarColors(dark = true)
+        assertEquals(CampusPalette.lightInk, lightColors.accent)
+        assertEquals(CampusPalette.lightInk, lightColors.content)
+        assertEquals(CampusPalette.lightMuted, lightColors.secondaryContent)
+        assertEquals(CampusPalette.darkInk, darkColors.accent)
+        assertEquals(CampusPalette.darkInk, darkColors.content)
+        assertEquals(CampusPalette.darkMuted, darkColors.secondaryContent)
+        assertEquals(Color(0xFF242426).copy(alpha = 0.60f), darkColors.container)
     }
 
     @Test fun neutralSurfaceHierarchyRemainsOrderedAndAccessible() {

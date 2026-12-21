@@ -14,13 +14,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,9 +39,15 @@ internal val destinations = listOf(
 )
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusBottomNav(route:String,style:CampusDesignTheme,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
+@Composable internal fun CampusBottomNav(
+    route:String,
+    style:CampusDesignTheme,
+    onGlassBounds:(Rect)->Unit={},
+    onOpenAi:()->Unit={},
+    onSelect:(String)->Unit
+) {
     if(style==CampusDesignTheme.LIQUID_GLASS) {
-        CampusGlasmioBottomBar(route,onGlassBounds,onSelect)
+        CampusGlasmioBottomBar(route,onGlassBounds,onOpenAi,onSelect)
         return
     }
     val selected=route
@@ -84,8 +93,15 @@ internal val destinations = listOf(
 }
 
 @Composable internal fun BottomGlyph(route:String,selected:Boolean,color:Color,
-    cutout:Color=MaterialTheme.colorScheme.surfaceVariant,modifier:Modifier=Modifier.size(26.dp)) {
-    Canvas(modifier) {
+    cutout:Color=MaterialTheme.colorScheme.surfaceVariant,modifier:Modifier=Modifier.size(26.dp),
+    trueCutout:Boolean=false) {
+    val useClear = trueCutout && selected && route == "schedule"
+    Canvas(
+        modifier.then(
+            if (useClear) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            else Modifier
+        )
+    ) {
         scale(size.width / 24f,size.height / 24f,pivot=Offset.Zero) {
             val stroke=Stroke(width=1.9f,cap=StrokeCap.Round,join=StrokeJoin.Round)
             when(route) {
@@ -110,11 +126,13 @@ internal val destinations = listOf(
                     if(selected) drawRoundRect(color,start,rect,CornerRadius(3f,3f))
                     drawRoundRect(color,start,rect,CornerRadius(3f,3f),style=stroke)
                     val ink=if(selected) cutout else color
+                    val mode=if(useClear) BlendMode.Clear else BlendMode.SrcOver
+                    val innerColor=if(useClear) Color.Black else ink
                     drawLine(color,Offset(8f,2.5f),Offset(8f,6.5f),2f,StrokeCap.Round)
                     drawLine(color,Offset(16f,2.5f),Offset(16f,6.5f),2f,StrokeCap.Round)
-                    drawLine(ink,Offset(5f,9.5f),Offset(19f,9.5f),1.5f,StrokeCap.Round)
+                    drawLine(innerColor,Offset(5f,9.5f),Offset(19f,9.5f),1.5f,StrokeCap.Round,blendMode=mode)
                     for(x in listOf(7.5f,12f,16.5f)) for(y in listOf(13f,17f))
-                        drawRoundRect(ink,Offset(x-1.25f,y-1.1f),Size(2.5f,2.2f),CornerRadius(0.5f,0.5f))
+                        drawRoundRect(innerColor,Offset(x-1.25f,y-1.1f),Size(2.5f,2.2f),CornerRadius(0.5f,0.5f),blendMode=mode)
                 }
                 "my" -> {
                     val head=Offset(12f,7.2f)
