@@ -2,6 +2,8 @@
 <resources>
     <!-- Single Source of Truth for Campora's 512x512 interlocking brand mark geometry. -->
     <string name="brand_path_canvas" translatable="false">M0,0h512v512h-512z</string>
-    <string name="brand_path_mark_left" translatable="false">M 200 108 L 125.754 182.246 A 105 105 0 0 0 274.246 330.739 L 284 320.985 L 284 244.617 L 236.062 292.555 A 51 51 0 0 1 163.938 220.430 L 276.368 108 Z</string>
-    <string name="brand_path_mark_right" translatable="false">M 312 404 L 386.246 329.754 A 105 105 0 0 0 237.754 181.261 L 228 191.015 L 228 267.383 L 275.938 219.445 A 51 51 0 0 1 348.062 291.570 L 235.632 404 Z</string>
+    <string name="brand_path_mark_left" translatable="false">m 200.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49219,0 L 284,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 276.7207,108 Z</string>
+    <string name="brand_path_mark_right" translatable="false">m 311.64648,403.99968 74.46094,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49219,0 L 228,190.66179 v 76.36719 l 47.79883,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 235.2793,403.99968 Z</string>
+    <string name="brand_path_mark_dark_left" translatable="false">m 200.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49217,0 L 284,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 276.7207,108 Z</string>
+    <string name="brand_path_mark_dark_right" translatable="false">m 311.6465,403.99968 74.4609,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49217,0 L 228,190.66179 v 76.36719 l 47.79885,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 235.2793,403.99968 Z</string>
 </resources>

@@ -9,8 +9,8 @@
         android:pathData="@string/brand_path_canvas" />
     <path
         android:fillColor="@color/brand_fg_dark_left"
-        android:pathData="@string/brand_path_mark_left" />
+        android:pathData="@string/brand_path_mark_dark_left" />
     <path
         android:fillColor="@color/brand_fg_dark_right"
-        android:pathData="@string/brand_path_mark_right" />
+        android:pathData="@string/brand_path_mark_dark_right" />
 </vector>

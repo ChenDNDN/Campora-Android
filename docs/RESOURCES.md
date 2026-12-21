@@ -19,7 +19,7 @@ app/src/main/res/
 │   │   └── brand_qq_symbol.png                  # QQ 官方企鹅图标（108×128，来自视觉素材 PSD，供 QQ 登录按钮使用）
 │   └── values/
 │       ├── brand_colors.xml                     # 品牌色令牌（brand_bg_* / brand_fg_*）
-│       ├── brand_paths.xml                      # 品牌几何路径唯一真源（brand_path_canvas / left / right）
+│       ├── brand_paths.xml                      # 品牌几何路径唯一真源（brand_path_canvas / mark_left / mark_right / mark_dark_left / mark_dark_right）
 │       └── brand_strings.xml                    # 应用名称元信息（brand_app_name / brand_app_name_cn）
 ├── launcher/                                    # 2. 桌面启动器与 APK 包级图标（108dp Adaptive Icon）
 │   ├── drawable/
