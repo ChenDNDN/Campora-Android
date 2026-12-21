@@ -43,8 +43,16 @@ internal class BuptTeachingServices(
         },
         readSavedPassword={ studentId -> withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",studentId) } },
         loginWithPassword={ studentId,pwd ->
-            schoolFlow.prepare()
-            schoolFlow.login(studentId,pwd).let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
+            val flow = SchoolLoginFlow()
+            flow.prepare()
+            val outcome = flow.login(studentId,pwd)
+            val resolvedSession = outcome.session ?: BuptWebSessionBridge.mintUcloudSessionViaWebView(
+                app,
+                outcome.identity,
+                outcome.ssoCookies,
+                forceRefresh = true
+            )
+            TeachingAuthOutcome(outcome.identity, resolvedSession, outcome.ssoCookies)
         },
         persistSession={ identity,session,cookies ->
             val expected = generation()
@@ -60,7 +68,8 @@ internal class BuptTeachingServices(
             updated?.let { _schoolIdentity.value=it.identity }
             assignments.updateSession(updated)
             label?.let { _schoolSessionState.value=it }
-        }
+        },
+        onBeforeForcedRecovery={ BuptWebSessionBridge.clearUcloudCookies() }
     )
 
     override val currentSession get() = teachingCoordinator.currentSession

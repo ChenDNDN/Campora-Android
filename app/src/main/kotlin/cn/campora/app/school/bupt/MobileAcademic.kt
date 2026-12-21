@@ -41,25 +41,8 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
     private val cookies=mutableListOf<Cookie>()
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(25,TimeUnit.SECONDS)
-        .cookieJar(object:CookieJar {
-            override fun saveFromResponse(url:HttpUrl,cookies:List<Cookie>) {
-                if(url.host!=originHost && !url.host.endsWith(".$originHost")) return
-                synchronized(this@MobileAcademic.cookies) {
-                    val now=System.currentTimeMillis()
-                    cookies.forEach { c ->
-                        this@MobileAcademic.cookies.removeAll { it.name==c.name && it.domain==c.domain && it.path==c.path }
-                        if(c.expiresAt>now) this@MobileAcademic.cookies.add(c)
-                    }
-                }
-            }
-            override fun loadForRequest(url:HttpUrl):List<Cookie> {
-                if(url.host!=originHost && !url.host.endsWith(".$originHost")) return emptyList()
-                val now=System.currentTimeMillis()
-                return synchronized(this@MobileAcademic.cookies) {
-                    this@MobileAcademic.cookies.filter { it.expiresAt>now && it.matches(url) }
-                }
-            }
-        }).build()
+        .cookieJar(CookieJar.NO_COOKIES)
+        .build()
     @Volatile private var token:String?=null
     val connected:Boolean get()=token!=null
     fun sessionToken():String=token ?: error("请先连接移动教务")
@@ -78,7 +61,7 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
         if(authenticated) builder.header("token",token?:error("请先连接移动教务"))
         if(get) builder.get() else builder.post(form?:FormBody.Builder().build())
         client.newCall(builder.build()).execute().use { response ->
-            if(authenticated && response.code==401) throw MobileSessionRejected()
+            if(authenticated && (response.code==401 || response.code==403)) throw MobileSessionRejected()
             if(!authenticated && response.code==401) throw MobileLoginRejected()
             if(!response.isSuccessful && response.code!=500) error("学校接口 HTTP "+response.code)
             val source=response.body?.source()?:error("学校返回空响应")
@@ -86,11 +69,21 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             source.request(limit+1)
             if(source.buffer.size>limit) error("学校响应超过大小限制")
             val json=parseMobileResponse(source.readUtf8())
-            if(authenticated && json.optString("code")=="401") throw MobileSessionRejected()
+            val code=json.opt("code")?.toString()?.trim().orEmpty()
+            val detail=json.optString("Msg").ifBlank { json.optString("msg") }.trim()
+            val authRejected=code=="401" || (authenticated && code!="1" && (
+                detail.contains("token",ignoreCase=true) ||
+                    detail.contains("登录") ||
+                    detail.contains("失效") ||
+                    detail.contains("过期") ||
+                    detail.contains("unauthorized",ignoreCase=true) ||
+                    detail.contains("重新连接")
+                ))
+            if(authenticated && authRejected) throw MobileSessionRejected()
             if(!response.isSuccessful) error("学校接口 HTTP "+response.code)
-            if(json.optString("code")!="1") {
+            if(code!="1") {
                 if(!authenticated) throw MobileLoginRejected()
-                error("学校接口未确认请求成功，请检查会话或稍后重试")
+                error(if(detail.isNotBlank()) "学校接口异常：$detail" else "学校接口未确认请求成功，请检查会话或稍后重试")
             }
             json
         }
@@ -124,18 +117,19 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             MobileQuery.EXAMS -> request("student/examinationArrangement",mapOf("semester" to semester),referer="$origin/sjd/#/login")
             MobileQuery.GRADES -> request("student/termGPA",mapOf("semester" to semester,"type" to "1"),referer="$origin/sjd/#/login")
             MobileQuery.ROOMS -> try {
-                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/")
+                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/#/restClassroom")
             } catch(e:kotlinx.coroutines.CancellationException) {
                 throw e
             } catch(e:MobileSessionRejected) {
                 throw e
             } catch(_:Exception) {
                 kotlinx.coroutines.delay(450)
-                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/")
+                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/#/restClassroom")
             }
             MobileQuery.TERMS -> request("semesterList",referer="$origin/sjd/#/login")
         }
         val data=json.opt("data")
+        if(kind==MobileQuery.ROOMS && (data==null || data===JSONObject.NULL)) return JSONArray()
         require(data is JSONArray || data is JSONObject) { "学校返回的数据结构尚未识别" }
         return data
     }

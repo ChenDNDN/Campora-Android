@@ -175,7 +175,7 @@ internal class SchoolIdentityStore(context: Context) {
             val access = json.optString("access")
             val refresh = json.optString("refresh")
             val expiry = json.optLong("expires")
-            if (access.isBlank() || refresh.isBlank() || expiry <= 0) null
+            if (access.isBlank() || expiry <= 0) null
             else if (json.optString("school", SchoolRegistry.legacyIdentitySchoolId) != expectedSchoolId) null
             else TeachingSession(
                 identity = SchoolIdentity(json.getString("id"), json.getString("name"), json.getLong("at"), expectedSchoolId),

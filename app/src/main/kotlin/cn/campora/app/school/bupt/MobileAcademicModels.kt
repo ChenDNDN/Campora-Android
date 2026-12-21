@@ -132,16 +132,22 @@ internal object MobileAcademicModels {
         require(list.size<=32) { "学校教室列表数量超出限制" }
         data class PeriodBucket(val order:Int,val name:String,val time:String,val rooms:LinkedHashSet<String>)
         val buckets=linkedMapOf<String,PeriodBucket>()
-        val splitRegex=Regex("[,，、\\r\\n]+")
-        list.forEach { row ->
+        val splitRegex=Regex("[,，、;；\\r\\n]+")
+        list.forEachIndexed { idx, row ->
             val key=listOf("classrooms","CLASSROOMS","Classrooms").firstOrNull { row.has(it) } ?: error("未识别教室列表")
             val rawNode=field(row,"nodeName","NODENAME","nodename")
-            if(rawNode.isBlank() && row.opt(key) is JSONObject) return@forEach
+            val rawValue=row.opt(key)
+            val hasRoomEntries=when(rawValue) {
+                is String -> rawValue.split(splitRegex).any { it.trim().isNotEmpty() }
+                is JSONArray -> (0 until rawValue.length()).any { rawValue.optString(it, "").trim().isNotEmpty() }
+                else -> false
+            }
+            if(rawNode.isBlank() && !hasRoomEntries) return@forEachIndexed
             val nodeNum=Regex("[0-9]+").find(rawNode)?.value?.toIntOrNull()
             val displayName=when {
                 nodeNum!=null -> "第 $nodeNum 节"
                 rawNode.isNotBlank() -> rawNode.take(100)
-                else -> error("未识别空闲教室节次")
+                else -> "第 ${idx + 1} 节"
             }
             val rawTime=field(row,"nodeTime","NODETIME","nodetime")
             val displayTime=rawTime.ifBlank {
