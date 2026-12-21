@@ -7,12 +7,10 @@
     <path
         android:fillColor="@color/brand_bg_dark"
         android:pathData="@string/brand_path_canvas" />
-    <group android:translateX="-522">
-        <path
-            android:fillColor="@color/brand_fg_dark_left"
-            android:pathData="@string/brand_path_mark_dark_left" />
-        <path
-            android:fillColor="@color/brand_fg_dark_right"
-            android:pathData="@string/brand_path_mark_dark_right" />
-    </group>
+    <path
+        android:fillColor="@color/brand_fg_dark_left"
+        android:pathData="@string/brand_path_mark_dark_left" />
+    <path
+        android:fillColor="@color/brand_fg_dark_right"
+        android:pathData="@string/brand_path_mark_dark_right" />
 </vector>

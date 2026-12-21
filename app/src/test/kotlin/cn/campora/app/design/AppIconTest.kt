@@ -122,12 +122,7 @@ class AppIconTest {
             assertEquals("512", root.getAttribute("android:viewportWidth"))
             assertEquals("512", root.getAttribute("android:viewportHeight"))
             val groups = root.getElementsByTagName("group")
-            if (name == "brand_artwork_dark") {
-                assertEquals(1, groups.length)
-                val group = groups.item(0) as Element
-                assertEquals("-522", group.getAttribute("android:translateX"))
-                assertEquals(2, group.getElementsByTagName("path").length)
-            } else assertEquals(0, groups.length)
+            assertEquals(0, groups.length)
             val paths = root.getElementsByTagName("path")
             assertEquals(if (expectedColors != null) 3 else 2, paths.length)
             return List(paths.length) { i ->
@@ -224,12 +219,12 @@ class AppIconTest {
 
     @Test fun exactBrandSvgPathsMatchBothOriginals() {
         val pathsMap = stringResources("res/brand/values/brand_paths.xml")
-        // Preserve the supplied paths including all fractional coordinates and arc segments.
+        // Preserve the canvas-relative paths including all fractional coordinates and arc segments.
         val original = mapOf(
             "brand_path_mark_left" to "m 200.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49219,0 L 284,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 276.7207,108 Z",
             "brand_path_mark_right" to "m 311.64648,403.99968 74.46094,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49219,0 L 228,190.66179 v 76.36719 l 47.79883,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 235.2793,403.99968 Z",
-            "brand_path_mark_dark_left" to "m 722.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49217,0 L 806,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 798.7207,108 Z",
-            "brand_path_mark_dark_right" to "m 833.6465,403.99968 74.4609,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49217,0 L 750,190.66179 v 76.36719 l 47.79885,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 757.2793,403.99968 Z",
+            "brand_path_mark_dark_left" to "m 200.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49217,0 L 284,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 276.7207,108 Z",
+            "brand_path_mark_dark_right" to "m 311.6465,403.99968 74.4609,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49217,0 L 228,190.66179 v 76.36719 l 47.79885,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 235.2793,403.99968 Z",
         )
         original.forEach { (key, path) -> assertEquals(key, path, pathsMap.getValue(key)) }
     }

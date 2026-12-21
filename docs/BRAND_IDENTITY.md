@@ -23,7 +23,7 @@ Android `applicationId`、Gradle `namespace` 与 Kotlin 源码包统一为 `cn.c
 
 ## 图标资产
 
-1.3.43 起，brand_paths.xml 分别保存浅色和深色 SVG 原始路径。深色图形通过 brand_artwork_dark.xml 的 translateX="-522" 还原位置。单色图标和状态栏使用浅色轮廓。更新时保留小数、分段圆弧和坐标变换。
+1.3.43 起，brand_paths.xml 分别保存浅色和深色 SVG 的画布坐标。深色原稿的水平位移已合入起点和绝对横坐标，无需额外移动图层。单色图标和状态栏使用浅色轮廓。更新时保留小数、分段圆弧和相对位移。
 
 Android 已从所有者提供的 `campus-assistant-brand.zip` 导入原版矢量路径：独立深色/浅色 Adaptive Icon、单色图层和设置页预览。iOS 原始 `ios/AppIcon.appiconset`（含浅色/深色 1024 图标及设备尺寸）和 Web 图标仍以所有者原始资源包为准，待 iOS/Web 工程接入时使用；HarmonyOS 工程建立后从同一矢量标志导出其所需尺寸。
 
