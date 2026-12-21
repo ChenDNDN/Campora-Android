@@ -57,7 +57,7 @@ internal data class ExamDisplayItem(
                 else -> "还有 ${daysDelta} 天"
             }
             ExamPhase.PAST -> "已结束"
-            ExamPhase.UNDATED -> "待公布"
+            ExamPhase.UNDATED -> "无数据"
         }
 }
 
@@ -88,7 +88,7 @@ internal object AcademicExamsLogic {
     ): List<ExamDisplayItem> =
         rows.map { row ->
             val name = row.text("name").ifBlank { "未命名考试" }
-            val time = row.text("time").ifBlank { "待公布" }
+            val time = row.text("time").ifBlank { "无数据" }
             val place = row.text("place")
             val teacher = row.text("teacher")
             val date = parseDate(time)
@@ -220,7 +220,7 @@ internal object AcademicExamsLogic {
                         Text(
                             when {
                                 upcomingCount > 0 && undatedCount > 0 && undatedCount < upcomingCount ->
-                                    "待考 $upcomingCount 场（含 $undatedCount 场待公布）"
+                                    "待考 $upcomingCount 场（含 $undatedCount 场无数据）"
                                 upcomingCount > 0 -> "待考 $upcomingCount 场"
                                 else -> "共 ${allItems.size} 场考试"
                             },
@@ -229,7 +229,7 @@ internal object AcademicExamsLogic {
                         )
                         Text(
                             nearestUpcoming?.let { "下一场 · ${it.name}" }
-                                ?: if (undatedCount > 0) "待考时间待公布" else "本学期考试均已结束",
+                                ?: if (undatedCount > 0) "待考时间无数据" else "本学期考试均已结束",
                             style = CampusTypography.caption,
                             color = muted,
                             maxLines = 1,

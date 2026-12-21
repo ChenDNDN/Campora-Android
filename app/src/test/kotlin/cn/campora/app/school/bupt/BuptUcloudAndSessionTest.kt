@@ -230,7 +230,19 @@ class BuptUcloudAndSessionTest {
         val overdueOnly = AcademicAssignmentsLogic.nearestPending(listOf(rows.first()), now)
         assertEquals("a0", overdueOnly?.first?.optString("id"))
         assertEquals(true, overdueOnly?.second)
-        assertEquals(1, AcademicAssignmentsLogic.filterRows(rows, "pending", "操作系统").size)
+        assertEquals(1, AcademicAssignmentsLogic.filterRows(rows, "pending", "操作系统", now).size)
+        // Both pending and done filter modes sort strictly by distance to now (undated last).
+        val pendingSorted = AcademicAssignmentsLogic.filterRows(rows, "pending", "", now)
+        assertEquals(listOf("a2", "a1", "a0"), pendingSorted.map { it.getString("id") })
+        val doneRows = listOf(
+            JSONObject().put("id", "d_far").put("course", "A").put("title", "早").put("due", "2026-12-01 23:59").put("status", "1"),
+            JSONObject().put("id", "d_none").put("course", "A").put("title", "无").put("due", "").put("status", "0"),
+            JSONObject().put("id", "d_near").put("course", "A").put("title", "近").put("due", "2026-12-17 23:59").put("status", "1")
+        )
+        assertEquals(
+            listOf("d_near", "d_far", "d_none"),
+            AcademicAssignmentsLogic.filterRows(doneRows, "done", "", now).map { it.getString("id") }
+        )
         assertEquals("未提交" to true, AcademicAssignmentsLogic.statusMeta("99"))
         assertEquals("已批改" to false, AcademicAssignmentsLogic.statusMeta("1"))
     }

@@ -17,6 +17,12 @@ class CampusBusinessTest {
     private fun context(school:CampusSchool=CampusSchools.resolve("bupt"),who:SchoolIdentity?=identity,
         mobile:MobileAcademicState=live,qq:Boolean=false,campus:String="shahe")=
         CampusBusinessContext.resolve(school,campus,who,qq,"身份已记录",mobile)
+    @Test fun roomsCanReconnectOnlyForMatchingSavedAccount() {
+        val saved = MobileAcademicState(account=identity.studentId, savedPassword=true)
+        assertEquals(AccessGate.OPEN, CampusBusinessPolicy.gate(context(mobile=saved),"rooms"))
+        assertEquals(AccessGate.CONNECT_ACADEMIC, CampusBusinessPolicy.gate(context(mobile=saved.copy(account="other")),"rooms"))
+        assertEquals(AccessGate.VERIFY_IDENTITY, CampusBusinessPolicy.gate(context(who=null,mobile=saved),"rooms"))
+    }
     @Test fun schoolAndIdentityScopeRejectOtherAccountAndGuest() {
         val guest=context(CampusSchools.none)
         assertEquals(CampusStage.NO_SCHOOL,guest.stage)

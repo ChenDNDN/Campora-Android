@@ -31,7 +31,7 @@ class HomeDashboardLogicTest {
         assertEquals(HomeLessonState.ONGOING,HomeDashboardLogic.state(current,now))
         assertEquals(HomeLessonState.DONE,HomeDashboardLogic.state(current,now.plusHours(1)))
         assertEquals(11L,HomeDashboardLogic.minutesUntil(lesson("next","10:11","11:00"),now.plusSeconds(1)))
-        assertNull(HomeDashboardLogic.examDate("待公布"))
+        assertNull(HomeDashboardLogic.examDate("无数据"))
         assertEquals(now.toLocalDate(),HomeDashboardLogic.examDate("2026-12-12 10:00"))
     }
 }

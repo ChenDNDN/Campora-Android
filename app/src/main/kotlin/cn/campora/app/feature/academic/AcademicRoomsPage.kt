@@ -105,9 +105,9 @@ import cn.campora.app.motion.CampusMorphPair
     val isSnapshotToday = snapshotDate == todayDate
     val isLiveToday = snapshot?.optBoolean("mobileLive") == true && isSnapshotToday
 
-    var autoQueriedCampuses by remember(mobile?.account, mobile?.connected, mobile?.savedPassword) { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(selectedCampus, online) {
-        if (online && mobile.rooms[selectedCampus] == null && selectedCampus !in autoQueriedCampuses) {
+    var autoQueriedCampuses by remember(mobile?.account, mobile?.connected, mobile?.savedPassword, todayDate) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(selectedCampus, online, todayDate, mobile?.account) {
+        if (online && mobile.rooms[selectedCampus]?.text("date") != todayDate.toString() && selectedCampus !in autoQueriedCampuses) {
             autoQueriedCampuses = autoQueriedCampuses + selectedCampus
             repo.query(MobileQuery.ROOMS, "", selectedCampus)
         }
@@ -116,9 +116,9 @@ import cn.campora.app.motion.CampusMorphPair
     val occupiedSlots = remember(data, todayDate) { AcademicRoomsLogic.occupiedSlotsToday(data, todayDate) }
     val hasTodayCourseTable = remember(data, todayDate) { AcademicRoomsLogic.hasTodaySchedule(data, todayDate) }
 
-    var query by rememberSaveable { mutableStateOf("") }
-    var upcomingOnly by rememberSaveable { mutableStateOf(true) }
-    var avoidBusy by rememberSaveable(hasTodayCourseTable) { mutableStateOf(hasTodayCourseTable) }
+    var query by rememberSaveable(selectedCampus) { mutableStateOf("") }
+    var upcomingOnly by rememberSaveable { mutableStateOf(false) }
+    var avoidBusy by rememberSaveable(hasTodayCourseTable) { mutableStateOf(false) }
 
     val sections = remember(snapshot, query, avoidBusy, occupiedSlots, upcomingOnly, todayDate, nowTime) {
         AcademicRoomsLogic.buildSections(
@@ -134,7 +134,8 @@ import cn.campora.app.motion.CampusMorphPair
     val totalRooms = remember(selectedCampus, sections) {
         AcademicRoomsLogic.countUniqueRooms(selectedCampus, sections)
     }
-    val refreshing = mobile != null && MobileQuery.ROOMS in mobile.activeQueries
+    val refreshing = mobile != null && selectedCampus in mobile.queryingCampuses
+    val roomError = mobile?.roomErrors?.get(selectedCampus)
     val focusManager = LocalFocusManager.current
 
     var expandedKeys by rememberSaveable(selectedCampus) { mutableStateOf<List<String>>(emptyList()) }
@@ -240,7 +241,7 @@ import cn.campora.app.motion.CampusMorphPair
             }
         }
 
-        if (online && MobileQuery.ROOMS in mobile.failedQueries && mobile.status.isNotBlank() && mobile.status != "刷新中") {
+        if (!roomError.isNullOrBlank()) {
             item(key = "rooms-error") {
                 val shape = RoundedCornerShape(18.dp)
                 Box(
@@ -249,7 +250,7 @@ import cn.campora.app.motion.CampusMorphPair
                         .background(CampusDanger.copy(alpha = if (dark) .16f else .10f))
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Text(mobile.status, fontSize = 13.sp, lineHeight = 18.sp, color = CampusDanger)
+                    Text(roomError, fontSize = 13.sp, lineHeight = 18.sp, color = CampusDanger)
                 }
             }
         }
@@ -290,6 +291,7 @@ import cn.campora.app.motion.CampusMorphPair
                     val badgeInk = if (isToday) success else muted
                     CampusStatusBadge(
                         text = when {
+                            roomError != null -> "上次同步"
                             isToday -> "今日在线"
                             !isSnapshotToday && dateText.isNotBlank() -> "历史"
                             else -> "离线参考"
@@ -316,6 +318,8 @@ import cn.campora.app.motion.CampusMorphPair
                     val hasAnyPeriod = (snapshot?.optJSONArray("periods")?.length() ?: 0) > 0
                     Text(
                         when {
+                            refreshing -> "正在查询空教室…"
+                            roomError != null && snapshot == null -> "未能获取空教室"
                             snapshot == null -> "尚未获取${campusName(provider, selectedCampus)}空教室"
                             query.isNotBlank() -> "未找到匹配“$query”的教室"
                             hasAnyPeriod -> "当前时段筛选下暂无可用教室"

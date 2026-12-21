@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -17,6 +19,22 @@ import org.json.JSONObject
 import org.json.JSONArray
 import org.json.JSONTokener
 import java.util.concurrent.TimeUnit
+
+// Some servers append a second error object. Prefer a successful, populated
+// classroom report, but never accept a placeholder as a successful recovery.
+internal fun parseRoomResponse(raw: String): JSONObject {
+    val first = runCatching { JSONTokener(raw.trim()).nextValue() as? JSONObject }.getOrNull()
+    if (first != null && first.optString("code")=="1" && hasPopulatedRooms(first)) return first
+    return parseMobileResponse(raw)
+}
+
+private fun hasPopulatedRooms(response: JSONObject): Boolean {
+    val records = response.optJSONArray("data") ?: return false
+    return (0 until records.length()).any { i ->
+        val row = records.optJSONObject(i) ?: return@any false
+        row.optString("NODENAME").isNotBlank() && (row.opt("CLASSROOMS") as? String)?.isNotBlank() == true
+    }
+}
 
 internal fun parseMobileResponse(raw: String): JSONObject {
     val trimmed = raw.trim()
@@ -43,6 +61,9 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
         .callTimeout(25,TimeUnit.SECONDS)
         .cookieJar(CookieJar.NO_COOKIES)
         .build()
+    // Room reports can take longer than OkHttp's default 10s read timeout.
+    private val roomClient = client.newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS).callTimeout(70, TimeUnit.SECONDS).build()
     @Volatile private var token:String?=null
     val connected:Boolean get()=token!=null
     fun sessionToken():String=token ?: error("请先连接移动教务")
@@ -59,8 +80,13 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             .header("Cache-Control","no-store")
             .header("User-Agent","Mozilla/5.0")
         if(authenticated) builder.header("token",token?:error("请先连接移动教务"))
-        if(get) builder.get() else builder.post(form?:FormBody.Builder().build())
-        client.newCall(builder.build()).execute().use { response ->
+        when {
+            get -> builder.get()
+            path == "todayClassrooms" -> builder.post("".toRequestBody("application/x-www-form-urlencoded; charset=UTF-8".toMediaType()))
+            else -> builder.post(form?:FormBody.Builder().build())
+        }
+        val transport = if (path=="todayClassrooms") roomClient else client
+        transport.newCall(builder.build()).execute().use { response ->
             if(authenticated && (response.code==401 || response.code==403)) throw MobileSessionRejected()
             if(!authenticated && response.code==401) throw MobileLoginRejected()
             if(!response.isSuccessful && response.code!=500) error("学校接口 HTTP "+response.code)
@@ -68,7 +94,8 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             val limit=4L*1024L*1024L
             source.request(limit+1)
             if(source.buffer.size>limit) error("学校响应超过大小限制")
-            val json=parseMobileResponse(source.readUtf8())
+            val raw=source.readUtf8()
+            val json=if(path=="todayClassrooms") parseRoomResponse(raw) else parseMobileResponse(raw)
             val code=json.opt("code")?.toString()?.trim().orEmpty()
             val detail=json.optString("Msg").ifBlank { json.optString("msg") }.trim()
             val authRejected=code=="401" || (authenticated && code!="1" && (
@@ -80,7 +107,7 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
                     detail.contains("重新连接")
                 ))
             if(authenticated && authRejected) throw MobileSessionRejected()
-            if(!response.isSuccessful) error("学校接口 HTTP "+response.code)
+            if(!response.isSuccessful && !(path=="todayClassrooms" && response.code==500 && code=="1" && hasPopulatedRooms(json))) error("学校接口 HTTP "+response.code)
             if(code!="1") {
                 if(!authenticated) throw MobileLoginRejected()
                 error(if(detail.isNotBlank()) "学校接口异常：$detail" else "学校接口未确认请求成功，请检查会话或稍后重试")
@@ -116,15 +143,17 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             MobileQuery.SCHEDULE -> request("student/curriculum",mapOf("week" to "all"),referer="$origin/sjd/")
             MobileQuery.EXAMS -> request("student/examinationArrangement",mapOf("semester" to semester),referer="$origin/sjd/#/login")
             MobileQuery.GRADES -> request("student/termGPA",mapOf("semester" to semester,"type" to "1"),referer="$origin/sjd/#/login")
-            MobileQuery.ROOMS -> try {
-                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/#/restClassroom")
-            } catch(e:kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch(e:MobileSessionRejected) {
-                throw e
-            } catch(_:Exception) {
-                kotlinx.coroutines.delay(450)
-                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/#/restClassroom")
+            MobileQuery.ROOMS -> {
+                val params = mapOf("campusId" to mobileCampusId(campus))
+                suspend fun rooms(get: Boolean) = request(
+                    "todayClassrooms", params, get=get,
+                    referer=if (get) "$origin/sjd/" else "$origin/sjd/#/restClassroom"
+                )
+                val preferGet = campus == "shahe"
+                try { rooms(preferGet) }
+                catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                catch(e:MobileSessionRejected) { throw e }
+                catch(_:Exception) { rooms(!preferGet) }
             }
             MobileQuery.TERMS -> request("semesterList",referer="$origin/sjd/#/login")
         }

@@ -16,11 +16,26 @@ internal object AcademicAssignmentsLogic {
         return (fromSync + fromItems).distinct()
     }
 
-    fun filterRows(rows: List<JSONObject>, statusFilter: String, selectedCourse: String): List<JSONObject> =
+    fun filterRows(
+        rows: List<JSONObject>,
+        statusFilter: String,
+        selectedCourse: String,
+        now: LocalDateTime = CampusClock.now().toLocalDateTime()
+    ): List<JSONObject> =
         rows.filter { row ->
             AcademicLogic.assignmentMatches(row.text("status"), statusFilter) &&
                 (selectedCourse.isBlank() || row.text("course") == selectedCourse)
-        }
+        }.sortedWith(
+            compareBy<JSONObject>(
+                { row ->
+                    val due = parseDueDateTime(row.text("due"))
+                    if (due == null) Long.MAX_VALUE
+                    else kotlin.math.abs(java.time.Duration.between(now, due).seconds)
+                },
+                { row -> row.text("due").ifBlank { "9999" } },
+                { row -> row.text("title") }
+            )
+        )
 
     fun statusMeta(rawStatus: String): Pair<String, Boolean> = when (rawStatus.trim()) {
         "99", "" -> "未提交" to true

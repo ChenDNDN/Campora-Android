@@ -98,5 +98,13 @@ internal class BuptTeachingServices(
     }
     override suspend fun ensureFreshSession(forceRefresh: Boolean, rejectedAccessToken: String?) =
         teachingCoordinator.ensureFreshSession(forceRefresh, rejectedAccessToken)
+    override suspend fun renewPortal() = teachingCoordinator.renewPortal { account, password ->
+        val flow = SchoolLoginFlow()
+        try {
+            flow.prepare()
+            val result = flow.login(account, password)
+            TeachingAuthOutcome(result.identity, result.session, result.ssoCookies)
+        } finally { flow.clear() }
+    }
     override suspend fun refreshExplicitly() = teachingCoordinator.refreshExplicitly()
 }

@@ -58,5 +58,6 @@ internal interface TeachingServices {
     suspend fun validate(ticket: String, state: String): SchoolIdentity
     suspend fun login(username: String, password: String): TeachingAuthOutcome
     suspend fun ensureFreshSession(forceRefresh: Boolean, rejectedAccessToken: String?): TeachingSession?
+    suspend fun renewPortal(): Boolean = false
     suspend fun refreshExplicitly(): RefreshSchoolSessionOutcome
 }

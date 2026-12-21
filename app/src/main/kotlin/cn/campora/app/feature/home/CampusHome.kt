@@ -263,7 +263,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         "近期考试",
                         when {
                             exams == null -> "尚未获取"
-                            undated > 0 -> "含 $undated 场待公布"
+                            undated > 0 -> "含 $undated 场无数据"
                             else -> "未来 14 天"
                         },
                         { go("exams") }

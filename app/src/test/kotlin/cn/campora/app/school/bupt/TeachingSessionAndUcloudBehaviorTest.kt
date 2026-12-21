@@ -23,6 +23,41 @@ import kotlin.coroutines.ContinuationInterceptor
 
 class TeachingSessionAndUcloudBehaviorTest {
 
+    @Test fun portalKeepsTicketOnHttpsAndRejectsOtherOrigins() {
+        val path = "/system/resource/code/auth/clogin.jsp?ticket=fake%2Bvalue&owner=1"
+        assertEquals("https://mymob.bupt.edu.cn$path",securePortalRedirect("http://mymob.bupt.edu.cn:80$path"))
+        assertNull(securePortalRedirect("http://my.bupt.edu.cn$path"))
+        assertNull(securePortalRedirect("http://mymob.bupt.edu.cn.example.org$path"))
+        assertNull(securePortalRedirect("http://user@mymob.bupt.edu.cn$path"))
+        assertTrue(isPortalLogin("https://auth.bupt.edu.cn/authserver/login?service=example"))
+        assertTrue(!isPortalLogin("https://auth.bupt.edu.cn.example.org/authserver/login"))
+    }
+
+    @Test fun portalRenewalPreservesCloudAndChecksIdentityAndGeneration() = runBlocking {
+        val id = SchoolIdentity("student", "test", 1, "bupt")
+        val cloud = TeachingSession(id, "old", "refresh", 5000, "uid")
+        val cookies = listOf(PersistedSsoCookie("test","fake","auth.bupt.edu.cn",expiresAt=2000))
+        var gen = 1
+        var writes = 0
+        var password: String? = null
+        val coordinator = TeachingSessionCoordinator(
+            configured={true}, currentIdentity={id}, currentGeneration={gen}, currentSsoCookies={emptyList()},
+            refreshWithSession={null}, mintFromCookies={null}, readSavedPassword={password},
+            loginWithPassword={_,_->null}, nowMs={1000L},
+            persistSession={_,s,c->assertEquals(cloud,s);assertEquals(cookies,c);writes++},
+            onSessionUpdated={_,_,_->}
+        ).apply { setSession(cloud) }
+        val good = TeachingAuthOutcome(id,null,cookies)
+        assertTrue(!coordinator.renewPortal { _,_->error("no password") })
+        password = "test"
+        assertTrue(!coordinator.renewPortal { _,_->good.copy(identity=id.copy(studentId="other")) })
+        assertTrue(!coordinator.renewPortal { _,_->gen++;good })
+        assertTrue(!coordinator.renewPortal { _,_->good.copy(ssoCookies=emptyList()) })
+        assertTrue(coordinator.renewPortal { _,_->good })
+        assertEquals(1,writes)
+        assertEquals(cloud,coordinator.currentSession)
+    }
+
     private class FakeUcloudGateway(
         private val coursesHandler: suspend (TeachingSession) -> List<LearningCourse>,
         private val assignmentsHandler: suspend (TeachingSession, LearningCourse) -> List<LearningAssignment> = { _, _ -> emptyList() },
