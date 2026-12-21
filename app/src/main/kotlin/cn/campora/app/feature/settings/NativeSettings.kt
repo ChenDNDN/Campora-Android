@@ -237,16 +237,15 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             onBack()
         }
     }
-    val canPreviewBack=!searching && !infoMenu.isOpenOrClosing && !imeMovingOrVisible && pendingStack==null && !pendingInfoMenu
-    BackHandler(enabled=active && !canPreviewBack && !motion.gesturing) { back() }
+    BackHandler(enabled=active) { back() }
     // The root owns the actual button slots. Keep their callbacks current without
     // publishing a fresh lambda object on every recomposition.
     val latestHeaderBack by rememberUpdatedState<()->Unit>({back()})
     val latestHeaderInfo by rememberUpdatedState<()->Unit>({openInfoMenu()})
     val latestHeaderSection by rememberUpdatedState<(String)->Unit>({openSection(it)})
     val latestHeaderOpen by rememberUpdatedState(open)
-    val headerBinding=remember(section,infoMenu,canPreviewBack) {
-        SettingsHeaderBinding(section,infoMenu,canPreviewBack,{latestHeaderBack()},{latestHeaderInfo()},
+    val headerBinding=remember(section,infoMenu) {
+        SettingsHeaderBinding(section,infoMenu,{latestHeaderBack()},{latestHeaderInfo()},
             {latestHeaderSection(it)},{latestHeaderOpen(it)})
     }
     SideEffect { if(active) onHeaderBinding(headerBinding) }
