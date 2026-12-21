@@ -1,3 +1,15 @@
+# 1.3.41 / 135（液态玻璃 AI 按钮融接与 AI 页面防触摸穿透）
+
+- **Liquid Glass 标签栏与 AI 按钮液态融接（`CampusDesignTheme.kt`）**：
+  - 将 `GlasmioNavigationBar` 与右侧 `GlasmioIconButton`（`nativeNavigationFlex = true`）从普通 `Row` 迁入 Glasmio 自带的 `BottomNavigationContact(backdrop = LocalGlassBackdrop.current)` 容器，间距调整为 `8.dp`，共享同一材质宿主并支持连续液态接触轮廓。
+- **修复「AI 助手」页面触摸穿透至主页（`CampusApp.kt`）**：
+  - 在 `aiActive` 覆盖层内增加 `Box(Modifier.fillMaxSize().blockChromeTouches())`，阻止点击事件穿透到底层主页。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.40 / 134（Liquid Glass 标签栏精修与独立 AI 入口按钮）
 
 - **Liquid Glass 深浅色标签栏精修（`CampusDesignTheme.kt` / `BottomNavigation.kt`）**：
