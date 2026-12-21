@@ -9,7 +9,6 @@ import org.junit.Test
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
-import kotlin.math.abs
 import cn.campora.app.R
 import cn.campora.app.reminder.*
 
@@ -112,7 +111,8 @@ class AppIconTest {
         )
 
         val pathsMap = stringResources("res/brand/values/brand_paths.xml")
-        assertEquals(setOf("brand_path_canvas", "brand_path_mark_left", "brand_path_mark_right"), pathsMap.keys)
+        assertEquals(setOf("brand_path_canvas", "brand_path_mark_left", "brand_path_mark_right",
+            "brand_path_mark_dark_left", "brand_path_mark_dark_right"), pathsMap.keys)
 
         fun logo(name: String, expectedColors: List<String>?): List<String> {
             val root = xml("res/brand/drawable/$name.xml")
@@ -121,7 +121,13 @@ class AppIconTest {
             assertEquals(intrinsic, root.getAttribute("android:height"))
             assertEquals("512", root.getAttribute("android:viewportWidth"))
             assertEquals("512", root.getAttribute("android:viewportHeight"))
-            assertEquals(0, root.getElementsByTagName("group").length)
+            val groups = root.getElementsByTagName("group")
+            if (name == "brand_artwork_dark") {
+                assertEquals(1, groups.length)
+                val group = groups.item(0) as Element
+                assertEquals("-522", group.getAttribute("android:translateX"))
+                assertEquals(2, group.getElementsByTagName("path").length)
+            } else assertEquals(0, groups.length)
             val paths = root.getElementsByTagName("path")
             assertEquals(if (expectedColors != null) 3 else 2, paths.length)
             return List(paths.length) { i ->
@@ -139,7 +145,7 @@ class AppIconTest {
             "@string/brand_path_mark_right"
         )
         assertEquals(
-            expectedArtworkPaths,
+            expectedArtworkPaths.map { it.replace("mark_", "mark_dark_") },
             logo(
                 "brand_artwork_dark",
                 listOf("@color/brand_bg_dark", "@color/brand_fg_dark_left", "@color/brand_fg_dark_right")
@@ -194,7 +200,7 @@ class AppIconTest {
         }
     }
 
-    @Test fun notificationSmallIconReusesBrandPathsWithCenteredShiftAndSymmetry() {
+    @Test fun notificationSmallIconReusesBrandPathsWithCenteredShift() {
         val stat = xml("res/notification/drawable/ic_stat_campora.xml")
         assertEquals("24dp", stat.getAttribute("android:width"))
         assertEquals("24dp", stat.getAttribute("android:height"))
@@ -212,44 +218,20 @@ class AppIconTest {
         assertEquals("@string/brand_path_mark_left", (statPaths.item(0) as Element).getAttribute("android:pathData"))
         assertEquals("@string/brand_path_mark_right", (statPaths.item(1) as Element).getAttribute("android:pathData"))
 
-        val pathsMap = stringResources("res/brand/values/brand_paths.xml")
-        data class Segment(val cmd: String, val nums: List<Double>)
-        fun parse(data: String): List<Segment> {
-            val tokens = data.trim().split(Regex("\\s+"))
-            val result = mutableListOf<Segment>()
-            var idx = 0
-            while (idx < tokens.size) {
-                val cmd = tokens[idx++]
-                val nums = mutableListOf<Double>()
-                while (idx < tokens.size && tokens[idx].toDoubleOrNull() != null) {
-                    nums.add(tokens[idx++].toDouble())
-                }
-                result.add(Segment(cmd, nums))
-            }
-            return result
-        }
-
-        // Verify exact 180-degree central symmetry around (256, 256) in 512x512 (which shifts to (384, 384) in 768x768).
-        val left = parse(pathsMap.getValue("brand_path_mark_left"))
-        val right = parse(pathsMap.getValue("brand_path_mark_right"))
-        assertEquals(left.size, right.size)
-        for (k in left.indices) {
-            assertEquals(left[k].cmd, right[k].cmd)
-            when (left[k].cmd) {
-                "M", "L" -> {
-                    assertTrue(abs(left[k].nums[0] + right[k].nums[0] - 512.0) < 1e-3)
-                    assertTrue(abs(left[k].nums[1] + right[k].nums[1] - 512.0) < 1e-3)
-                }
-                "A" -> {
-                    for (j in 0..4) assertEquals(left[k].nums[j], right[k].nums[j], 1e-6)
-                    assertTrue(abs(left[k].nums[5] + right[k].nums[5] - 512.0) < 1e-3)
-                    assertTrue(abs(left[k].nums[6] + right[k].nums[6] - 512.0) < 1e-3)
-                }
-            }
-        }
-
         val reminderCode = File("src/main/kotlin/cn/campora/app/reminder/ReminderEngine.kt").readText()
         assertTrue(reminderCode.contains("setSmallIcon(R.drawable.ic_stat_campora)"))
+    }
+
+    @Test fun exactBrandSvgPathsMatchBothOriginals() {
+        val pathsMap = stringResources("res/brand/values/brand_paths.xml")
+        // Preserve the supplied paths including all fractional coordinates and arc segments.
+        val original = mapOf(
+            "brand_path_mark_left" to "m 200.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49219,0 L 284,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 276.7207,108 Z",
+            "brand_path_mark_right" to "m 311.64648,403.99968 74.46094,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49219,0 L 228,190.66179 v 76.36719 l 47.79883,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 235.2793,403.99968 Z",
+            "brand_path_mark_dark_left" to "m 722.35352,108 -74.46094,74.46094 a 105,105 0 0 0 0,148.49218 105,105 0 0 0 148.49217,0 L 806,321.33789 V 244.9707 l -47.79883,47.79883 a 51,51 0 0 1 -72.125,0 51,51 0 0 1 0,-72.125 L 798.7207,108 Z",
+            "brand_path_mark_dark_right" to "m 833.6465,403.99968 74.4609,-74.46094 a 105,105 0 0 0 0,-148.49218 105,105 0 0 0 -148.49217,0 L 750,190.66179 v 76.36719 l 47.79885,-47.79883 a 51,51 0 0 1 72.125,0 51,51 0 0 1 0,72.125 L 757.2793,403.99968 Z",
+        )
+        original.forEach { (key, path) -> assertEquals(key, path, pathsMap.getValue(key)) }
     }
 
     @Test fun superXUsesOriginalArtworkForBothStyles() {
