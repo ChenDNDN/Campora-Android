@@ -74,6 +74,7 @@ internal object CampusBusinessPolicy {
             }
             ServiceKind.ACADEMIC -> when {
                 context.identity==null -> AccessGate.VERIFY_IDENTITY
+                key == "rooms" && context.mobile.savedPassword && context.mobile.account == context.identity.studentId -> AccessGate.OPEN
                 !context.mobile.connected && !context.mobile.hasResult(key, context.campus) -> AccessGate.CONNECT_ACADEMIC
                 else -> AccessGate.OPEN
             }

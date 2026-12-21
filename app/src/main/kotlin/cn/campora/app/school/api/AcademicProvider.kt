@@ -17,6 +17,8 @@ internal data class MobileAcademicState(
     val savedPassword:Boolean=false,val autoRefresh:Boolean=true,
     val activeQueries:Set<MobileQuery> = emptySet(),val completedQueries:Set<MobileQuery> = emptySet(),
     val failedQueries:Set<MobileQuery> = emptySet(),val gradeTerm:String="",val examTerm:String="",val currentGradeTerm:String="",
+    val roomErrors:Map<String,String> = emptyMap(),
+    val queryingCampuses:Set<String> = emptySet(),
     val examReports:Map<String,JSONObject> = emptyMap()
 ) {
     fun hasResult(route: String, campus: String): Boolean = when (route) {

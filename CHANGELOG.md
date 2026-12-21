@@ -1,3 +1,20 @@
+# 1.3.45 / 139（空教室与校园通知优化、作业排序与考试无数据文案统一）
+
+- **作业排序优化（`AcademicAssignmentsLogic.kt` / `AcademicAssignmentsPage.kt`）**：
+  - 「待完成」「已完成」与「全部」列表统一按距当前时间的绝对距离由近到远排列，无截止日期条目排在末尾。
+- **考试缺省文案统一（`MobileAcademicModels.kt` / `AcademicExamsPage.kt` / `CampusHome.kt`）**：
+  - 将考试中未获取到具体时间/日期数据的「待公布」描述统一改为「无数据」。
+- **空教室并发获取与容错（`MobileAcademic.kt` / `MobileAcademicRepository.kt` / `AcademicRoomsPage.kt` / `AcademicProvider.kt` / `CampusBusiness.kt`）**：
+  - 新增独立 60s 读超时客户端、`parseRoomResponse` 容错、`todayClassrooms` 按校区优先 GET/POST 回退及完整响应校验；
+  - 并发拉取沙河与西土城双校区空教室并分别维护 `queryingCampuses` 与 `roomErrors`，支持增量落盘与自动重连直达。
+- **校园通知页与门户会话续期（`AndroidManifest.xml` / `system_campus_network_security.xml` / `BuptWebViewerPage.kt` / `BuptPages.kt` / `BuptWebSessionBridge.kt` / `BuptUcloudRepository.kt` / `BuptTeachingServices.kt` / `SchoolSessionManager.kt`）**：
+  - 已认证状态下「校园通知」直达内置门户阅读器，支持「原版 / 移动版」切换，仅对 `my.bupt.edu.cn` GET/HEAD 开放传统 CAS 所需的 HTTP 回调，并支持门户会话过期自动续期。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.44 / 138（修复教学云自动重认证与沙河空教室获取）
 
 - **教学云会话过期自动重新认证（`SchoolAuth.kt` / `BuptTeachingServices.kt` / `BuptUcloudRepository.kt` / `SchoolSessionManager.kt`）**：

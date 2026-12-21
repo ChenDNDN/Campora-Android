@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- The legacy notice service only accepts its registered HTTP CAS callback. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">my.bupt.edu.cn</domain>
+    </domain-config>
+</network-security-config>

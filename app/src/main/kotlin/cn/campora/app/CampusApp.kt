@@ -227,7 +227,9 @@ import cn.campora.app.school.*
             }
             else toast.show("当前学校不支持该服务", isError = true)
         } else {
-            val target=if(key.startsWith("school_web/assignment_detail/")) {
+            val target=if(key=="notices" && business.identity!=null && "school_web/notices" in business.provider.webRoutes) {
+                "school_web/notices"
+            } else if(key.startsWith("school_web/assignment_detail/")) {
                 webAssignmentId=Uri.decode(key.removePrefix("school_web/assignment_detail/"))
                 "school_web/assignment_detail"
             } else CampusNavigationPolicy.detailRoute(key)

@@ -214,8 +214,8 @@ import cn.campora.app.motion.CampusMorphPair
     LaunchedEffect(courseOptions) {
         if (selectedCourse.isNotBlank() && selectedCourse !in courseOptions) selectedCourse = ""
     }
-    val visibleRows = remember(allRows, filterMode, selectedCourse) {
-        AcademicAssignmentsLogic.filterRows(allRows, filterMode, selectedCourse)
+    val visibleRows = remember(allRows, filterMode, selectedCourse, nowLocal) {
+        AcademicAssignmentsLogic.filterRows(allRows, filterMode, selectedCourse, nowLocal)
     }
     val pendingCount = remember(allRows) {
         allRows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }

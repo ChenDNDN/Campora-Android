@@ -122,7 +122,7 @@ internal object MobileAcademicModels {
         data.forEach { row ->
             val name=field(row,"courseName");require(name.isNotBlank())
             val time=field(row,"time").ifBlank { listOf(field(row,"ksqssj"),field(row,"zssj1"),field(row,"zssj2")).filter { it.isNotBlank() }.joinToString(" ") }
-            items.put(JSONObject().put("name",name).put("time",time.ifBlank { "待公布" }).put("place",field(row,"examinationPlace")).put("teacher",field(row,"teacherName")))
+            items.put(JSONObject().put("name",name).put("time",time.ifBlank { "无数据" }).put("place",field(row,"examinationPlace")).put("teacher",field(row,"teacherName")))
         }
         return meta().put("source","bupt-mobile-exams").put("kind","exams").put("termId",term).put("items",items)
     }

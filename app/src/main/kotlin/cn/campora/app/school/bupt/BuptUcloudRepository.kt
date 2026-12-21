@@ -118,6 +118,26 @@ internal class TeachingSessionCoordinator(
         }
     }
 
+    // Portal CAS cookies expire independently of the teaching-cloud access token.
+    suspend fun renewPortal(login: suspend (String, String) -> TeachingAuthOutcome): Boolean {
+        val id = currentIdentity()?.takeIf { it.schoolId == "bupt" } ?: return false
+        val gen = currentGeneration()
+        return mutex.withLock {
+            fun valid() = isValidScope(gen, id.studentId)
+            if (!valid()) return@withLock false
+            val pwd = readSavedPassword(id.studentId) ?: return@withLock false
+            if (!valid()) return@withLock false
+            val result = login(id.studentId, pwd)
+            if (!valid() || result.identity.studentId != id.studentId || result.identity.schoolId != id.schoolId ||
+                result.ssoCookies.none { it.isValid(nowMs()) }) return@withLock false
+            val active = currentSession?.takeIf { it.identity.studentId == id.studentId }
+            persistSession(id, active, result.ssoCookies)
+            if (!valid()) return@withLock false
+            onSessionUpdated(active, result.ssoCookies, "校园通知会话已更新")
+            true
+        }
+    }
+
     suspend fun refreshExplicitly(): RefreshSchoolSessionOutcome {
         if (!configured()) return RefreshSchoolSessionOutcome.Ignored
         val initialId = currentIdentity()?.takeIf { it.schoolId == "bupt" } ?: return RefreshSchoolSessionOutcome.Ignored

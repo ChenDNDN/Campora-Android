@@ -14,6 +14,14 @@ import cn.campora.app.feature.home.*
 import cn.campora.app.school.*
 
 
+internal fun recentRoomSnapshot(snapshot: org.json.JSONObject?, now: Long = System.currentTimeMillis()): Boolean {
+    if (snapshot == null) return false
+    val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate()
+    if (snapshot.optString("date") != day.toString()) return false
+    val fetched = runCatching { java.time.OffsetDateTime.parse(snapshot.optString("fetchedAt")).toInstant().toEpochMilli() }.getOrNull() ?: return false
+    return now - fetched in 0L until 600_000L && snapshot.optJSONArray("periods") != null
+}
+
 /** Account-bound session. Password is stored only after explicit opt-in and successful login. */
 internal class MobileAcademicRepository(context:Context,private val scope:CoroutineScope) : AcademicProvider {
     private val store=MobileAcademicStore(context)
@@ -38,6 +46,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         ++generation
         val previous=job
         previous?.cancel()
+        synchronized(pendingRoomCampuses) { pendingRoomCampuses.clear() }
         api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt="";lastRefresh=0
         _state.value=MobileAcademicState(account=account)
         if(account==null) return
@@ -110,6 +119,12 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         }
     }
     private fun mobileErrorStatus(error:Throwable):String {
+        when (error) {
+            is java.io.InterruptedIOException -> return "学校接口响应超时，请稍后重试"
+            is java.net.UnknownHostException -> return "无法解析学校服务器地址，请检查网络"
+            is javax.net.ssl.SSLException -> return "无法建立安全连接，请检查网络"
+            is java.io.IOException -> return "学校服务器连接中断，请稍后重试"
+        }
         val msg=error.message?.trim().orEmpty()
         return if((error is IllegalStateException || error is IllegalArgumentException) && msg.isNotEmpty() && msg.length<=72) {
             "刷新失败：$msg"
@@ -225,14 +240,14 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override fun ensureCampus(campus:String) {
         if(campus !in setOf("shahe","xitucheng")) return
         desiredCampus=campus
-        if(_state.value.autoRefresh && (_state.value.connected || savedSecret!=null) && lastCampusAttempt!=campus) {
+        if(_state.value.autoRefresh && (_state.value.connected || savedSecret!=null) && lastCampusAttempt!=campus && !recentRoomSnapshot(_state.value.rooms[campus])) {
             query(MobileQuery.ROOMS,"",campus)
         }
     }
     override fun query(kind:MobileQuery,term:String,campus:String) {
         if(!_state.value.connected && savedSecret==null) return
         if(_state.value.busy) {
-            if(kind==MobileQuery.ROOMS && campus in setOf("shahe","xitucheng")) {
+            if(kind==MobileQuery.ROOMS && campus !in _state.value.queryingCampuses && campus in setOf("shahe","xitucheng")) {
                 synchronized(pendingRoomCampuses) { pendingRoomCampuses.add(campus) }
             }
             return
@@ -247,7 +262,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override fun refresh(campus:String) {
         if(!_state.value.connected && savedSecret==null) return
         desiredCampus=campus.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe"
-        execute { syncAll() }
+        execute { syncAll(forceRooms = true) }
     }
     private suspend fun tracked(kind:MobileQuery,term:String,campus:String) {
         val g=generation
@@ -261,15 +276,15 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             throw e
         } finally { if(g==generation) _state.value=_state.value.copy(activeQueries=emptySet()) }
     }
-    private suspend fun syncAll() {
+    private suspend fun syncAll(forceRooms:Boolean = false) {
         lastRefresh=System.currentTimeMillis()
         val failed=mutableListOf<String>()
         _state.value=_state.value.copy(completedQueries=emptySet(),failedQueries=emptySet(),status="刷新中")
         if(!api.connected) loginSaved()
-        for(kind in listOf(MobileQuery.SCHEDULE,MobileQuery.TERMS,MobileQuery.GRADES,MobileQuery.EXAMS,MobileQuery.ROOMS)) {
+        for(kind in listOf(MobileQuery.ROOMS,MobileQuery.SCHEDULE,MobileQuery.TERMS,MobileQuery.GRADES,MobileQuery.EXAMS)) {
             try {
                 // Home always receives current-term exams even when another term is selected.
-                tracked(kind, if(kind==MobileQuery.ROOMS) "__sync_all__" else "", desiredCampus)
+                tracked(kind, when { kind!=MobileQuery.ROOMS -> ""; forceRooms -> "__sync_all__"; else -> "__prefetch__" }, desiredCampus)
                 val selected=when(kind) { MobileQuery.GRADES->_state.value.gradeTerm;MobileQuery.EXAMS->_state.value.examTerm;else->"" }
                 if(selected.isNotBlank()) tracked(kind,selected,desiredCampus)
             }
@@ -303,15 +318,47 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             }
             MobileQuery.ROOMS -> {
                 lastCampusAttempt=campus
-                val result=MobileAcademicModels.rooms(api.query(kind,"",campus),campus)
-                _state.value=_state.value.copy(rooms=_state.value.rooms+(campus to result))
-                if(term == "__sync_all__") {
-                    val other = if(campus == "shahe") "xitucheng" else "shahe"
-                    runCatching {
-                        val otherResult = MobileAcademicModels.rooms(api.query(kind,"",other),other)
-                        _state.value=_state.value.copy(rooms=_state.value.rooms+(other to otherResult))
-                    }
+                val both = listOf(campus, if (campus=="shahe") "xitucheng" else "shahe")
+                val targets = when (term) {
+                    "__sync_all__" -> both
+                    "__prefetch__" -> both.filterNot { recentRoomSnapshot(_state.value.rooms[it]) }
+                    else -> listOf(campus)
                 }
+                if (targets.isEmpty()) return
+                val client = api
+                val owner = generation
+                synchronized(pendingRoomCampuses) { pendingRoomCampuses.removeAll(targets.toSet()) }
+                _state.value = _state.value.copy(queryingCampuses=targets.toSet(), roomErrors=_state.value.roomErrors - targets.toSet())
+                // Publish each campus as it finishes. Only the parent retries authentication.
+                val failures = coroutineScope {
+                    targets.map { id -> async {
+                        try {
+                            val data = client.query(kind, "", id)
+                            val result = withContext(Dispatchers.Default) { MobileAcademicModels.rooms(data, id) }
+                            ensureActive()
+                            if (generation == owner) {
+                                _state.value = _state.value.copy(rooms=_state.value.rooms+(id to result))
+                                // Checkpoint before grades, exams and the other campus finish.
+                                try {
+                                    lock.withLock {
+                                        val snapshot = _state.value
+                                        if (owner == generation) withContext(Dispatchers.IO) { store.saveResults(snapshot) }
+                                    }
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { /* execute retries the full cache write at completion. */ }
+                            }
+                            null
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) {
+                            if (generation == owner) _state.value = _state.value.copy(roomErrors=_state.value.roomErrors+(id to mobileErrorStatus(e)))
+                            e
+                        } finally {
+                            if (generation == owner) _state.value = _state.value.copy(queryingCampuses=_state.value.queryingCampuses-id)
+                        }
+                    } }.awaitAll().filterNotNull()
+                }
+                failures.filterIsInstance<MobileSessionRejected>().firstOrNull()?.let { throw it }
+                if (failures.size == targets.size) throw failures.first()
             }
             MobileQuery.TERMS -> _state.value=_state.value.copy(terms=MobileAcademicModels.terms(api.query(kind,"",campus)))
         }

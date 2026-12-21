@@ -102,6 +102,27 @@ class MobileAcademicModelsTest {
         assertEquals("2025-2026-2", academicTermLabel("2025-2026-2", "2026-2027-1"))
     }
 
+    @Test fun roomCacheExpiresAfterTenMinutesOrAtBeijingMidnight() {
+        val fetched = java.time.OffsetDateTime.parse("2026-12-21T23:55:00+08:00")
+        val room = JSONObject().put("date","2026-12-21").put("fetchedAt",fetched.toString()).put("periods",JSONArray())
+        val now = fetched.toInstant().toEpochMilli()
+        assertTrue(recentRoomSnapshot(room,now+299999))
+        assertFalse(recentRoomSnapshot(room,now+300000))
+        assertFalse(recentRoomSnapshot(room,now-1))
+        room.put("fetchedAt",fetched.minusMinutes(10).toString())
+        assertFalse(recentRoomSnapshot(room,now))
+        assertFalse(recentRoomSnapshot(room.put("fetchedAt","invalid"),now))
+    }
+
+    @Test fun populatedRoomReportSurvivesTrailingServerErrorOnlyForRooms() {
+        val raw = """{"code":"1","data":[{"NODENAME":"1","NODETIME":"08:00-08:45","CLASSROOMS":"S101,S102"}]}{"code":"0","Msg":"服务器内部错误"}"""
+        val data = parseRoomResponse(raw).getJSONArray("data")
+        val parsed = MobileAcademicModels.rooms(data, "shahe")
+        assertEquals(2,parsed.getJSONArray("periods").getJSONObject(0).getJSONArray("rooms").length())
+        assertThrows(IllegalStateException::class.java) { parseMobileResponse(raw) }
+        assertThrows(IllegalStateException::class.java) { parseRoomResponse(raw.replace("S101,S102","")) }
+    }
+
     @Test fun roomsParserHandlesArrayFalseCustomNodesDelimitersAndConcatenatedErrors() {
         val raw = JSONArray(
             """[
@@ -133,8 +154,9 @@ class MobileAcademicModelsTest {
         assertEquals(0, emptyRooms.getJSONArray("periods").length())
     }
 
-    @Test fun mobileAcademicRoomsUsesPostCleanRefererAndRetriesTransientFailure(): Unit = runBlocking {
+    @Test fun mobileAcademicShaheUsesGetThenPostOnTransientFailure(): Unit = runBlocking {
         val capturedRequestLine = java.util.concurrent.atomic.AtomicReference("")
+        val firstLine = java.util.concurrent.atomic.AtomicReference("")
         val capturedHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
         val attempts = java.util.concurrent.atomic.AtomicInteger(0)
         ServerSocket(0, 2, InetAddress.getLoopbackAddress()).use { server ->
@@ -143,6 +165,7 @@ class MobileAcademicModelsTest {
                     server.accept().use { sock ->
                         val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
                         capturedRequestLine.set(reader.readLine().orEmpty())
+                        if (idx == 0) firstLine.set(capturedRequestLine.get())
                         var contentLength = 0
                         while (true) {
                             val line = reader.readLine() ?: break
@@ -175,6 +198,7 @@ class MobileAcademicModelsTest {
             worker.join(3000)
 
             assertEquals(2, attempts.get())
+            assertTrue(firstLine.get().startsWith("GET /bjyddx/todayClassrooms?campusId=04 "))
             assertEquals(1, result.length())
             assertTrue(capturedRequestLine.get().startsWith("POST /bjyddx/todayClassrooms?campusId=04 "))
             assertEquals("$origin/sjd/#/restClassroom", capturedHeaders["referer"])
