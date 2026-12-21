@@ -1,3 +1,13 @@
+# 1.3.42 / 136（更新精确重绘版品牌 Logo 矢量路径）
+
+- 根据最新重绘的深浅色品牌 Logo 精确拟合更新唯一矢量真源 `app/src/main/res/brand/values/brand_paths.xml`（对齐整数顶底基准 `x = 200 / 312`、`y = 108 / 404`，外半径 `105` / 内半径 `51`，保持中心对称与无损矢量缩放）。
+- 所有引用真源的品牌原图、深浅色桌面启动器 Adaptive Icon、单色主题图标与通知小图标自动同步更新；品牌配色（浅色 `#F6F4EF` / `#0E4F43` / `#299D7C`、深色 `#101917` / `#2EC492` / `#F4F1E8`）保持不变。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.41 / 135（液态玻璃 AI 按钮融接与 AI 页面防触摸穿透）
 
 - **Liquid Glass 标签栏与 AI 按钮液态融接（`CampusDesignTheme.kt`）**：
