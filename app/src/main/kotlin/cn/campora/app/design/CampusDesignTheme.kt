@@ -215,10 +215,9 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
             LocalGlassColors provides navigationColors,
             LocalNavigationLensIcon provides lensIcon
         ) {
-            Row(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            BottomNavigationContact(
+                backdrop = LocalGlassBackdrop.current,
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
             ) {
                 GlasmioIconProvider(resolver = resolver) {
                     GlasmioNavigationBar(
@@ -233,9 +232,11 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
                             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 GlasmioIconButton(
                     onClick = { feedback(); onOpenAi() },
                     size = NavigationBarSurfaceHeight,
+                    nativeNavigationFlex = true,
                     modifier = Modifier.semantics { contentDescription = "AI 助手" }
                 ) {
                     AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp))

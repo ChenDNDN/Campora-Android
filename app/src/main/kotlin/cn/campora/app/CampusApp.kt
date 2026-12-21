@@ -790,6 +790,7 @@ import cn.campora.app.school.*
                     }
                     .background(MaterialTheme.colorScheme.background)
             ) {
+                Box(Modifier.fillMaxSize().blockChromeTouches())
                 CampusAiPage()
             }
         }
