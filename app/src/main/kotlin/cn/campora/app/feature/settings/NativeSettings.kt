@@ -267,6 +267,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val auth={openSection("统一身份认证")}
     val schoolCampus by vm.schools.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
+    val academicRepo=if(SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) vm.schools.academicFor(selectedSchool.id) else null
+    val academicState=academicRepo?.state?.collectAsStateWithLifecycle()?.value
+    val academicConnected=verifiedForSchool && academicState?.connected==true && academicState.account==identity?.studentId
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
     val hasSchool=CampusSchools.isSelected(selectedSchool.id)
     var schoolCandidate by rememberSaveable { mutableStateOf("none") }
@@ -539,6 +542,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                                     verticalAlignment=Alignment.CenterVertically) {
                                     Text("教务查询",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                    Text(if(academicConnected) "已连接" else "未连接",fontSize=14.sp,color=muted)
+                                    Spacer(Modifier.width(7.dp))
                                     Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                                 }
                             }

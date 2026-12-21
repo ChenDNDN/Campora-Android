@@ -139,12 +139,6 @@ import cn.campora.app.motion.CampusMorphPair
     val focusManager = LocalFocusManager.current
 
     var expandedKeys by rememberSaveable(selectedCampus) { mutableStateOf<List<String>>(emptyList()) }
-    var userCollapsedAll by rememberSaveable(selectedCampus) { mutableStateOf(false) }
-    LaunchedEffect(sections, userCollapsedAll) {
-        if (!userCollapsedAll && sections.isNotEmpty() && expandedKeys.none { k -> sections.any { it.key == k } }) {
-            expandedKeys = listOf(sections.first().key)
-        }
-    }
 
     Page {
         item(key = "rooms-toolbar") {
@@ -160,7 +154,6 @@ import cn.campora.app.motion.CampusMorphPair
                         modifier = Modifier.weight(1f),
                         onSelect = { id ->
                             selectedCampus = id
-                            userCollapsedAll = false
                         }
                     )
                     if (online) {
@@ -225,17 +218,15 @@ import cn.campora.app.motion.CampusMorphPair
                         enabled = isSnapshotToday
                     ) {
                         upcomingOnly = !upcomingOnly
-                        userCollapsedAll = false
                     }
                     CampusPillChip(
                         selected = isSnapshotToday && avoidBusy && hasTodayCourseTable,
                         label = if (isSnapshotToday && hasTodayCourseTable && occupiedSlots.isNotEmpty()) {
-                            "避开我有课（${occupiedSlots.size}节）"
-                        } else "避开我有课",
+                            "避开有课时间段（${occupiedSlots.size}节）"
+                        } else "避开有课时间段",
                         enabled = isSnapshotToday && hasTodayCourseTable
                     ) {
                         avoidBusy = !avoidBusy
-                        userCollapsedAll = false
                     }
                 }
             }
@@ -369,7 +360,6 @@ import cn.campora.app.motion.CampusMorphPair
                                             expandedKeys + section.key
                                         }
                                         expandedKeys = next
-                                        userCollapsedAll = next.isEmpty()
                                     }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),

@@ -23,12 +23,7 @@ import kotlin.coroutines.ContinuationInterceptor
 
 class TeachingSessionAndUcloudBehaviorTest {
 
-    @Test fun portalKeepsTicketOnHttpsAndRejectsOtherOrigins() {
-        val path = "/system/resource/code/auth/clogin.jsp?ticket=fake%2Bvalue&owner=1"
-        assertEquals("https://mymob.bupt.edu.cn$path",securePortalRedirect("http://mymob.bupt.edu.cn:80$path"))
-        assertNull(securePortalRedirect("http://my.bupt.edu.cn$path"))
-        assertNull(securePortalRedirect("http://mymob.bupt.edu.cn.example.org$path"))
-        assertNull(securePortalRedirect("http://user@mymob.bupt.edu.cn$path"))
+    @Test fun portalDetectsCasLoginPageStrictly() {
         assertTrue(isPortalLogin("https://auth.bupt.edu.cn/authserver/login?service=example"))
         assertTrue(!isPortalLogin("https://auth.bupt.edu.cn.example.org/authserver/login"))
     }

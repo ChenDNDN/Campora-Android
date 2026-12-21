@@ -1,3 +1,18 @@
+# 1.3.46 / 140（学校页教务连接状态、空教室默认折叠与校园通知默认原版）
+
+- **学校管理页教务查询状态（`NativeSettings.kt`）**：
+  - 在「学校」页面的「教务查询」行右侧补充实时连接状态文字（「已连接」/「未连接」）。
+- **空教室页面交互与文案优化（`AcademicRoomsPage.kt`）**：
+  - 进入空教室页面时默认保持全部节次折叠，不再自动展开首项；
+  - 将筛选标签「避开我有课」统一改为「避开有课时间段」。
+- **校园通知默认使用原版门户（`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt`）**：
+  - 移除 `mymob.bupt.edu.cn` 移动版通知入口及内置页「原版/移动版」切换，打开校园通知默认加载原版门户（`http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154`），顶部右侧恢复为「浏览器 ↗」。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.45 / 139（空教室与校园通知优化、作业排序与考试无数据文案统一）
 
 - **作业排序优化（`AcademicAssignmentsLogic.kt` / `AcademicAssignmentsPage.kt`）**：

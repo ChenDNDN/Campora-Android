@@ -31,10 +31,8 @@ internal object BuptWebSessionBridge {
     const val UCLOUD_HOME_URL = "https://ucloud.bupt.edu.cn/"
     const val UCLOUD_ASSIGNMENTS_URL =
         "https://ucloud.bupt.edu.cn/uclass/course.html#/student/studentAssignmentListPage?ind=3"
-    const val DESKTOP_NOTICES_URL =
-        "http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154"
     const val OFFICIAL_NOTICES_URL =
-        "https://mymob.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154"
+        "http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154"
     private const val UCLOUD_SSO_ENTRY_URL =
         "https://auth.bupt.edu.cn/authserver/login?service=https://ucloud.bupt.edu.cn/"
 
