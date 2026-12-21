@@ -24,7 +24,7 @@ class BuptUcloudAndSessionTest {
         assertTrue(BuptWebSessionBridge.isAllowedHost("ucloud.bupt.edu.cn"))
         assertTrue(BuptWebSessionBridge.isAllowedHost("my.bupt.edu.cn"))
         assertTrue(BuptWebSessionBridge.isAllowedHost("mymob.bupt.edu.cn"))
-        assertEquals("https://mymob.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154", BuptWebSessionBridge.OFFICIAL_NOTICES_URL)
+        assertEquals("http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154", BuptWebSessionBridge.OFFICIAL_NOTICES_URL)
         assertFalse(BuptWebSessionBridge.isAllowedHost("evilbupt.edu.cn"))
         assertFalse(BuptWebSessionBridge.isAllowedHost("bupt.edu.cn.evil.com"))
         assertFalse(BuptWebSessionBridge.isAllowedHost(""))

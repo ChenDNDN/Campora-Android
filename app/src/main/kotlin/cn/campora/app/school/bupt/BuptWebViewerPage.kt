@@ -52,15 +52,6 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         uri.path == "/authserver/login" && uri.port in listOf(-1, 443)
 }.getOrDefault(false)
 
-// The portal advertises an HTTP callback even when opened via HTTPS.
-// Preserve the encoded query and never send a ticket over cleartext.
-internal fun securePortalRedirect(url: String): String? {
-    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
-    if (uri.scheme != "http" || uri.host != "mymob.bupt.edu.cn" ||
-        uri.rawUserInfo != null || uri.port !in listOf(-1, 80)) return null
-    return "https://" + uri.host + url.substringAfter(uri.rawAuthority)
-}
-
 /** Scoped official BUPT campus web viewer (Teaching Cloud homework / campus notices).
  *  Injects persisted encrypted auth.bupt.edu.cn CAS cookies before load so BUPT SSO opens
  *  without re-entering passwords. Strictly restricted to *.bupt.edu.cn; external URLs hand off
@@ -79,8 +70,6 @@ internal fun securePortalRedirect(url: String): String? {
     onClose: () -> Unit
 ) {
     val notices = initialUrl == BuptWebSessionBridge.OFFICIAL_NOTICES_URL
-    var desktop by remember(initialUrl) { mutableStateOf(false) }
-    val portalUrl = if (desktop) BuptWebSessionBridge.DESKTOP_NOTICES_URL else initialUrl
     var renewRequested by remember(initialUrl) { mutableStateOf(false) }
     val dark = LocalCampusDark.current
     val bg = CampusPalette.background(dark)
@@ -155,7 +144,7 @@ internal fun securePortalRedirect(url: String): String? {
         val renewed = try { onRenewPortal() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { false }
-        if (renewed && view === webViewRef && isPortalLogin(view.url)) view.loadUrl(portalUrl)
+        if (renewed && view === webViewRef && isPortalLogin(view.url)) view.loadUrl(initialUrl)
     }
 
     DisposableEffect(Unit) {
@@ -186,7 +175,7 @@ internal fun securePortalRedirect(url: String): String? {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (desktop) "原版门户 · HTTP" else if (notices) "移动门户" else if (ssoCookies.isNotEmpty()) "北邮统一身份免密访问" else "北邮官方网页",
+                    if (notices) "北邮官方门户" else if (ssoCookies.isNotEmpty()) "北邮统一身份免密访问" else "北邮官方网页",
                     fontSize = 11.sp,
                     color = muted,
                     maxLines = 1
@@ -219,18 +208,12 @@ internal fun securePortalRedirect(url: String): String? {
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(card)
                     .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(50)) else Modifier)
                     .campusClickable(role = Role.Button) {
-                        if (notices) {
-                            webViewRef?.stopLoading()
-                            loadError = ""
-                            desktop = !desktop
-                            BuptWebSessionBridge.syncCookies(ssoCookies)
-                            webViewRef?.loadUrl(if (desktop) BuptWebSessionBridge.DESKTOP_NOTICES_URL else initialUrl)
-                        } else onOpenExternal(currentUrl.ifBlank { initialUrl })
+                        onOpenExternal(currentUrl.ifBlank { initialUrl })
                     }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (desktop) "移动版" else if (notices) "原版" else "浏览器 ↗", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink)
+                Text("浏览器 ↗", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink)
             }
         }
 
@@ -409,12 +392,6 @@ internal fun securePortalRedirect(url: String): String? {
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val target = request?.url?.toString().orEmpty()
                             if (target.isBlank()) return false
-                            if (onRenewPortal != null && request?.isForMainFrame == true && request.method == "GET") {
-                                securePortalRedirect(target)?.let { secure ->
-                                    view?.loadUrl(secure)
-                                    return true
-                                }
-                            }
                             if (BuptWebSessionBridge.isAllowedUrl(target)) return false
                             if (!notices) onOpenExternal(target)
                             return true
@@ -441,7 +418,7 @@ internal fun securePortalRedirect(url: String): String? {
                         loadError = ""
                         BuptWebSessionBridge.syncCookies(ssoCookies)
                         BuptWebSessionBridge.seedUcloudSession(teachingSession)
-                        webViewRef?.loadUrl(if (notices) portalUrl else effectiveUrl)
+                        webViewRef?.loadUrl(effectiveUrl)
                     }
                 )
             }
