@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import cn.campora.app.data.*
 import cn.campora.app.design.*
+import cn.campora.app.feature.ai.CampusAiPage
 import cn.campora.app.widget.CourseWidgetEngine
 import cn.campora.app.feature.academic.*
 import cn.campora.app.feature.account.*
@@ -136,6 +137,7 @@ import cn.campora.app.school.*
     var settingsStack by rememberSaveable { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(settingsTarget))) }
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     var downloadsOpen by rememberSaveable { mutableStateOf(false) }
+    var aiOpen by rememberSaveable { mutableStateOf(false) }
     var settingsHeader by remember { mutableStateOf<SettingsHeaderBinding?>(null) }
     var scannerCameraVisible by remember { mutableStateOf(false) }
     val scene=CampusMotionScene(activeTab,nav.page,settingsStack.toList().takeIf { settingsOpen },scannerOpen)
@@ -350,6 +352,14 @@ import cn.campora.app.school.*
             )
         }
         val downloadsActive = downloadsOpen || downloadsAnim.value > 0.001f
+        val aiAnim = remember { Animatable(if (aiOpen) 1f else 0f) }
+        LaunchedEffect(aiOpen) {
+            aiAnim.animateTo(
+                targetValue = if (aiOpen) 1f else 0f,
+                animationSpec = PageMotion.scalar()
+            )
+        }
+        val aiActive = aiOpen || aiAnim.value > 0.001f
         var onboardingStep by remember { mutableStateOf(AuthFlowStep.WELCOME) }
         var onboardingBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
         var onboardingFormProgress by remember { mutableFloatStateOf(0f) }
@@ -576,7 +586,15 @@ import cn.campora.app.school.*
                             alpha=motion.contentVisibility { it.bottom }*overlayFade
                             translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
-                            CampusBottomNav(activeTab,design) { key ->
+                            CampusBottomNav(
+                                route = activeTab,
+                                style = design,
+                                onOpenAi = {
+                                    focusManager.clearFocus(force=true)
+                                    keyboard?.hide()
+                                    aiOpen = true
+                                }
+                            ) { key ->
                                 if(key!=activeTab) switchTab(key)
                                 else if(key=="schedule") {
                                     scheduleNav.reset("schedule")
@@ -585,6 +603,25 @@ import cn.campora.app.school.*
                                     nav.reset(key)
                                 }
                             }
+                        }
+                        if(design==CampusDesignTheme.CLASSIC && activeTab=="home" && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) {
+                            val classicBottomPad = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + MainChromeMetrics.classicTabSlotDp.dp + 16.dp
+                            CampusClassicAiFab(
+                                onClick = {
+                                    focusManager.clearFocus(force=true)
+                                    keyboard?.hide()
+                                    aiOpen = true
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 16.dp, bottom = classicBottomPad)
+                                    .graphicsLayer {
+                                        val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
+                                        val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                                        alpha=motion.contentVisibility { it.bottom }*overlayFade
+                                        translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
+                                    }
+                            )
                         }
                     }
                     })
@@ -619,6 +656,7 @@ import cn.campora.app.school.*
             }
             fun commitBack() {
                 when {
+                    aiOpen -> aiOpen=false
                     downloadsOpen -> downloadsOpen=false
                     scannerOpen -> scannerOpen=false
                     settingsOpen -> settingsHeader?.back?.invoke() ?: exitSettings()
@@ -741,7 +779,21 @@ import cn.campora.app.school.*
                 )
             }
         }
-        // Keep one unified 48dp top-left header above onboarding form steps AND downloads so exiting to Home morphs <- to = without sliding or double-disc ghosting.
+        if(aiActive) {
+            BackHandler(enabled = aiOpen) { aiOpen = false }
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        val p = aiAnim.value.coerceIn(0f, 1f)
+                        translationX = size.width * PageMotion.distance * (1f - p)
+                        alpha = PageMotion.incomingAlpha(p)
+                    }
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                CampusAiPage()
+            }
+        }
+        // Keep one unified 48dp top-left header above onboarding form steps AND downloads/AI so exiting to Home morphs <- to = without sliding or double-disc ghosting.
         if(onboardingHeaderVisible) {
             val downloadItems by vm.downloads.items.collectAsStateWithLifecycle()
             Box(
@@ -755,13 +807,15 @@ import cn.campora.app.school.*
                     settings=settingsHeader,
                     cameraVisible=scannerCameraVisible,
                     drawerProgress={ drawerProgress },
-                    drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayShowing && !showOnboarding,
-                    authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value) },
+                    drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayShowing && !showOnboarding,
+                    authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value, aiAnim.value) },
                     downloadsProgress={ downloadsAnim.value },
                     downloadsHasItems=downloadItems.isNotEmpty(),
                     downloadsOnRequestClearAll={ confirmClearDownloads = true },
                     onLeft={
-                        if(downloadsOpen) {
+                        if(aiOpen) {
+                            aiOpen = false
+                        } else if(downloadsOpen) {
                             downloadsOpen = false
                         } else if(showOnboarding && onboardingStep != AuthFlowStep.WELCOME) {
                             onboardingBackAction?.invoke()
@@ -777,7 +831,7 @@ import cn.campora.app.school.*
             }
         }
         val toastSafeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-        val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
+        val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
         if(!showOnboarding && !authOverlayShowing) {
             CampusFloatingToastBar(
                 event = currentToast,
