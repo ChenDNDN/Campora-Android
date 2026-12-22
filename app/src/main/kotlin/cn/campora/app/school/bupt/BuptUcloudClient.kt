@@ -231,16 +231,11 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             val data = json.optJSONObject("data") ?: JSONObject()
             val content = cleanHtmlText(data.optString("assignmentContent"))
             val comment = cleanHtmlText(data.optString("assignmentComment"))
-            // Negative values are placeholders. A published zero is a valid grade.
-            val scoreRaw = data.optString("assignmentScore").trim().takeIf {
-                it.toBigDecimalOrNull()?.signum()?.let { sign -> sign >= 0 } == true
-            }.orEmpty()
             val parsedResources = extractResources(data)
             return LearningAssignmentDetail(
                 id = assignmentId,
                 content = content,
                 comment = comment,
-                score = scoreRaw,
                 resources = parsedResources.map { it.name }.distinct(),
                 resourceLinks = parsedResources
             )

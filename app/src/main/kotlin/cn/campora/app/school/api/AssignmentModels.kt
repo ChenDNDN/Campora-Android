@@ -96,7 +96,6 @@ internal data class LearningAssignmentDetail(
     val id: String,
     val content: String,
     val comment: String = "",
-    val score: String = "",
     val resources: List<String> = emptyList(),
     val resourceLinks: List<LearningResource> = emptyList()
 )

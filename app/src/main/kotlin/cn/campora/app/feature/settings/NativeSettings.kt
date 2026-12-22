@@ -447,7 +447,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         val business by vm.businessContext.collectAsStateWithLifecycle()
                         SchoolIdentityPage(
                             school=selectedSchool,identity=identity,sessionState=schoolSessionState,
-                            diagnostics=vm.schools.teachingDiagnostics(),
                             busy=schoolBusy,status=schoolStatus,panel=panel,outline=outline,ink=ink,muted=muted,
                             hideHeader=sharedSchoolHeader,
                             hasSsoCookies=schoolSsoCookies.isNotEmpty(),

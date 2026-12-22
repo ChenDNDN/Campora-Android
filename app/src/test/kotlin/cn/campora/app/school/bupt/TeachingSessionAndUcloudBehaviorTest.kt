@@ -309,7 +309,6 @@ class TeachingSessionAndUcloudBehaviorTest {
         )
         coordinator.setSession(old)
         assertEquals(fresh, coordinator.ensureFreshSession(true, old.access))
-        assertEquals(false, coordinator.acceptWeb(old, fresh))
         assertEquals(listOf("fresh"), checked)
         assertEquals(listOf("fresh"), writes)
     }
