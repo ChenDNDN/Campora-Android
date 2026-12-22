@@ -1,3 +1,14 @@
+# 1.3.54 / 148（登录/注册页单层随键盘上移与冗余代码清理）
+
+- **登录/注册页布局与冗余清理（`CampusAccountOnboarding.kt`）**：
+  - 将表单主体与底部「使用条款 · 隐私政策」合并至同一 `imePadding()` 垂直布局层，键盘拉起时整页内容随键盘整体上移，条款链接保持相对底部对齐且可正常点击跳转；
+  - 合并 `CampusAccountOnboardingScreen` 与 `CampusAuthFlowHost` 冗余转发层，移除废弃参数 `openPrivacy`、多余 `@OptIn(ExperimentalLayoutApi::class)` 及重复的触摸拦截与嵌套容器。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.53 / 147（教务分项刷新策略、作业按日排序、认证页状态与气泡作用域隔离）
 
 - **教务查询刷新策略与空教室状态修复（`MobileAcademicRepository.kt` / `MobileAcademicPage.kt` / `CampusApp.kt`）**：
