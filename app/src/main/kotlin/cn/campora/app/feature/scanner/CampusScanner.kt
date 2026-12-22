@@ -22,11 +22,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
@@ -52,8 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -162,7 +157,7 @@ import cn.campora.app.motion.*
             else controller?.hide(WindowInsetsCompat.Type.statusBars())
             if(navVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
             else controller?.hide(WindowInsetsCompat.Type.navigationBars())
-            if(behavior!=null) controller?.systemBarsBehavior=behavior
+            if(behavior!=null) controller.systemBarsBehavior=behavior
         }
     }
     val hasCameraLayer = hasCamera && granted && !processing
@@ -706,11 +701,4 @@ internal object ScannerGlyphs {
     val image: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_image)
     val torchOff: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_off)
     val torchOn: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_on)
-}
-
-private class VerticalCurtainShape(private val fraction: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val h = (size.height * fraction.coerceIn(0f, 1f))
-        return Outline.Rectangle(Rect(0f, 0f, size.width, h))
-    }
 }

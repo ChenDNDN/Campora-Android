@@ -1,3 +1,24 @@
+# 1.3.53 / 147（教务分项刷新策略、作业按日排序、认证页状态与气泡作用域隔离）
+
+- **教务查询刷新策略与空教室状态修复（`MobileAcademicRepository.kt` / `MobileAcademicPage.kt` / `CampusApp.kt`）**：
+  - 冷启动与后台恢复不再自动刷新空闲教室，仅在进入空教室页面或手动刷新时按北京时间自然日「当天 1 次」检查刷新；其余教务分项（学期列表、课表、考试安排、成绩）统一为 2 小时刷新一次；
+  - 修复空闲教室刷新后未写入 `refreshedAt` 导致「已更新」状态缺失的问题；
+  - 全部项目未过期时不再在进入教务查询页弹出「已是最新」气泡框。
+- **作业排序与气泡框页面作用域（`AcademicAssignmentsLogic.kt` / `CampusFloatingToast.kt` / `CampusApp.kt`）**：
+  - 作业列表按截止日期（`LocalDate` 年月日）距当前日期的天数距离由近到远排序；
+  - 底部气泡框绑定触发页面作用域，页面切换时随离开页面淡出，不再跨页残留。
+- **统一身份认证、教务登录与账号登录页优化（`SchoolAccountPage.kt` / `SchoolLoginPanel.kt` / `MobileAcademicPage.kt` / `CampusAccountOnboarding.kt`）**：
+  - 统一身份认证页 `CAS 单点会话` 右侧精简为「已保存」，下方新增「教学云平台」状态胶囊；「保存统一认证密码」统一改为「保存统一身份认证密码」；
+  - 教务查询登录页「教务密码」与输入框间距对齐统一身份认证页学工号输入框；
+  - 登录/注册页改为固定不可滑动布局，并将底部「使用条款 · 隐私政策」置于前景层修复点击跳转失效问题。
+- **代码精简与清理（`CampusComponents.kt` / `CampusTheme.kt` / `GlassNavigation.kt` / `CampusClock.kt` 等）**：
+  - 清理未使用的组件、主题辅助函数与 Lint 冗余项。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；
+  - 真机验证 — **未验证**。
+
+---
+
 # 1.3.52 / 146（欢迎页防闪现与流畅优化、扫一扫转场与退出模糊、课表底栏与作业排序完善）
 
 - **欢迎页与登录/注册交互优化（`CampusApp.kt` / `WelcomeAnimatedScreen.kt` / `CampusAccountOnboarding.kt`）**：

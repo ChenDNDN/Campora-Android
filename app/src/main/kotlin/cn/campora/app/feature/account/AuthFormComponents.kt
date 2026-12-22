@@ -132,37 +132,6 @@ internal fun AuthCapsuleField(
 }
 
 @Composable
-internal fun AuthStatusHint(message: String, isError: Boolean, accent: Color) {
-    val color = if (isError) CampusDanger else accent
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Box(
-            Modifier.size(16.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.14f))
-                .border(1.dp, color, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "i",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = color,
-                lineHeight = 11.sp
-            )
-        }
-        Text(
-            message,
-            style = CampusTypography.caption,
-            color = color
-        )
-    }
-}
-
-@Composable
 internal fun AuthQqBarButton(
     enabled: Boolean = true,
     busy: Boolean = false,

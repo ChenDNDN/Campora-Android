@@ -35,19 +35,22 @@ internal data class CampusToastEvent(
     val message: String,
     val isError: Boolean = false,
     val actionLabel: String? = null,
-    val onAction: (() -> Unit)? = null
+    val onAction: (() -> Unit)? = null,
+    val pageKey: String = ""
 )
 
 internal class CampusToastController {
     private val seq = AtomicLong(1L)
     private val _current = MutableStateFlow<CampusToastEvent?>(null)
     val current = _current.asStateFlow()
+    var currentPageKey: String = ""
 
     fun show(
         message: String,
         isError: Boolean = false,
         actionLabel: String? = null,
-        onAction: (() -> Unit)? = null
+        onAction: (() -> Unit)? = null,
+        pageKey: String = currentPageKey
     ) {
         if (message.isBlank()) return
         _current.value = CampusToastEvent(
@@ -55,7 +58,8 @@ internal class CampusToastController {
             message = message,
             isError = isError,
             actionLabel = actionLabel,
-            onAction = onAction
+            onAction = onAction,
+            pageKey = pageKey
         )
     }
 
@@ -71,14 +75,20 @@ internal class CampusToastController {
     bottomRestingPadding: Dp,
     onDismiss: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    imeGap: Dp = 8.dp
+    imeGap: Dp = 8.dp,
+    activePageKey: String = ""
 ) {
     val dark = LocalCampusDark.current
     val imeVisible = WindowInsets.isImeVisible
     var shownEvent by remember { mutableStateOf<CampusToastEvent?>(null) }
+    val matchesPage = event == null || activePageKey.isEmpty() || event.pageKey.isEmpty() || event.pageKey == activePageKey
 
-    LaunchedEffect(event?.id) {
+    LaunchedEffect(event?.id, matchesPage) {
         if (event != null) {
+            if (!matchesPage) {
+                onDismiss(event.id)
+                return@LaunchedEffect
+            }
             shownEvent = event
             // Exact auto-dismiss contract: 4s for errors, 2s for non-errors.
             val timeoutMs = if (event.isError) 4_000L else 2_000L
@@ -87,8 +97,9 @@ internal class CampusToastController {
         }
     }
 
-    val visible = event != null
-    val active = event ?: shownEvent
+    val visible = event != null && matchesPage
+    val active = event?.takeIf { matchesPage } ?: shownEvent
+    val pageSwitched = active != null && activePageKey.isNotEmpty() && active.pageKey.isNotEmpty() && active.pageKey != activePageKey
     val bottomPad = if (imeVisible) imeGap else bottomRestingPadding
 
     Box(
@@ -100,7 +111,7 @@ internal class CampusToastController {
         AnimatedVisibility(
             visible = visible && active != null,
             enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
+            exit = if (pageSwitched) fadeOut(tween(160)) else fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .padding(bottom = bottomPad)

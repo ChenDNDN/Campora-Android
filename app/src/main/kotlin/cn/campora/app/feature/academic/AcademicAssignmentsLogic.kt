@@ -8,6 +8,7 @@ import cn.campora.app.design.CampusClock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 internal object AcademicAssignmentsLogic {
     fun courseOptions(syncedCourses: List<LearningCourse>, rows: List<JSONObject>): List<String> {
@@ -34,7 +35,7 @@ internal object AcademicAssignmentsLogic {
                 { row ->
                     val due = parseDueDateTime(row.text("due"))
                     if (due == null) Long.MAX_VALUE
-                    else kotlin.math.abs(java.time.Duration.between(now, due).seconds)
+                    else kotlin.math.abs(ChronoUnit.DAYS.between(now.toLocalDate(), due.toLocalDate()))
                 },
                 { row -> row.text("due").ifBlank { "9999" } },
                 { row -> row.text("title") }

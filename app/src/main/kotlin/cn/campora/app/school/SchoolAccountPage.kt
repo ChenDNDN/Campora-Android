@@ -1,5 +1,6 @@
 package cn.campora.app.school
 
+import cn.campora.app.school.api.AssignmentState
 import cn.campora.app.school.api.SchoolProviders
 
 import androidx.compose.foundation.Image
@@ -109,6 +110,7 @@ import cn.campora.app.feature.account.*
     school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
     panel:Color,outline:Color,ink:Color,muted:Color,hideHeader:Boolean=false,
     hasSsoCookies:Boolean=false,savedPassword:Boolean=false,
+    assignmentState:AssignmentState?=null,
     onSavePassword:(String)->Unit={},onForgetPassword:()->Unit={},
     diagnostics: (() -> String)? = null,
     onForget:()->Unit
@@ -132,7 +134,19 @@ import cn.campora.app.feature.account.*
         }
         if(SchoolProviders.resolve(school.id).auth == SchoolAuthMode.SINGLE_SIGN_ON) {
             AccountCard(panel,outline) {
-                AccountValue("CAS 单点会话",if(hasSsoCookies) "已保存（支持校内网页免密）" else sessionState,ink)
+                AccountValue("CAS 单点会话",if(hasSsoCookies) "已保存" else sessionState,ink)
+            }
+            if(school.teachingCloudUrl.isNotBlank() && assignmentState != null) {
+                val cloudStatus = when {
+                    !assignmentState.configured -> "未配置"
+                    assignmentState.busy -> "同步中"
+                    assignmentState.status.contains("过期") || assignmentState.status.contains("不可用") || assignmentState.status.contains("失败") -> "会话已过期"
+                    assignmentState.fetchedAt.isNotBlank() || assignmentState.courses.isNotEmpty() || assignmentState.assignments.isNotEmpty() || assignmentState.status.startsWith("已同步") || assignmentState.status.startsWith("已恢复") -> "已连接"
+                    else -> "未连接"
+                }
+                AccountCard(panel,outline) {
+                    AccountValue("教学云平台",cloudStatus,ink)
+                }
             }
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -145,7 +159,7 @@ import cn.campora.app.feature.account.*
                         .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                     verticalAlignment=Alignment.CenterVertically
                 ) {
-                    Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                    Text("保存统一身份认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
                     CampusToggle(savedPassword)
                 }
                 CampusHintNote("可选。密码仅加密保存在本机，登录过期时自动续期。",
@@ -183,7 +197,7 @@ import cn.campora.app.feature.account.*
                 .padding(22.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)
         ) {
-            Text("保存统一认证密码",color=ink,fontSize=19.sp,fontWeight=FontWeight.SemiBold)
+            Text("保存统一身份认证密码",color=ink,fontSize=19.sp,fontWeight=FontWeight.SemiBold)
             Text("再次验证密码后仅加密保存在本机，登录过期时可自动续期。",color=muted,fontSize=13.5.sp,lineHeight=20.sp)
             SchoolCredentialField(passwordInput,{passwordInput=it},"统一认证密码",true,!busy,fill,outline,ink,muted) {
                 if(canSave) {

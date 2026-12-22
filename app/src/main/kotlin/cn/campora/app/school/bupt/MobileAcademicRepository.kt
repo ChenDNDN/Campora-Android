@@ -17,22 +17,19 @@ import cn.campora.app.school.*
 internal fun recentRoomSnapshot(snapshot: org.json.JSONObject?, now: Long = System.currentTimeMillis()): Boolean {
     if (snapshot == null) return false
     val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate()
-    if (snapshot.optString("date") != day.toString()) return false
-    val fetched = runCatching { java.time.OffsetDateTime.parse(snapshot.optString("fetchedAt")).toInstant().toEpochMilli() }.getOrNull() ?: return false
-    return now - fetched in 0L until 600_000L && snapshot.optJSONArray("periods") != null
+    return snapshot.optString("date") == day.toString() && snapshot.optJSONArray("periods") != null
 }
 
-internal fun MobileAcademicState.dueQueries(now: Long = System.currentTimeMillis()): List<MobileQuery> =
+internal fun MobileAcademicState.dueQueries(
+    now: Long = System.currentTimeMillis(),
+    includeRooms: Boolean = false
+): List<MobileQuery> =
     MobileQuery.entries.filter { kind ->
-        val minutes = when (kind) {
-            MobileQuery.TERMS -> 1440
-            MobileQuery.SCHEDULE -> 360
-            MobileQuery.EXAMS -> 120
-            MobileQuery.GRADES -> 10
-            MobileQuery.ROOMS -> return@filter listOf("shahe", "xitucheng").any { !recentRoomSnapshot(rooms[it], now) }
+        if (kind == MobileQuery.ROOMS) {
+            return@filter includeRooms && listOf("shahe", "xitucheng").any { !recentRoomSnapshot(rooms[it], now) }
         }
         val last = refreshedAt[kind] ?: return@filter true
-        now - last !in 0L until minutes * 60_000L
+        now - last !in 0L until 120 * 60_000L
     }
 
 /** Account-bound session. Password is stored only after explicit opt-in and successful login. */
@@ -308,7 +305,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             if (g != generation) return
             val state = _state.value
             // Historical queries must not postpone the next current-term refresh.
-            val times = if (term.isBlank() && kind != MobileQuery.ROOMS)
+            val times = if (term.isBlank() || kind == MobileQuery.ROOMS)
                 state.refreshedAt + (kind to System.currentTimeMillis()) else state.refreshedAt
             _state.value = state.copy(completedQueries = state.completedQueries + kind, refreshedAt = times)
         } catch(e:CancellationException) { throw e }
@@ -319,9 +316,8 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     }
 
     private suspend fun syncAll(force: Boolean = false) {
-        val queue = if (force) MobileQuery.entries else _state.value.dueQueries()
+        val queue = if (force) MobileQuery.entries else _state.value.dueQueries(includeRooms = false)
         if (queue.isEmpty()) {
-            _state.value = _state.value.copy(status = "已是最新")
             return
         }
         val failed = mutableListOf<String>()

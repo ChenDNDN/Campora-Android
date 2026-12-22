@@ -131,7 +131,7 @@ private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,head
 }
 
 internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true,topHeight:Dp=MainChromeMetrics.topBlurDp.dp):Modifier {
-    if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
+    if(progress<0.001f || (top && Build.VERSION.SDK_INT<33)) return this
     return composed {
         // One cache per measured layer. Changing size/density/blur inputs
         // invalidates the cache; animation frames with unchanged inputs reuse it.
@@ -182,17 +182,6 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     return Brush.verticalGradient(0f to bg,solid to bg,
         (solid+(1f-solid)*.45f) to bg.copy(alpha=.48f),1f to Color.Transparent)
 }
-/** Use one clipped disc for fill and pressed state, including camera controls.
- * No inset IconButton ripple or outer shadow can alter the apparent diameter. */
-@Composable internal fun Modifier.headerDisc(fill:Color,onClick:()->Unit):Modifier {
-    val source=rememberCampusPressSource()
-    val pressed by source.collectIsPressedAsState()
-    val overlay=if(fill.luminance()<.45f) Color.White else Color.Black
-    return size(CampusHeaderButtonSize).clip(CircleShape).background(fill)
-        .background(overlay.copy(alpha=if(pressed) .12f else 0f))
-        .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick)
-}
-
 /** Only the gradient and page-specific center content travel with the destination.
  * Buttons are rendered exactly once by CampusFixedHeader above the page layers. */
 @OptIn(ExperimentalLayoutApi::class)

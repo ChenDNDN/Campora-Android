@@ -1,7 +1,6 @@
 package cn.campora.app
 
 import android.app.UiModeManager
-import android.os.Build
 import android.view.ViewTreeObserver
 import android.graphics.drawable.ColorDrawable
 import androidx.core.view.ViewCompat
@@ -102,14 +101,12 @@ class MainActivity : ComponentActivity() {
                     themeReady=true
                 }
                 LaunchedEffect(mode) {
-                    if(Build.VERSION.SDK_INT>=31) {
-                        val manager=getSystemService(UiModeManager::class.java)
-                        manager?.setApplicationNightMode(when(mode) {
-                            "dark" -> UiModeManager.MODE_NIGHT_YES
-                            "light" -> UiModeManager.MODE_NIGHT_NO
-                            else -> UiModeManager.MODE_NIGHT_AUTO
-                        })
-                    }
+                    val manager = getSystemService(UiModeManager::class.java)
+                    manager?.setApplicationNightMode(when(mode) {
+                        "dark" -> UiModeManager.MODE_NIGHT_YES
+                        "light" -> UiModeManager.MODE_NIGHT_NO
+                        else -> UiModeManager.MODE_NIGHT_AUTO
+                    })
                 }
                 CampusApp(vm,mode,design)
             }

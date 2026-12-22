@@ -55,26 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Content card matching light borderless #FFFFFF / dark #1C1C1E with 6% specular hairline. */
-@Composable internal fun CampusCard(
-    modifier: Modifier = Modifier,
-    innerPadding: PaddingValues = PaddingValues(CampusSpacing.cardInner),
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val dark = LocalCampusDark.current
-    val fill = CampusPalette.card(dark)
-    val stroke = CampusPalette.cardBorder(dark)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CampusShapes.contentCard)
-            .background(fill)
-            .then(if (stroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, stroke, CampusShapes.contentCard) else Modifier)
-            .padding(innerPadding),
-        content = content
-    )
-}
-
 /** Grouped list container using 27dp capsule geometry shared across More, My, and Settings pages. */
 @Composable internal fun CampusListGroup(
     modifier: Modifier = Modifier,
