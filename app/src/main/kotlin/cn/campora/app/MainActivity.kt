@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         })
         setContent {
             val vm=campusVm
-            val startupReady by remember(vm) { vm.businessContext.map { it.ready }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = vm.businessContext.value.ready)
+            val startupReady by remember(vm) { vm.businessContext.map { it.ready }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = false)
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
             val mode=savedMode
