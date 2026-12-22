@@ -345,4 +345,21 @@ class TeachingSessionAndUcloudBehaviorTest {
         assertTrue(BuptUcloudClient.sessionDenied(200, org.json.JSONObject().put("msg", "请重新登录")))
         assertTrue(BuptUcloudClient.sessionDenied(403, org.json.JSONObject().put("error", "invalid_token")))
     }
+
+    @Test fun deniedRefreshFallsThroughAndVerificationStopsRepeatedLogin() = runBlocking {
+        val id = SchoolIdentity("2023123456", "测试", 1000L, "bupt")
+        var attempts = 0
+        val coordinator = TeachingSessionCoordinator(
+            configured = { true }, currentIdentity = { id }, currentGeneration = { 1 },
+            currentSsoCookies = { emptyList() }, refreshWithSession = { null },
+            mintFromCookies = { null }, readSavedPassword = { "test" },
+            loginWithPassword = { _, _ -> attempts++; error("BUPT-LOGIN-04") },
+            persistSession = { _, _, _ -> }, onSessionUpdated = { _, _, _ -> }, nowMs = { 1000L }
+        )
+        coordinator.setSession(TeachingSession(id, "expired", "refresh", 1000L, "u"))
+        assertEquals(RefreshSchoolSessionOutcome.Expired, coordinator.refreshExplicitly())
+        assertTrue(coordinator.requiresInteraction())
+        assertNull(coordinator.ensureFreshSession())
+        assertEquals(1, attempts)
+    }
 }

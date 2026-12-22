@@ -204,6 +204,14 @@ internal object BuptWebSessionBridge {
         val cleanToken = token.trim()
         if (cleanToken.isBlank() || cleanToken.length > 32768 || cleanToken.any(Char::isWhitespace)) return null
         val (expMs, jwtUid) = decodeJwtMeta(cleanToken, nowMs)
+        // Metadata can veto a mismatch, never establish trust without the API check.
+        val claims = runCatching {
+            JSONObject(String(java.util.Base64.getUrlDecoder().decode(cleanToken.split('.')[1]), Charsets.UTF_8))
+        }.getOrNull()
+        val namedAccount = claims?.optString("user_name").orEmpty().trim()
+        if (namedAccount.isNotBlank() && namedAccount != identity.studentId) return null
+        val explicitUid = claims?.optString("user_id").orEmpty().trim()
+        if (explicitUid.isNotBlank() && userId.isNotBlank() && explicitUid != userId.trim()) return null
         val resolvedUid = userId.trim().ifBlank { jwtUid }
         return TeachingSession(
             identity = identity,
@@ -261,7 +269,7 @@ internal object BuptWebSessionBridge {
                     fun finish(result: TeachingSession?) {
                         if (settled) return
                         settled = true
-                        completed = true
+                        completed = cont.isActive
                         pollRunnable?.let(handler::removeCallbacks)
                         runCatching {
                             webView?.stopLoading()

@@ -151,6 +151,7 @@ internal class TeachingSessionCoordinator(
     fun retryDue() = failures > 0 && nowMs() >= retryAt
     fun allowNetworkRetry() { if (failures > 0) retryAt = 0 }
     fun awaitingNetwork() = failures > 0
+    fun requiresInteraction() = blocked
 
     private fun reject(access: String) {
         if (rejected.size >= 8) rejected.remove(rejected.first())
@@ -216,6 +217,7 @@ internal class TeachingSessionCoordinator(
         if (forceRefresh && rejectedAccessToken != null && old?.access == rejectedAccessToken) reject(rejectedAccessToken)
         suspend fun take(session: TeachingSession?, cookies: List<PersistedSsoCookie>?): TeachingSession? =
             session?.let { accept(it, cookies, initialGen, expectedStudentId) }
+        var authenticating = false
         try {
             if (old != null) {
                 report(RecoveryEvent.REFRESH)
@@ -238,15 +240,20 @@ internal class TeachingSessionCoordinator(
                     take(via.session, via.ssoCookies)?.let { return it }
             }
             if (!valid()) return null
-            val pwd = if (blocked) null else readSavedPassword(expectedStudentId)
+            val pwd = readSavedPassword(expectedStudentId)
             if (!valid()) return null
             if (pwd != null) {
                 report(RecoveryEvent.LOGIN)
+                authenticating = true
                 val outcome = loginWithPassword(expectedStudentId, pwd)
                 if (outcome?.identity?.studentId == expectedStudentId)
                     take(outcome.session, outcome.ssoCookies)?.let { return it }
-                if (valid()) report(RecoveryEvent.INVALID)
-            } else if (!blocked) report(RecoveryEvent.NO_PASSWORD)
+                if (valid()) {
+                    report(RecoveryEvent.INVALID)
+                    retryAt = nowMs() + retryDelay(failures++)
+                    return null
+                }
+            } else report(RecoveryEvent.NO_PASSWORD)
         } catch (e: CancellationException) { throw e }
         catch (_: java.io.IOException) {
             if (valid()) {
@@ -263,6 +270,10 @@ internal class TeachingSessionCoordinator(
                 blocked -> RecoveryEvent.VERIFY
                 else -> RecoveryEvent.INVALID
             })
+            if (authenticating && !blocked) {
+                retryAt = nowMs() + retryDelay(failures++)
+                return null
+            }
         }
         if (valid()) {
             resetRetry()
@@ -415,6 +426,7 @@ internal class BuptUcloudRepository(
             return
         }
         verifiedCourses = null
+        recoveryHint = null
         val gen = ++generation
         bindJob?.cancel(); bindJob = null
         syncJob?.cancel(); syncJob = null
@@ -479,7 +491,7 @@ internal class BuptUcloudRepository(
                     } ?: if (onRefreshSession == null) currentSession else null
                     if (gen != generation || _state.value.account != account) return@withLock
                     if (active == null || active.identity.studentId != account) {
-                        _state.value = _state.value.copy(busy = false, status = "教学云会话不可用，请重新认证或免密打开教学云网页")
+                        _state.value = _state.value.copy(busy = false, status = recoveryHint ?: "教学云会话不可用，请重新认证或免密打开教学云网页")
                         return@withLock
                     }
                     val (courses, assignments) = try {
@@ -514,7 +526,7 @@ internal class BuptUcloudRepository(
                 } catch (_: UcloudSessionRejected) {
                     if (gen == generation && _state.value.account == account) {
                         currentSession = null
-                        _state.value = _state.value.copy(busy = false, status = "教学云会话已过期，请重新认证")
+                        _state.value = _state.value.copy(busy = false, status = recoveryHint ?: "教学云会话已过期，请重新认证")
                     }
                 } catch (e: Exception) {
                     if (gen == generation && _state.value.account == account) {
@@ -525,6 +537,7 @@ internal class BuptUcloudRepository(
         }
     }
 
+    var recoveryHint: String? = null
     private var verifiedCourses: Pair<TeachingSession, List<LearningCourse>>? = null
     suspend fun validateSession(session: TeachingSession): Boolean {
         val owner = generation
@@ -595,6 +608,7 @@ internal class BuptUcloudRepository(
 
     fun clear() {
         verifiedCourses = null
+        recoveryHint = null
         ++generation
         bindJob?.cancel(); bindJob = null
         syncJob?.cancel(); syncJob = null

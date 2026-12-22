@@ -93,6 +93,7 @@ internal class SchoolLoginFlow {
     suspend fun prepare(): SchoolChallenge = withContext(Dispatchers.IO) {
         clear()
         client.newCall(Request.Builder().url(loginUrl).build()).execute().use { res ->
+            if (res.code >= 500 || res.code == 429) throw java.io.IOException("学校认证暂不可用")
             if (!res.isSuccessful) throw SchoolLoginException("BUPT-LOGIN-01：学校登录页面 HTTP " + res.code)
             val html = String(res.bounded(524288), Charsets.UTF_8)
             val doc = Jsoup.parse(html)
@@ -169,6 +170,7 @@ internal class SchoolLoginFlow {
                     }
             }
             val ticket = client.newCall(Request.Builder().url(loginUrl).get().build()).execute().use { res ->
+                if (res.code >= 500 || res.code == 429) throw java.io.IOException("学校认证暂不可用")
                 if (res.code != 302 && res.code != 303) return@withContext null
                 val target = res.header("Location")?.let { loginUrl.resolve(it) } ?: return@withContext null
                 if (target.scheme != "https" || target.host != "ucloud.bupt.edu.cn" || target.port != 443) return@withContext null
@@ -210,6 +212,7 @@ internal object TeachingCloud {
             source.request(131073)
             if (source.buffer.size > 131072) throw SchoolLoginException("教学云响应过大。")
             val json = runCatching { JSONObject(source.readUtf8()) }.getOrNull()
+            if (res.code >= 500 || res.code == 429) throw java.io.IOException("教学云暂不可用")
             if (refreshing && (res.code == 401 || (res.code == 400 && json?.optString("error") == "invalid_grant"))) {
                 throw SchoolSessionExpired()
             }

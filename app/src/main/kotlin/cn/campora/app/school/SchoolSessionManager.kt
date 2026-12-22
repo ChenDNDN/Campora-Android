@@ -213,7 +213,7 @@ internal class SchoolSessionManager(
             }
         }
     }
-    internal fun teachingDiagnostics() = currentServices?.diagnostics().orEmpty()
+    internal fun teachingDiagnostics(): (() -> String)? = currentServices?.takeIf { it.supportsDiagnostics }?.let { it::diagnostics }
     internal fun syncAssignments() {
         val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
@@ -324,7 +324,7 @@ internal class SchoolSessionManager(
                 val shouldRefreshExisting = session != null && teaching.shouldRefresh(session.expiresAt, System.currentTimeMillis())
                 val now = android.os.SystemClock.elapsedRealtime()
                 val connected = online()
-                if (teaching != null && hasMatchingId && !_schoolBusy.value && !teaching.state.value.busy) {
+                if (teaching != null && hasMatchingId && !_schoolBusy.value && !teaching.state.value.busy && !teaching.requiresInteraction()) {
                     if (!wasOnline && connected) teaching.allowNetworkRetry()
                     if (teaching.retryDue() || (!teaching.awaitingNetwork() && now >= nextCheck &&
                             (shouldRefreshExisting || canRecoverWithoutSession))) {

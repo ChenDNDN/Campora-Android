@@ -152,7 +152,7 @@ import cn.campora.app.feature.account.*
                     color=muted,modifier=Modifier.padding(horizontal=16.dp))
             }
         }
-        if (school.id == "bupt" && diagnostics != null) {
+        if (diagnostics != null) {
             val context = LocalContext.current
             Text("复制教学云诊断记录", color = muted, fontSize = 13.sp,
                 modifier = Modifier.campusClickable(role = Role.Button) {

@@ -22,11 +22,19 @@ internal class BuptTeachingServices(
     override val academic = MobileAcademicRepository(app, scope)
     private val events = ArrayDeque<Pair<Long, RecoveryEvent>>()
     private fun record(event: RecoveryEvent) {
-        events.addLast(System.currentTimeMillis() to event)
+        val now = System.currentTimeMillis()
+        while (events.isNotEmpty() && now - events.first().first > 86_400_000L) events.removeFirst()
+        events.addLast(now to event)
         while (events.size > 60) events.removeFirst()
+        assignments.recoveryHint = when (event) {
+            RecoveryEvent.BAD_PASSWORD, RecoveryEvent.VERIFY, RecoveryEvent.NETWORK,
+            RecoveryEvent.INVALID, RecoveryEvent.NO_PASSWORD, RecoveryEvent.TIMEOUT -> event.label
+            else -> null
+        }
         if (event != RecoveryEvent.REFRESH && event != RecoveryEvent.LOGIN && event != RecoveryEvent.SSO)
             _schoolSessionState.value = event.label
     }
+    override val supportsDiagnostics = true
     override fun diagnostics(): String = events.filter { System.currentTimeMillis() - it.first in 0L..86_400_000L }
         .joinToString("\n") { (time, event) ->
             java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
@@ -94,6 +102,7 @@ internal class BuptTeachingServices(
 
     override suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?) =
         teachingCoordinator.acceptWeb(candidate, expected)
+    override fun requiresInteraction() = teachingCoordinator.requiresInteraction()
     override fun retryDue() = teachingCoordinator.retryDue()
     override fun awaitingNetwork() = teachingCoordinator.awaitingNetwork()
     override fun allowNetworkRetry() = teachingCoordinator.allowNetworkRetry()
