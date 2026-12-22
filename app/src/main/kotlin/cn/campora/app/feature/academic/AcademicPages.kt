@@ -119,31 +119,26 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
     var daily by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
     var dueSheetOpen by remember { mutableStateOf(false) }
+    var selectedDueDay by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
     val courses = visibleCourses(data, activeWeek)
-    val targetDate = if (daily && start != null) {
-        AcademicLogic.courseDate(start, activeWeek, day)
-    } else {
-        now.toLocalDate()
-    }
-    val isToday = targetDate == now.toLocalDate()
     val snapshot = data.optJSONObject("assignmentSnapshot")
-    val dueRows = remember(snapshot, targetDate) {
-        snapshot?.optJSONArray("items")?.objects()?.filter { row ->
-            AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))?.toLocalDate() == targetDate
-        }.orEmpty().sortedBy { AcademicAssignmentsLogic.parseDueDateTime(it.text("due")) }
+    val dueRowsByDay = remember(snapshot, start, activeWeek) {
+        if (snapshot == null || start == null) emptyMap()
+        else (1..7).associateWith { d ->
+            val date = AcademicLogic.courseDate(start, activeWeek, d)
+            snapshot.optJSONArray("items")?.objects()?.filter { row ->
+                AcademicAssignmentsLogic.parseDueDateTime(row.text("due"))?.toLocalDate() == date
+            }.orEmpty().sortedBy { AcademicAssignmentsLogic.parseDueDateTime(it.text("due")) }
+        }
     }
-    val pendingDueCount = remember(dueRows) {
-        dueRows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
-    }
-    val dueBadgeText = when {
-        snapshot == null -> "未获取作业"
-        dueRows.isEmpty() -> if (isToday) "今日无截止作业" else "当日无截止作业"
-        else -> "${dueRows.size} 项作业截止"
-    }
-    val dueBadgeTone = when {
-        snapshot == null || dueRows.isEmpty() -> TimetableDueTone.NEUTRAL
-        pendingDueCount > 0 -> TimetableDueTone.WARNING
-        else -> TimetableDueTone.SUCCESS
+    val dayDueBadges = remember(dueRowsByDay) {
+        dueRowsByDay.mapNotNull { (d, rows) ->
+            if (rows.isEmpty()) null
+            else d to TimetableDayDueBadge(
+                totalCount = rows.size,
+                pendingCount = rows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
+            )
+        }.toMap()
     }
     Page {
         if (s == null) item { Heading("课程表"); CacheNotice(null, "schedule", open) }
@@ -242,9 +237,11 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
                     daily = daily,
                     day = day,
                     now = now,
-                    dueBadgeText = dueBadgeText,
-                    dueBadgeTone = dueBadgeTone,
-                    onDueBadgeClick = { dueSheetOpen = true },
+                    dayDueBadges = dayDueBadges,
+                    onDueDayClick = { clickedDay ->
+                        selectedDueDay = clickedDay
+                        dueSheetOpen = true
+                    },
                     onCourse = { go("course/" + Uri.encode(it)) }
                 )
             }
@@ -270,6 +267,9 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
         val dark = LocalCampusDark.current
         val colors = MaterialTheme.colorScheme
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val targetDate = start?.let { AcademicLogic.courseDate(it, activeWeek, selectedDueDay) } ?: now.toLocalDate()
+        val isToday = targetDate == now.toLocalDate()
+        val dueRows = dueRowsByDay[selectedDueDay].orEmpty()
         val sheetTitle = if (isToday) "今日截止作业" else "${targetDate.monthValue}/${targetDate.dayOfMonth} 截止作业"
         ModalBottomSheet(
             onDismissRequest = { dueSheetOpen = false },

@@ -4,8 +4,11 @@ import cn.campora.app.school.api.ServiceKind
 import cn.campora.app.school.api.AcademicStartup
 
 import android.net.Uri
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +92,50 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     }
 }
 
+@Composable private fun HomeSkeletonPlaceholder() {
+    val dark = LocalCampusDark.current
+    val fill = CampusPalette.control(dark).copy(alpha = if (dark) 0.72f else 0.82f)
+    Page(verticalSpacing = CampusSpacing.cardGap) {
+        item(key = "home-skeleton-lesson") {
+            HomeSurface {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.width(76.dp).height(24.dp).clip(CampusShapes.pill).background(fill))
+                    Box(Modifier.fillMaxWidth(0.62f).height(22.dp).clip(RoundedCornerShape(8.dp)).background(fill))
+                    Box(Modifier.fillMaxWidth(0.45f).height(15.dp).clip(RoundedCornerShape(6.dp)).background(fill))
+                }
+            }
+        }
+        item(key = "home-skeleton-metrics") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CampusSpacing.cardGap)) {
+                repeat(2) {
+                    HomeSurface(Modifier.weight(1f)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(fill))
+                            Box(Modifier.width(44.dp).height(24.dp).clip(RoundedCornerShape(8.dp)).background(fill))
+                            Box(Modifier.width(64.dp).height(14.dp).clip(RoundedCornerShape(6.dp)).background(fill))
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "home-skeleton-services") {
+            HomeSurface {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    repeat(4) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(fill))
+                            Box(Modifier.width(38.dp).height(12.dp).clip(RoundedCornerShape(5.dp)).background(fill))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable internal fun CampusHome(
     data: JSONObject,
     reference: JSONObject,
@@ -99,13 +146,37 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     onRefreshNotices: () -> Unit = {}
 ) {
     val school = context.school
-    if (!context.ready) {
-        Box(Modifier.fillMaxSize())
-        return
-    }
-    val listState = rememberCampusListState()
-    LaunchedEffect(Unit) { onRefreshNotices() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshNotices() }
+    Crossfade(
+        targetState = context.ready,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "home-ready-crossfade"
+    ) { ready ->
+        if (!ready) {
+            HomeSkeletonPlaceholder()
+        } else {
+            CampusHomeReady(
+                data = data,
+                reference = reference,
+                context = context,
+                go = go,
+                cloudNotices = cloudNotices,
+                onDismissNotice = onDismissNotice
+            )
+        }
+    }
+}
+
+@Composable private fun CampusHomeReady(
+    data: JSONObject,
+    reference: JSONObject,
+    context: CampusBusinessContext,
+    go: (String) -> Unit,
+    cloudNotices: List<CamporaCloudNotice>,
+    onDismissNotice: (String) -> Unit
+) {
+    val school = context.school
+    val listState = rememberCampusListState()
 
     val noticeSignature = remember(cloudNotices) {
         cloudNotices.map { Triple(it.id, it.pinned, it.publishedAtSec) }
@@ -210,6 +281,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
         }
         if (showDashboard) item(key = "home-feature") {
             val source = when {
+                context.mobile.busy -> "正在同步..."
                 schedule == null -> null
                 !schedule.optBoolean("mobileLive") -> "上次同步"
                 else -> null
@@ -253,6 +325,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         if (assignments == null) "—" else pending.toString(),
                         "待交作业",
                         when {
+                            context.assignmentState.busy -> "正在同步..."
                             assignments?.optBoolean("mobileLive") == true -> "已同步"
                             assignments != null -> "上次同步"
                             else -> "前往同步"
@@ -264,6 +337,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         if (exams == null || (examItems.isNotEmpty() && undated == examItems.size)) "—" else nextExamsCount.toString(),
                         "近期考试",
                         when {
+                            context.mobile.busy -> "正在同步..."
                             exams == null -> "尚未获取"
                             undated > 0 -> "含 $undated 场无数据"
                             else -> "未来 14 天"
