@@ -25,6 +25,14 @@ class BuptWebSessionCoordinatorTest {
         assertFalse(WebRecoveryCycle.signal("https://auth.bupt.edu.cn/authserver/login", 401))
     }
 
+    @Test fun permissionAndNetworkFailuresDoNotSubmitCredentials() {
+        assertEquals(WebDecision.KEEP_PERMISSION, WebRecoveryCycle.decide(WebVerdict.VALID, false, true))
+        assertEquals(WebDecision.RETRY_NETWORK, WebRecoveryCycle.decide(WebVerdict.UNKNOWN, true, true))
+        assertEquals(WebDecision.LOGIN, WebRecoveryCycle.decide(WebVerdict.INVALID, false, true))
+        assertEquals(WebDecision.LOGIN, WebRecoveryCycle.decide(WebVerdict.VALID, true, false))
+        assertEquals(WebDecision.CONTINUE, WebRecoveryCycle.decide(WebVerdict.VALID, false, false))
+    }
+
     @Test fun diagnosticsAreBoundedAndClearable() {
         TeachingWebLog.clear()
         repeat(80) { TeachingWebLog.add(WebEvent.SSO) }

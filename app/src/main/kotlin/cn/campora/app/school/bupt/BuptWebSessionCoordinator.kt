@@ -32,6 +32,9 @@ internal object TeachingWebLog {
         }
 }
 
+internal enum class WebVerdict { VALID, INVALID, UNKNOWN }
+internal enum class WebDecision { LOGIN, KEEP_PERMISSION, CONTINUE, RETRY_NETWORK }
+
 internal class WebRecoveryCycle {
     private var attempts = 0
     private var submitted = false
@@ -48,6 +51,13 @@ internal class WebRecoveryCycle {
     fun healthy() { attempts = 0; submitted = false }
 
     companion object {
+        fun decide(verdict: WebVerdict, loginRequired: Boolean, permissionPage: Boolean): WebDecision = when {
+            verdict == WebVerdict.UNKNOWN -> WebDecision.RETRY_NETWORK
+            verdict == WebVerdict.INVALID || loginRequired -> WebDecision.LOGIN
+            permissionPage -> WebDecision.KEEP_PERMISSION
+            else -> WebDecision.CONTINUE
+        }
+
         fun signal(url: String, status: Int): Boolean = runCatching {
             val uri = java.net.URI(url)
             status in setOf(401, 403) && uri.scheme == "https" && uri.port in listOf(-1, 443) &&
@@ -65,7 +75,6 @@ internal class BuptWebSessionCoordinator(
     private val error: (String) -> Unit
 ) {
     private enum class Phase { CHECK, CLEAR, SIGN_IN, MANUAL, ACTIVE, FAILED }
-    private enum class Verdict { VALID, INVALID, UNKNOWN }
     private val client = BuptUcloudClient()
     private val cycle = WebRecoveryCycle()
     private var phase = Phase.CHECK
@@ -78,10 +87,12 @@ internal class BuptWebSessionCoordinator(
     private var manual = false
     private var rejected: String? = null
     private var browserRejected = false
+    private var networkRetried = false
 
     fun retry() {
         generation++
         cycle.healthy()
+        networkRetried = false
         manual = true
         phase = Phase.CHECK
     }
@@ -94,7 +105,7 @@ internal class BuptWebSessionCoordinator(
     }
 
     fun finished(view: WebView, url: String?): Boolean {
-        if (phase != Phase.CLEAR || url != BuptWebSessionBridge.UCLOUD_HOME_URL) return false
+        if (phase != Phase.CLEAR || (url != BuptWebSessionBridge.UCLOUD_HOME_URL && url != "about:blank")) return false
         phase = Phase.SIGN_IN
         view.loadUrl(BuptWebSessionBridge.webEntry(initial))
         return true
@@ -125,18 +136,18 @@ internal class BuptWebSessionCoordinator(
         BuptWebSessionBridge.prepareWebLogin(view)
     }
 
-    private suspend fun verify(pair: Pair<String, String>?): Verdict {
-        val account = identity() ?: return Verdict.UNKNOWN
-        if (pair == null || pair.first == rejected) return Verdict.INVALID
+    private suspend fun verify(pair: Pair<String, String>?): WebVerdict {
+        val account = identity() ?: return WebVerdict.UNKNOWN
+        if (pair == null || pair.first == rejected) return WebVerdict.INVALID
         val candidate = BuptWebSessionBridge.sessionFromUcloudCookies(account, pair.first, pair.second)
-            ?: return Verdict.INVALID
-        if (candidate.expiresAt <= System.currentTimeMillis()) return Verdict.INVALID
+            ?: return WebVerdict.INVALID
+        if (candidate.expiresAt <= System.currentTimeMillis()) return WebVerdict.INVALID
         return try {
             client.listCurrentCourses(candidate)
-            if (identity()?.studentId == account.studentId) Verdict.VALID else Verdict.UNKNOWN
+            if (identity()?.studentId == account.studentId) WebVerdict.VALID else WebVerdict.UNKNOWN
         } catch (e: CancellationException) { throw e }
-        catch (_: UcloudSessionRejected) { Verdict.INVALID }
-        catch (_: Exception) { Verdict.UNKNOWN }
+        catch (_: UcloudSessionRejected) { WebVerdict.INVALID }
+        catch (_: Exception) { WebVerdict.UNKNOWN }
     }
 
     // Only return a small status number from the exact official origin.
@@ -144,7 +155,7 @@ internal class BuptWebSessionCoordinator(
         val js = if (cas) """
             (() => {
               if(location.origin!=='https://auth.bupt.edu.cn') return 0;
-              if(document.querySelector('input[name*=captcha],input[autocomplete=one-time-code]')) return 3;
+              if([...document.querySelectorAll('input[name*=captcha],input[autocomplete=one-time-code]')].some(el=>el.getClientRects().length)) return 3;
               return document.querySelector('input[type=password],iframe#loginIframe') ? 1 : 0;
             })()
         """ else """
@@ -218,28 +229,32 @@ internal class BuptWebSessionCoordinator(
 
     private suspend fun validate(view: WebView, owner: Int, pageDenied: Boolean) {
         val pair = BuptWebSessionBridge.extractUcloudCookies()
-        val verdict = if (pair == null) Verdict.INVALID else verify(pair)
+        val verdict = if (pair == null) WebVerdict.INVALID else verify(pair)
         if (owner != generation || pair != BuptWebSessionBridge.extractUcloudCookies()) return
-        when (verdict) {
-            Verdict.INVALID -> {
+        if (verdict != WebVerdict.UNKNOWN) networkRetried = false
+        when (WebRecoveryCycle.decide(verdict, browserRejected, pageDenied)) {
+            WebDecision.LOGIN -> {
                 TeachingWebLog.add(WebEvent.INVALID)
-                rejected = pair?.first
+                if (verdict == WebVerdict.INVALID) rejected = pair?.first
                 login(view)
             }
-            Verdict.UNKNOWN -> fail(WebEvent.NETWORK, "暂时无法验证教学云会话，请检查网络后重试")
-            Verdict.VALID -> {
-                if (pair == null) return
-                if (phase == Phase.ACTIVE) {
-                    if (browserRejected) {
-                        login(view)
-                        return
-                    }
-                    if (pageDenied) {
-                        denied = true
-                        TeachingWebLog.add(WebEvent.PERMISSION)
-                    }
-                    return
+            WebDecision.RETRY_NETWORK -> {
+                if (networkRetried) {
+                    fail(WebEvent.NETWORK, "暂时无法验证教学云会话，请检查网络后重试")
+                } else {
+                    networkRetried = true
+                    TeachingWebLog.add(WebEvent.NETWORK)
+                    signal = true
+                    delay(1500L)
                 }
+            }
+            WebDecision.KEEP_PERMISSION -> {
+                denied = true
+                TeachingWebLog.add(WebEvent.PERMISSION)
+            }
+            WebDecision.CONTINUE -> {
+                if (pair == null || phase == Phase.ACTIVE) return
+                signal = false
                 val direct = phase == Phase.CHECK
                 phase = Phase.ACTIVE
                 ticks = 0

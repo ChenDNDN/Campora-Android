@@ -192,7 +192,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Refresh, "刷新网页", tint = ink, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Refresh, if (isUcloud) "重新登录教学云" else "刷新网页", tint = ink, modifier = Modifier.size(18.dp))
             }
             Box(
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(card)
