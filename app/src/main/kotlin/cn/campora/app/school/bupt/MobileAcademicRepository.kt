@@ -227,6 +227,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override fun foreground(active:Boolean) {
         foregroundJob?.cancel();foregroundJob=null
         if(active) foregroundJob=scope.launch {
+            delay(650L)
             while(isActive) {
                 if(_state.value.autoRefresh && !_state.value.busy && (api.connected || savedSecret!=null) &&
                     _state.value.dueQueries().isNotEmpty()) execute { syncAll() }

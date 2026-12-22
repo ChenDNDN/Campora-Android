@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,6 +84,11 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
 
 internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
 
+internal data class TimetableDayDueBadge(
+    val totalCount: Int,
+    val pendingCount: Int
+)
+
 @Composable internal fun AcademicTimetable(
     courses: List<JSONObject>,
     termStart: LocalDate?,
@@ -90,9 +96,8 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
     daily: Boolean,
     day: Int,
     now: ZonedDateTime,
-    dueBadgeText: String? = null,
-    dueBadgeTone: TimetableDueTone = TimetableDueTone.NEUTRAL,
-    onDueBadgeClick: (() -> Unit)? = null,
+    dayDueBadges: Map<Int, TimetableDayDueBadge> = emptyMap(),
+    onDueDayClick: ((Int) -> Unit)? = null,
     onCourse: (String) -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -116,7 +121,7 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
     val pointerRow = TimetableLayout.pointerRow(now.hour * 60 + now.minute, slots)
     val scroll = key(week) { rememberScrollState(initial = if ((todayColumn ?: 0) > 5) Int.MAX_VALUE else 0) }
     val containerShape = RoundedCornerShape(24.dp)
-    val badgeClearance = if (!dueBadgeText.isNullOrBlank()) 32.dp else 0.dp
+    val bottomBarHeight = if (daily) 32.dp else 28.dp
 
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(
@@ -126,7 +131,7 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
                 .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, containerShape) else Modifier)
         ) {
             val colWidth = if (daily) (maxWidth - rail - .5.dp).coerceAtLeast(70.dp) else ((maxWidth - rail - .5.dp) / 5).coerceAtLeast(50.dp)
-            Row(Modifier.fillMaxWidth().padding(bottom = badgeClearance)) {
+            Row(Modifier.fillMaxWidth()) {
                 // Left period rail (no heavy boxes, just crisp numbers + horizontal hairlines)
                 Column(Modifier.width(rail)) {
                     Box(Modifier.fillMaxWidth().height(headerHeight), contentAlignment = Alignment.Center) {
@@ -147,9 +152,11 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
                             }
                         }
                     }
+                    Box(Modifier.fillMaxWidth().height(.5.dp).background(guideLine))
+                    Box(Modifier.fillMaxWidth().height(bottomBarHeight))
                 }
                 // Subtle vertical rail separator
-                Box(Modifier.width(.5.dp).height(headerHeight + .5.dp + height).background(divider))
+                Box(Modifier.width(.5.dp).height(headerHeight + .5.dp + height + .5.dp + bottomBarHeight).background(divider))
                 // Days area
                 Row(if (daily) Modifier.weight(1f) else Modifier.weight(1f).horizontalScroll(scroll)) {
                     val days = if (daily) listOf(day.coerceIn(1, 7)) else (1..7).toList()
@@ -282,52 +289,53 @@ internal enum class TimetableDueTone { NEUTRAL, WARNING, SUCCESS }
                                     )
                                 }
                             }
+                            Box(Modifier.fillMaxWidth().height(.5.dp).background(guideLine))
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .height(bottomBarHeight)
+                                    .background(if (isToday) accent.copy(alpha = if (dark) .04f else .025f) else Color.Transparent)
+                                    .padding(horizontal = if (daily) 8.dp else 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val badge = dayDueBadges[d]
+                                if (badge != null && badge.totalCount > 0) {
+                                    val tone = if (badge.pendingCount > 0) TimetableDueTone.WARNING else TimetableDueTone.SUCCESS
+                                    val badgeFill = when (tone) {
+                                        TimetableDueTone.WARNING -> CampusPalette.warning(dark).copy(alpha = if (dark) 0.18f else 0.12f)
+                                        TimetableDueTone.SUCCESS -> CampusPalette.success(dark).copy(alpha = if (dark) 0.18f else 0.12f)
+                                        TimetableDueTone.NEUTRAL -> CampusPalette.control(dark)
+                                    }
+                                    val badgeTextInk = when (tone) {
+                                        TimetableDueTone.WARNING -> CampusPalette.warning(dark)
+                                        TimetableDueTone.SUCCESS -> CampusPalette.success(dark)
+                                        TimetableDueTone.NEUTRAL -> muted
+                                    }
+                                    Box(
+                                        Modifier.clip(CampusShapes.pill)
+                                            .background(badgeFill)
+                                            .then(
+                                                if (onDueDayClick != null) Modifier.campusClickable(role = Role.Button) { onDueDayClick(d) }
+                                                else Modifier
+                                            )
+                                            .padding(
+                                                horizontal = if (daily) 12.dp else 4.dp,
+                                                vertical = if (daily) 4.dp else 2.5.dp
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${badge.totalCount}项作业截止",
+                                            fontSize = if (daily) 11.sp else 8.5.sp,
+                                            lineHeight = if (daily) 14.sp else 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = badgeTextInk,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
-            if (!dueBadgeText.isNullOrBlank()) {
-                val badgeFill = when (dueBadgeTone) {
-                    TimetableDueTone.WARNING -> CampusPalette.warning(dark).copy(alpha = if (dark) 0.18f else 0.12f)
-                    TimetableDueTone.SUCCESS -> CampusPalette.success(dark).copy(alpha = if (dark) 0.18f else 0.12f)
-                    TimetableDueTone.NEUTRAL -> CampusPalette.control(dark)
-                }
-                val badgeTextInk = when (dueBadgeTone) {
-                    TimetableDueTone.WARNING -> CampusPalette.warning(dark)
-                    TimetableDueTone.SUCCESS -> CampusPalette.success(dark)
-                    TimetableDueTone.NEUTRAL -> muted
-                }
-                Box(
-                    Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(badgeClearance)
-                        .border(width = 0.dp, color = Color.Transparent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        Modifier.align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(0.5.dp)
-                            .background(guideLine)
-                    )
-                    Box(
-                        Modifier.clip(CampusShapes.pill)
-                            .background(badgeFill)
-                            .then(
-                                if (onDueBadgeClick != null) Modifier.campusClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDueBadgeClick)
-                                else Modifier
-                            )
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = dueBadgeText,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = badgeTextInk,
-                            maxLines = 1
-                        )
                     }
                 }
             }

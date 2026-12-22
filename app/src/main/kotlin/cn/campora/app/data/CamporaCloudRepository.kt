@@ -7,6 +7,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal class CamporaCloudRepository(
     private val scope: CoroutineScope,
@@ -28,11 +30,16 @@ internal class CamporaCloudRepository(
         if (appContext != null) {
             scope.launch(Dispatchers.IO) {
                 val saved = prefs?.getStringSet("dismissed_notice_ids", emptySet()).orEmpty().toSet()
+                val cachedNotices = decodeNotices(prefs?.getString("cached_notices_json", null))
                 val hasFetched = lastNoticesFetchMs > 0L
                 val merged = _state.value.dismissedNoticeIds + saved
-                val finalIds = if (hasFetched) reconcileDismissed(_state.value.notices, merged) else merged
+                val activeNotices = if (hasFetched) _state.value.notices else cachedNotices
+                val finalIds = if (hasFetched) reconcileDismissed(activeNotices, merged) else merged
                 prefsLoaded = true
-                _state.value = _state.value.copy(dismissedNoticeIds = finalIds)
+                _state.value = _state.value.copy(
+                    notices = activeNotices,
+                    dismissedNoticeIds = finalIds
+                )
                 if (hasFetched && finalIds != saved) {
                     prefs?.edit()?.putStringSet("dismissed_notice_ids", finalIds)?.apply()
                 }
@@ -69,9 +76,14 @@ internal class CamporaCloudRepository(
                     cur.dismissedNoticeIds
                 }
                 _state.value = cur.copy(notices = items, dismissedNoticeIds = nextDismissed)
-                if (appContext != null && prefsLoaded && nextDismissed != cur.dismissedNoticeIds) {
+                if (appContext != null) {
+                    val encoded = encodeNotices(items)
                     scope.launch(Dispatchers.IO) {
-                        prefs?.edit()?.putStringSet("dismissed_notice_ids", nextDismissed)?.apply()
+                        val editor = prefs?.edit()?.putString("cached_notices_json", encoded)
+                        if (prefsLoaded && nextDismissed != cur.dismissedNoticeIds) {
+                            editor?.putStringSet("dismissed_notice_ids", nextDismissed)
+                        }
+                        editor?.apply()
                     }
                 }
             }
@@ -111,5 +123,47 @@ internal class CamporaCloudRepository(
                 prefs?.edit()?.putStringSet("dismissed_notice_ids", next)?.apply()
             }
         }
+    }
+
+    private fun encodeNotices(items: List<CamporaCloudNotice>): String {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("title", item.title)
+                    .put("content", item.content)
+                    .put("level", item.level)
+                    .put("pinned", item.pinned)
+                    .put("published_at", item.publishedAtSec)
+            )
+        }
+        return array.toString()
+    }
+
+    private fun decodeNotices(raw: String?): List<CamporaCloudNotice> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    val title = obj.optString("title").trim()
+                    val content = obj.optString("content").trim()
+                    if (id.isEmpty() || (title.isEmpty() && content.isEmpty())) continue
+                    add(
+                        CamporaCloudNotice(
+                            id = id,
+                            title = title,
+                            content = content,
+                            level = obj.optString("level", "info").ifBlank { "info" },
+                            pinned = obj.optBoolean("pinned", false),
+                            publishedAtSec = obj.optLong("published_at", 0L)
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 }
