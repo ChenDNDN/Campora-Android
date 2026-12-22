@@ -161,14 +161,38 @@ import cn.campora.app.school.*
     }
     val toast = remember { CampusToastController() }
     val currentToast by toast.current.collectAsStateWithLifecycle()
-    val activePageKey = when {
+    val pageName = when {
+        showOnboarding -> "onboarding"
+        authOverlayOpen -> "auth"
+        drawerOpen -> "drawer"
         aiOpen -> "ai"
         downloadsOpen -> "downloads"
         scannerOpen -> "scanner"
         settingsOpen -> "settings:${settingsStack.lastOrNull().orEmpty()}"
+        activeTab == "schedule" && route == "schedule" ->
+            "daily:${dailyChannels.getOrNull(dailyPager.currentPage)}"
         else -> "tab:$activeTab:$route"
     }
-    SideEffect { toast.currentPageKey = activePageKey }
+    var backgroundVisit by remember { mutableIntStateOf(0) }
+    val activePageKey = remember(pageName, business.scopeKey, backgroundVisit) { java.util.UUID.randomUUID().toString() }
+    SideEffect {
+        toast.currentPageKey = activePageKey
+        vm.messagePage = activePageKey
+    }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                backgroundVisit++
+                toast.dismissPage()
+                vm.messagePage = ""
+            } else if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                vm.messagePage = toast.currentPageKey
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,activePageKey) {
         if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null &&
             !settingsOpen && !scannerOpen && !downloadsOpen && !aiOpen && route == "rooms") {
@@ -180,7 +204,11 @@ import cn.campora.app.school.*
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
     val canViewCourse=CampusBusinessPolicy.gate(business,"schedule")==AccessGate.OPEN
     var sheetCourseId by remember(business.scopeKey,canViewCourse) { mutableStateOf<String?>(null) }
-    var webAssignmentId by rememberSaveable { mutableStateOf("") }
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val modal = dailyChannelSheetOpen || sheetCourseId != null || confirmClearDownloads
+    LaunchedEffect(focused, modal, currentToast?.id) {
+        if ((!focused && owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) || modal) toast.dismissPage()
+    }
     fun go(key:String) {
         if(key.startsWith("course/")) {
             val id=Uri.decode(key.removePrefix("course/"))
@@ -230,22 +258,14 @@ import cn.campora.app.school.*
         val external=BusinessNavigation.external(key, business.provider)
         if(external!=null) {
             if(CampusBusinessPolicy.gate(business,key)==AccessGate.OPEN) {
-                if(key=="official_cloud" && "school_web/learning" in business.provider.webRoutes && business.identity!=null) {
-                    val target="school_web/learning"
-                    if(CampusNavigationPolicy.shouldPush(route,target)) {
-                        focusManager.clearFocus(force=true)
-                        keyboard?.hide()
-                        nav.navigate(target)
-                    }
+                if (key == "official_cloud") {
+                    if (!openInBrowser(context, external)) toast.show("无法打开手机浏览器", isError = true)
                 } else open(external)
             }
             else toast.show("当前学校不支持该服务", isError = true)
         } else {
             val target=if(key=="notices" && business.identity!=null && "school_web/notices" in business.provider.webRoutes) {
                 "school_web/notices"
-            } else if(key.startsWith("school_web/assignment_detail/")) {
-                webAssignmentId=Uri.decode(key.removePrefix("school_web/assignment_detail/"))
-                "school_web/assignment_detail"
             } else CampusNavigationPolicy.detailRoute(key)
             if(CampusNavigationPolicy.shouldPush(route,target)) {
                 focusManager.clearFocus(force=true)
@@ -323,9 +343,10 @@ import cn.campora.app.school.*
     }
     val downloadNotice by vm.downloads.notice.collectAsStateWithLifecycle()
     LaunchedEffect(message) {
-        if(message.isNotBlank()) {
-            val isErr = listOf("失败","错误","无效","无法","不能","异常").any { message.contains(it) }
-            toast.show(message, isError = isErr)
+        if (message != null) {
+            val (origin, text) = message ?: return@LaunchedEffect
+            val isErr = listOf("失败","错误","无效","无法","不能","异常").any { text.contains(it) }
+            if (origin == activePageKey) toast.show(text, isError = isErr, pageKey = origin)
             vm.clearMessage()
         }
     }
@@ -334,6 +355,7 @@ import cn.campora.app.school.*
         vm.downloads.clearNotice(notice.id)
         val canView = notice.showViewAction && !downloadsOpen
         toast.show(
+            pageKey = "",
             message = notice.message,
             isError = notice.isError,
             actionLabel = if (canView) "查看" else null,
@@ -565,7 +587,7 @@ import cn.campora.app.school.*
                         campusPage(webRoute) {
                             GatedBusiness(business,webRoute,{goLatest(it)}) {
                                 business.provider.pages?.WebPage(
-                                    webRoute, webAssignmentId, schoolSsoCookies, vm.schools, ::open,
+                                    webRoute, schoolSsoCookies, vm.schools, ::open,
                                     downloadHandler::webDownloadHandler
                                 ) { nav.popBackStack() }
                             }
@@ -580,7 +602,7 @@ import cn.campora.app.school.*
                         campusPage(group.route) {
                             GatedBusiness(business,group.route,{goLatest(it)}) {
                                 val available=CampusBusinessPolicy.visibleGroups(business).firstOrNull { it.route==group.route }
-                                if(available!=null) BusinessCategory(available,{goLatest(it)},"school_web/learning" in business.provider.webRoutes && business.identity!=null)
+                                if(available!=null) BusinessCategory(available,{goLatest(it)})
                             }
                         }
                     }
@@ -853,14 +875,12 @@ import cn.campora.app.school.*
         }
         val toastSafeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
-        if(!showOnboarding && !authOverlayShowing) {
-            CampusFloatingToastBar(
-                event = currentToast,
-                bottomRestingPadding = toastRestPadding,
-                onDismiss = toast::dismiss,
-                activePageKey = activePageKey
-            )
-        }
+        CampusFloatingToastBar(
+            event = currentToast,
+            bottomRestingPadding = if (showOnboarding || authOverlayShowing) toastSafeBottom + 56.dp else toastRestPadding,
+            onDismiss = toast::dismiss,
+            activePageKey = activePageKey
+        )
         if(confirmClearDownloads) {
             val dark = LocalCampusDark.current
             SchoolConfirmationCard(

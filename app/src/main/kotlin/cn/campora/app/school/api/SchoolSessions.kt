@@ -36,9 +36,6 @@ internal interface ChallengeLogin {
 internal typealias SessionRefresh = suspend (Boolean, String?) -> TeachingSession?
 
 internal interface TeachingServices {
-    suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?): Boolean = false
-    val supportsDiagnostics: Boolean get() = false
-    fun diagnostics(): String = ""
     fun requiresInteraction(): Boolean = false
     fun retryDue(): Boolean = false
     fun awaitingNetwork(): Boolean = false
@@ -52,8 +49,6 @@ internal interface TeachingServices {
     fun setSession(session: TeachingSession?)
     fun updateSession(session: TeachingSession?)
     fun syncCookies(cookies: List<PersistedSsoCookie>)
-    fun clearAssignmentCookies()
-    fun sessionFromAssignmentCookies(id: SchoolIdentity, token: String, userId: String): TeachingSession?
     fun shouldRefresh(expiresAt: Long, now: Long): Boolean
     fun bind(identity: SchoolIdentity, session: TeachingSession?, autoSync: Boolean, onRefreshSession: SessionRefresh)
     fun sync(refresh: SessionRefresh)

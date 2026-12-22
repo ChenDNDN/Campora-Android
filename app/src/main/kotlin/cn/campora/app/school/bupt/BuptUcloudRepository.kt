@@ -196,15 +196,6 @@ internal class TeachingSessionCoordinator(
         return candidate
     }
 
-    suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?): Boolean {
-        val gen = currentGeneration()
-        return mutex.withLock {
-            if (currentSession !== expected || expected?.access == candidate.access ||
-                (expected != null && expected.access !in rejected && !shouldRefreshTeachingSession(expected.expiresAt, nowMs()))) return@withLock false
-            runSafe { accept(candidate, null, gen, candidate.identity.studentId) } != null
-        }
-    }
-
     private suspend fun recoverLocked(
         initialGen: Int, expectedStudentId: String, forceRefresh: Boolean, rejectedAccessToken: String?
     ): TeachingSession? {

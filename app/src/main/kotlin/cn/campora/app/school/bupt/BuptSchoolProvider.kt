@@ -36,9 +36,6 @@ internal object BuptSchoolProvider : SchoolProvider {
     override val slots get() = MobileAcademicModels.slots
     override val pages get() = BuptPages
     override val webRoutes = mapOf(
-        "school_web/assignments" to "教学云作业",
-        "school_web/assignment_detail" to "作业详情",
-        "school_web/learning" to "北邮教学云",
         "school_web/notices" to "北邮校园通知"
     )
     override val externalLinks = mapOf(

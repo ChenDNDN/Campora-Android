@@ -112,7 +112,6 @@ import cn.campora.app.feature.account.*
     hasSsoCookies:Boolean=false,savedPassword:Boolean=false,
     assignmentState:AssignmentState?=null,
     onSavePassword:(String)->Unit={},onForgetPassword:()->Unit={},
-    diagnostics: (() -> String)? = null,
     onForget:()->Unit
 ) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -165,15 +164,6 @@ import cn.campora.app.feature.account.*
                 CampusHintNote("可选。密码仅加密保存在本机，登录过期时自动续期。",
                     color=muted,modifier=Modifier.padding(horizontal=16.dp))
             }
-        }
-        if (diagnostics != null) {
-            val context = LocalContext.current
-            Text("复制教学云诊断记录", color = muted, fontSize = 13.sp,
-                modifier = Modifier.campusClickable(role = Role.Button) {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("教学云诊断", diagnostics()))
-                    android.widget.Toast.makeText(context, "已复制教学云诊断记录", android.widget.Toast.LENGTH_SHORT).show()
-                }.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         AccountActionButton("退出认证",!busy,destructive=true) { confirmClear=true }
         if(status.isNotBlank()) Text(status,fontSize=13.sp,color=muted,modifier=Modifier.padding(horizontal=16.dp))

@@ -47,6 +47,9 @@ import cn.campora.app.school.*
     school:CampusSchool?=null,hideHeader:Boolean=false
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
+    val toast = LocalCampusToast.current
+    var origin by remember(account) { mutableStateOf<String?>(null) }
+    fun startQuery() { origin = toast?.currentPageKey }
     var password by remember(account) { mutableStateOf("") }
     var rememberPassword by remember(account) { mutableStateOf(false) }
     var passwordDialog by remember(account) { mutableStateOf(false) }
@@ -82,7 +85,7 @@ import cn.campora.app.school.*
         if(canConnect) {
             val entered=password;password=""
             focus.clearFocus();keyboard?.hide()
-            repo.connect(account,entered,campus,rememberPassword)
+            startQuery(); repo.connect(account,entered,campus,rememberPassword)
         }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
@@ -108,7 +111,7 @@ import cn.campora.app.school.*
                 OutlinedButton(
                     interactionSource=rememberCampusPressSource(),
                     enabled=ready,
-                    onClick={repo.refresh(campus)},
+                    onClick={startQuery(); repo.refresh(campus)},
                     modifier=Modifier.campusPrimaryButtonSize(),
                     shape=RoundedCornerShape(50),
                     contentPadding=SchoolAuthButtonContentPadding
@@ -116,12 +119,12 @@ import cn.campora.app.school.*
                 TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={confirmAction="forget_password"}) { Text("删除已保存密码") }
             }
         } else {
-            AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,repo::setAutoRefresh)
+            AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,{ startQuery(); repo.setAutoRefresh(it) })
             Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                 MobileQuery.entries.forEachIndexed { i,kind ->
                     if(i>0) SettingsCapsuleDivider()
                     Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=ready) {
-                        repo.query(kind,"",campus)
+                        startQuery(); repo.query(kind,"",campus)
                     }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                         verticalAlignment=Alignment.CenterVertically) {
                         Text(kind.label,Modifier.weight(1f),color=ink,fontSize=16.sp)
@@ -138,7 +141,7 @@ import cn.campora.app.school.*
             Button(
                 interactionSource=rememberCampusPressSource(),
                 enabled=ready,
-                onClick={repo.refresh(campus)},
+                onClick={startQuery(); repo.refresh(campus)},
                 modifier=Modifier.campusPrimaryButtonSize(),
                 shape=RoundedCornerShape(50),
                 contentPadding=SchoolAuthButtonContentPadding,
@@ -152,7 +155,6 @@ import cn.campora.app.school.*
         val showStatus = state.account==account && state.status.isNotBlank() && !state.busy &&
             state.status!="刷新中" && state.status!="连接中" && state.status!="已是最新" &&
             !state.status.startsWith("已恢复上次同步结果")
-        val toast = LocalCampusToast.current
         var lastShownStatus by remember(account) { mutableStateOf("") }
         LaunchedEffect(showStatus, state.status) {
             if (showStatus && state.status != lastShownStatus) {
@@ -160,7 +162,8 @@ import cn.campora.app.school.*
                 val isError = state.status.contains("失败") || state.status.contains("失效") ||
                     state.status.contains("超时") || state.status.contains("中断") ||
                     state.status.contains("无法") || state.status.contains("错误")
-                toast?.show(state.status, isError = isError)
+                origin?.let { toast?.show(state.status, isError = isError, pageKey = it) }
+                origin = null
             } else if (!showStatus) {
                 lastShownStatus = ""
             }
@@ -178,6 +181,7 @@ import cn.campora.app.school.*
             onDismiss={confirmAction=""},
             onConfirm={
                 confirmAction=""
+                startQuery()
                 if(action=="disconnect") repo.requestDisconnect() else repo.forgetPassword()
             }
         )
@@ -205,7 +209,7 @@ import cn.campora.app.school.*
             Text("再次验证密码后仅加密保存在本机，登录过期时自动重新连接。",color=muted,fontSize=13.5.sp,lineHeight=20.sp)
             SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) {
                 if(canSave) {
-                    val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+                    val entered=savedInput;savedInput="";passwordDialog=false;startQuery(); repo.savePassword(entered)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -219,7 +223,7 @@ import cn.campora.app.school.*
                     Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
                         .background(if(canSave) CampusPalette.accent(dark) else CampusPalette.accent(dark).copy(alpha=.35f))
                         .campusClickable(enabled=canSave,role=Role.Button) {
-                            val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+                            val entered=savedInput;savedInput="";passwordDialog=false;startQuery(); repo.savePassword(entered)
                         },
                     contentAlignment=Alignment.Center
                 ) { Text("验证并保存",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=CampusPalette.onAccent(dark)) }

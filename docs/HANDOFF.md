@@ -1,3 +1,11 @@
+## 1.3.58 / 152 · 教学云与页面提示
+
+分支 `refactor/external-learning-and-toast`，基于 fb5fffc。提交、PR 与自动检查见 [#141](https://github.com/ChenDNDN/Campora-Android/issues/141) 关联记录。
+
+- 教学云入口、作业列表和作业详情网页改由系统浏览器打开，移除内置教学云浏览器和诊断记录。保留原生作业同步、评语和附件下载，移除作业得分。
+- 气泡按页面和日常频道隔离，切页淡出、重复提示去重，下载通知可跨页。登录引导使用统一提示栏。
+- 真机待验，重点检查外部登录、附件、通知和切页动画。
+
 ## 1.3.57 / 151 · 教学云网页初始化
 
 分支 `fix/ucloud-browser-first`，基于 17e78ee。提交与 PR 见 [#139](https://github.com/ChenDNDN/Campora-Android/issues/139)，[构建](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-browser-first)。待真机比较普通模式与原生浏览模式。独立浏览模式需要在页面内单独清除数据。

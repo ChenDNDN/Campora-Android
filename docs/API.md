@@ -45,9 +45,9 @@
 | `/ykt-basics/oauth/token` | POST | `grant_type=third&ticket=ST-...` 或 `grant_type=refresh_token`，通过构建变量 `CAMPUS_UCLOUD_CLIENT_ID` / `CAMPUS_UCLOUD_CLIENT_SECRET` 注入客户端鉴权 |
 | `/ykt-site/site/list/student/current` | GET | `size=999999&current=1&userId=<uid>&siteRoleCode=2`（当前学期课程列表） |
 | `/ykt-site/work/student/list` | POST | JSON `{ siteId, current, size }`（按课程分页获取作业） |
-| `/ykt-site/work/detail` | GET | `assignmentId=<id>`（按需加载作业正文、评语、得分与附件名） |
+| `/ykt-site/work/detail` | GET | `assignmentId=<id>`（按需加载作业正文、评语与附件名） |
 
-同步后的课程与作业按学号隔离，并以 AndroidKeyStore AES-256-GCM 加密缓存在本机私有区（退出认证或切换学校彻底清空）。没有 OAuth 客户端配置时，仍可通过学校单点登录与教学云 WebView 恢复。恢复的候选会话先请求当前课程验证，再交给作业查询。认证恢复的网络失败按 15 秒、60 秒、300 秒退避。诊断记录仅保留本次进程最近一天内最多 60 条时间与固定事件名称。
+同步后的课程与作业按学号隔离，并以 AndroidKeyStore AES-256-GCM 加密缓存在本机私有区（退出认证或切换学校彻底清空）。没有 OAuth 客户端配置时，仍可通过学校单点登录与教学云 WebView 恢复。恢复的候选会话先请求当前课程验证，再交给作业查询。认证恢复的网络失败按 15 秒、60 秒、300 秒退避。教学云网页统一由外部浏览器打开，仅传递公开页面地址和作业编号。
 
 ---
 

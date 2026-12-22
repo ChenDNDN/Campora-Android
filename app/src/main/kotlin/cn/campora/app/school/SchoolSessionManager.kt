@@ -210,7 +210,6 @@ internal class SchoolSessionManager(
             }
         }
     }
-    internal fun teachingDiagnostics(): (() -> String)? = currentServices?.takeIf { it.supportsDiagnostics }?.let { it::diagnostics }
     internal fun syncAssignments() {
         val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
@@ -221,27 +220,6 @@ internal class SchoolSessionManager(
         val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
         teaching.loadDetail(assignmentId,::ensureFreshTeachingSession)
-    }
-    internal fun assignmentCookieReceiver(): (String, String) -> Unit {
-        val source = schoolGeneration
-        return { token, userId ->
-            if (source == schoolGeneration && !_schoolBusy.value) captureAssignmentsCookies(token, userId)
-        }
-    }
-
-    private fun captureAssignmentsCookies(token:String,userId:String) {
-        val teaching = currentServices ?: return
-        val id=_schoolIdentity.value?.takeIf { it.schoolId==teaching.schoolId } ?: return
-        val session=teaching.sessionFromAssignmentCookies(id,token,userId) ?: return
-        val existing=teaching.currentSession
-        if(existing?.access==session.access && existing.userId==session.userId) return
-        val gen=schoolGeneration
-        viewModelScope.launch {
-            if (teaching.acceptWeb(session, existing) && gen == schoolGeneration &&
-                _schoolIdentity.value?.studentId == id.studentId) {
-                teaching.sync(::ensureFreshTeachingSession)
-            }
-        }
     }
     private suspend fun ensureFreshTeachingSession(
         forceRefresh:Boolean=false,

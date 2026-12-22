@@ -40,10 +40,6 @@ internal object BuptWebSessionBridge {
         if (assignmentId.isBlank()) UCLOUD_ASSIGNMENTS_URL
         else "https://ucloud.bupt.edu.cn/uclass/course.html#/student/assignmentDetails_fullpage?assignmentId=${Uri.encode(assignmentId)}&activeTabName=first"
 
-    // The portal must establish its own browser session before opening a hash route.
-    fun webEntry(target: String): String =
-        if (target.startsWith(UCLOUD_HOME_URL)) UCLOUD_SSO_ENTRY_URL else target
-
     fun isUcloudUrl(rawUrl: String?): Boolean = runCatching {
         val uri = java.net.URI(rawUrl ?: return false)
         uri.scheme == "https" && uri.host == "ucloud.bupt.edu.cn" && uri.port in listOf(-1, 443)
