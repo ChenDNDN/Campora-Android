@@ -128,7 +128,7 @@ import cn.campora.app.school.*
                         val active=kind in state.activeQueries
                         val failed=kind in state.failedQueries
                         val done=kind in state.completedQueries
-                        Text(when { active->"刷新中";failed->"刷新失败";done->"已更新";else->"" },fontSize=13.sp,color=muted)
+                        Text(when { active->"刷新中";kind in state.pendingQueries->"待刷新";failed->"刷新失败";done->"已更新";else->"" },fontSize=13.sp,color=muted)
                         Spacer(Modifier.width(8.dp))
                         if(active) CircularProgressIndicator(Modifier.size(17.dp),color=ink,strokeWidth=2.dp)
                         else Icon(Icons.Default.Refresh,"刷新"+kind.label,tint=muted,modifier=Modifier.size(22.dp))

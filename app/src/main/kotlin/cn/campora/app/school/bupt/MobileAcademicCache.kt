@@ -1,6 +1,7 @@
 package cn.campora.app.school.bupt
 
 import cn.campora.app.data.text
+import cn.campora.app.school.api.MobileQuery
 import cn.campora.app.school.api.MobileAcademicState
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,6 +18,7 @@ internal object MobileAcademicCache {
             put("grades", state.grades)
             put("exams", state.exams)
             put("rooms", JSONObject(state.rooms))
+            put("refreshedAt", JSONObject(state.refreshedAt.mapKeys { it.key.name }))
             put("terms", JSONArray(state.terms))
             put("currentGradeTerm", state.currentGradeTerm)
             put("examReports", JSONObject(state.examReports))
@@ -37,6 +39,13 @@ internal object MobileAcademicCache {
         val terms = data.optJSONArray("terms")
         return MobileAcademicState(
             account = account,
+            refreshedAt = buildMap {
+                val times = data.optJSONObject("refreshedAt")
+                for (kind in MobileQuery.entries) {
+                    val time = times?.optLong(kind.name) ?: 0L
+                    if (time > 0L) put(kind, time)
+                }
+            },
             schedule = cached(data.optJSONObject("schedule")),
             grades = cached(data.optJSONObject("grades")),
             exams = cached(data.optJSONObject("exams")),
