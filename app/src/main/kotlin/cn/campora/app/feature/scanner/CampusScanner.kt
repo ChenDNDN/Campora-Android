@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,7 +44,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -180,6 +184,7 @@ import cn.campora.app.motion.*
                 var earlyResult by remember(view) { mutableStateOf<String?>(null) }
                 var revealFinished by remember(view) { mutableStateOf(false) }
                 var lifecycleResumed by remember(owner) { mutableStateOf(true) }
+                var lastCameraFrame by remember(view) { mutableStateOf<android.graphics.Bitmap?>(null) }
                 DisposableEffect(view,owner,active) {
                     val observer=LifecycleEventObserver { _,event ->
                         if(event==Lifecycle.Event.ON_RESUME) lifecycleResumed=true
@@ -195,6 +200,7 @@ import cn.campora.app.motion.*
                 LaunchedEffect(view, cameraLive, scanSession, active, lifecycleResumed) {
                     if (active && cameraLive && lifecycleResumed) {
                         earlyResult = null
+                        lastCameraFrame = null
                         if (!resumed) {
                             previewReady = false
                             revealFinished = false
@@ -212,6 +218,13 @@ import cn.campora.app.motion.*
                         resumed = true
                         view.resume()
                     } else {
+                        if (!active && previewReady && lastCameraFrame == null) {
+                            val texture = (0 until view.childCount).asSequence()
+                                .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
+                            if (texture?.isAvailable == true) {
+                                lastCameraFrame = runCatching { texture.bitmap }.getOrNull()
+                            }
+                        }
                         view.stopDecoding()
                         view.pause()
                         if (!active) {
@@ -252,26 +265,40 @@ import cn.campora.app.motion.*
                         view.pause()
                     }
                 }
-                AndroidView(factory={view},modifier=Modifier.fillMaxSize())
-                if(blackAlpha>0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))
-                Canvas(Modifier.fillMaxSize()) {
-                    val edge=minOf(size.width*.70f,size.height*.43f)
-                    val left=(size.width-edge)/2;val top=(size.height-edge)/2
-                    val right=left+edge;val bottom=top+edge
-                    val shade=Color.Black.copy(alpha=.47f)
-                    drawRect(shade,size=Size(size.width,top))
-                    drawRect(shade,topLeft=Offset(0f,bottom),size=Size(size.width,size.height-bottom))
-                    drawRect(shade,topLeft=Offset(0f,top),size=Size(left,edge))
-                    drawRect(shade,topLeft=Offset(right,top),size=Size(size.width-right,edge))
-                    val length=edge*.12f
-                    for(x in listOf(left,right)) for(y in listOf(top,bottom)) {
-                        drawLine(Color.White,Offset(x,y),Offset(x+if(x==left) length else -length,y),3.dp.toPx(),StrokeCap.Round)
-                        drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
+                val cameraFade = (1f - resultReveal.value).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = cameraFade }) {
+                    AndroidView(factory={view},modifier=Modifier.fillMaxSize())
+                    val frozenFrame = lastCameraFrame
+                    if (!active && frozenFrame != null) {
+                        Image(
+                            bitmap = frozenFrame.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().blur(24.dp)
+                        )
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                    } else if (blackAlpha > 0f) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))
                     }
+                    Canvas(Modifier.fillMaxSize()) {
+                        val edge=minOf(size.width*.70f,size.height*.43f)
+                        val left=(size.width-edge)/2;val top=(size.height-edge)/2
+                        val right=left+edge;val bottom=top+edge
+                        val shade=Color.Black.copy(alpha=.47f)
+                        drawRect(shade,size=Size(size.width,top))
+                        drawRect(shade,topLeft=Offset(0f,bottom),size=Size(size.width,size.height-bottom))
+                        drawRect(shade,topLeft=Offset(0f,top),size=Size(left,edge))
+                        drawRect(shade,topLeft=Offset(right,top),size=Size(size.width-right,edge))
+                        val length=edge*.12f
+                        for(x in listOf(left,right)) for(y in listOf(top,bottom)) {
+                            drawLine(Color.White,Offset(x,y),Offset(x+if(x==left) length else -length,y),3.dp.toPx(),StrokeCap.Round)
+                            drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
+                        }
+                    }
+                    if(hasFlash && active && cameraLive) LaunchedEffect(view,torch) { view.setTorch(torch) }
+                    Text("将二维码或条形码放入取景框",color=Color.White,
+                        modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
                 }
-                if(hasFlash && active && cameraLive) LaunchedEffect(view,torch) { view.setTorch(torch) }
-                Text("将二维码或条形码放入取景框",color=Color.White,
-                    modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
             }
 
             if (displayedResult != null && (result != null || rescanning || resultReveal.value > 0.001f)) {
@@ -296,8 +323,7 @@ import cn.campora.app.motion.*
                     Modifier.fillMaxSize()
                         .zIndex(2f)
                         .graphicsLayer {
-                            clip = true
-                            shape = VerticalCurtainShape(resultReveal.value)
+                            alpha = resultReveal.value.coerceIn(0f, 1f)
                         }
                         .background(bg)
                         .pointerInput(Unit) { detectTapGestures { } }

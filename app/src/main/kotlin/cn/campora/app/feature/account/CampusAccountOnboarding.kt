@@ -405,14 +405,21 @@ private fun CampusAuthFlowHost(
                 val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
                 val scrollState = rememberScrollState()
 
-                Box(Modifier.fillMaxSize().background(bg).imePadding()) {
+                Box(Modifier.fillMaxSize().background(bg)) {
                     Box(Modifier.fillMaxSize().blockChromeTouches())
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = safeBottom + 16.dp)
+                    ) {
+                        AuthLegalFooter(muted, open)
+                    }
                     BoxWithConstraints(
                         Modifier.fillMaxSize()
+                            .imePadding()
                             .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
-                            .background(bg)
                     ) {
-                        val minContentHeight = (maxHeight - topSpace - safeBottom - 36.dp).coerceAtLeast(0.dp)
+                        val minContentHeight = (maxHeight - topSpace - safeBottom - 60.dp).coerceAtLeast(0.dp)
                         Column(
                             Modifier.fillMaxSize()
                                 .verticalScroll(scrollState)
@@ -420,13 +427,12 @@ private fun CampusAuthFlowHost(
                                     start = 24.dp,
                                     end = 24.dp,
                                     top = topSpace + 12.dp,
-                                    bottom = safeBottom + 24.dp
+                                    bottom = safeBottom + 60.dp
                                 )
                                 .heightIn(min = minContentHeight),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Spacer(Modifier.height(0.dp))
                             Column(
                                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -729,9 +735,6 @@ private fun CampusAuthFlowHost(
                                     AuthFlowStep.WELCOME -> Unit
                                 }
                             }
-                            Box(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                                AuthLegalFooter(muted, open)
-                            }
                         }
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
@@ -753,7 +756,8 @@ private fun CampusAuthFlowHost(
                     }
                     CampusFloatingToastBar(
                         event = authToast?.takeUnless { it.id == dismissedToastId },
-                        bottomRestingPadding = safeBottom + 16.dp,
+                        modifier = Modifier.imePadding(),
+                        bottomRestingPadding = safeBottom + 56.dp,
                         onDismiss = { id ->
                             dismissedToastId = id
                             localError = ""

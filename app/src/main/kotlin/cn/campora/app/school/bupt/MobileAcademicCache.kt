@@ -37,15 +37,17 @@ internal object MobileAcademicCache {
             }
         }
         val terms = data.optJSONArray("terms")
+        val restoredRefreshedAt = buildMap {
+            val times = data.optJSONObject("refreshedAt")
+            for (kind in MobileQuery.entries) {
+                val time = times?.optLong(kind.name) ?: 0L
+                if (time > 0L) put(kind, time)
+            }
+        }
         return MobileAcademicState(
             account = account,
-            refreshedAt = buildMap {
-                val times = data.optJSONObject("refreshedAt")
-                for (kind in MobileQuery.entries) {
-                    val time = times?.optLong(kind.name) ?: 0L
-                    if (time > 0L) put(kind, time)
-                }
-            },
+            refreshedAt = restoredRefreshedAt,
+            completedQueries = restoredRefreshedAt.keys,
             schedule = cached(data.optJSONObject("schedule")),
             grades = cached(data.optJSONObject("grades")),
             exams = cached(data.optJSONObject("exams")),

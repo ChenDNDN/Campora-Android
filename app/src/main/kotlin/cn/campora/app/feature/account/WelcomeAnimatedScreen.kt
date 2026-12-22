@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -61,6 +62,60 @@ internal val welcomePhrases = listOf(
 )
 
 internal enum class WelcomeTypePhase { TYPING, HOLDING, DELETING, GAP }
+
+@Composable private fun WelcomeNotebookGrid(dark: Boolean) {
+    val gridColor = if (dark) {
+        CampusPalette.brandDarkPrimary.copy(alpha = 0.08f)
+    } else {
+        CampusPalette.brandLightPrimary.copy(alpha = 0.055f)
+    }
+    Box(
+        Modifier.fillMaxSize().drawWithCache {
+            val stepPx = 24.dp.toPx()
+            onDrawBehind {
+                var x = stepPx
+                while (x < size.width) {
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    x += stepPx
+                }
+                var y = stepPx
+                while (y < size.height) {
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += stepPx
+                }
+            }
+        }
+    )
+}
+
+@Composable private fun WelcomeTypewriterHeadline(
+    headline: String,
+    typewriterState: WelcomeTypewriterState,
+    cursorVisible: Boolean,
+    heroAccent: Color
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = headline.take(typewriterState.visibleChars),
+            modifier = Modifier.weight(1f, fill = false),
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Bold,
+            color = heroAccent,
+            maxLines = 1
+        )
+        if (typewriterState.visibleChars > 0) Spacer(Modifier.width(3.dp))
+        Box(
+            Modifier.width(2.5.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (cursorVisible) heroAccent else Color.Transparent)
+        )
+    }
+}
 
 @Stable
 internal class WelcomeTypewriterState(initialFullLength: Int = 0) {
@@ -113,6 +168,9 @@ internal fun WelcomeAnimatedScreen(
             return@LaunchedEffect
         }
         if (!running) return@LaunchedEffect
+        if (typewriterState.phraseIndex == 0 && typewriterState.visibleChars == 0 && typewriterState.phase == WelcomeTypePhase.TYPING) {
+            delay(240L)
+        }
         while (true) {
             val currentPhrase = welcomePhrases[typewriterState.phraseIndex]
             val target = currentPhrase.headline.length
@@ -170,25 +228,8 @@ internal fun WelcomeAnimatedScreen(
         // Consume unhandled touches on hero/grid so taps never bleed through to underlying App buttons.
         Box(Modifier.fillMaxSize().blockChromeTouches())
 
-        // Subtle 24dp notebook grid tinted softly in brand green.
-        Canvas(Modifier.fillMaxSize()) {
-            val stepPx = 24.dp.toPx()
-            val gridColor = if (dark) {
-                CampusPalette.brandDarkPrimary.copy(alpha = 0.08f)
-            } else {
-                CampusPalette.brandLightPrimary.copy(alpha = 0.055f)
-            }
-            var x = stepPx
-            while (x < size.width) {
-                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                x += stepPx
-            }
-            var y = stepPx
-            while (y < size.height) {
-                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                y += stepPx
-            }
-        }
+        // Subtle 24dp notebook grid tinted softly in brand green, cached off the typewriter tick.
+        WelcomeNotebookGrid(dark = dark)
 
         Column(
             Modifier.fillMaxSize()
@@ -222,27 +263,12 @@ internal fun WelcomeAnimatedScreen(
                     )
                 }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = phrase.headline.take(typewriterState.visibleChars),
-                        modifier = Modifier.weight(1f, fill = false),
-                        fontSize = 27.sp,
-                        lineHeight = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = heroAccent,
-                        maxLines = 1
-                    )
-                    if (typewriterState.visibleChars > 0) Spacer(Modifier.width(3.dp))
-                    Box(
-                        Modifier.width(2.5.dp)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (cursorVisible) heroAccent else Color.Transparent)
-                    )
-                }
+                WelcomeTypewriterHeadline(
+                    headline = phrase.headline,
+                    typewriterState = typewriterState,
+                    cursorVisible = cursorVisible,
+                    heroAccent = heroAccent
+                )
                 Spacer(Modifier.height(10.dp))
                 AnimatedContent(
                     targetState = phrase.subtitle,

@@ -107,13 +107,16 @@ import cn.campora.app.school.*
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
     var onboardingDismissed by rememberSaveable { mutableStateOf(false) }
     var onboardingQqSuccessHold by remember { mutableStateOf(false) }
-    LaunchedEffect(onboardingSeen,qqState.profile,onboardingQqSuccessHold) {
-        if(!onboardingQqSuccessHold && !onboardingDismissed && onboardingSeen==false && qqState.profile!=null) {
+    val hasReturningIdentity = qqState.profile != null || business.identity != null || CampusSchools.isSelected(business.school.id)
+    LaunchedEffect(business.ready, onboardingSeen, hasReturningIdentity, onboardingQqSuccessHold) {
+        if (business.ready && !onboardingQqSuccessHold && !onboardingDismissed && onboardingSeen == false && hasReturningIdentity) {
             vm.markAccountOnboardingSeen()
         }
     }
-    val showOnboarding=!onboardingDismissed && qqState.ready && ((onboardingSeen==false && qqState.profile==null) || onboardingQqSuccessHold)
+    val showOnboarding = !onboardingDismissed && business.ready && qqState.ready &&
+        ((onboardingSeen == false && !hasReturningIdentity) || onboardingQqSuccessHold)
     var authOverlayOpen by rememberSaveable { mutableStateOf(false) }
+    var authOverlayAuthenticatedExit by remember { mutableStateOf(false) }
     val message by vm.message.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
@@ -331,7 +334,11 @@ import cn.campora.app.school.*
         )
     }
     val downloadHandler = remember(vm, business.scopeKey, vm.downloads.sessionGeneration) { CampusDownloadHandler(vm.downloads) }
-    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
+    CompositionLocalProvider(
+        LocalCampusHaptics provides hapticsEnabled,
+        LocalScrollMemory provides vm.pageScrollMemory,
+        LocalCampusToast provides toast
+    ) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
@@ -695,11 +702,15 @@ import cn.campora.app.school.*
                 }
             }
             if(authOverlayActive) {
+                LaunchedEffect(authOverlayOpen, authOverlayActive) {
+                    if (authOverlayOpen) authOverlayAuthenticatedExit = false
+                }
                 Box(
                     Modifier.fillMaxSize()
                         .graphicsLayer {
                             val p = authOverlayAnim.value.coerceIn(0f, 1f)
-                            translationX = size.width * PageMotion.distance * (1f - p)
+                            val dir = if (authOverlayAuthenticatedExit && !authOverlayOpen) -1f else 1f
+                            translationX = dir * size.width * PageMotion.distance * (1f - p)
                             alpha = PageMotion.incomingAlpha(p)
                         }
                         .background(MaterialTheme.colorScheme.background)
@@ -713,8 +724,8 @@ import cn.campora.app.school.*
                         showTopBackButton=false,
                         active=authOverlayShowing,
                         onRegisterBackHandler={ authOverlayBackAction = it },
-                        onSkip={ authOverlayOpen=false },
-                        onAuthenticated={ authOverlayOpen=false }
+                        onSkip={ authOverlayAuthenticatedExit = false; authOverlayOpen=false },
+                        onAuthenticated={ authOverlayAuthenticatedExit = true; authOverlayOpen=false }
                     )
                 }
             }
@@ -734,7 +745,7 @@ import cn.campora.app.school.*
                     .graphicsLayer {
                         val p = onboardingAnim.value.coerceIn(0f, 1f)
                         if (!showOnboarding && !onboardingExitFromWelcome) {
-                            translationX = size.width * PageMotion.distance * (1f - p)
+                            translationX = -size.width * PageMotion.distance * (1f - p)
                             alpha = PageMotion.incomingAlpha(p)
                         } else {
                             translationX = 0f

@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
 
+internal val LocalCampusToast = compositionLocalOf<CampusToastController?> { null }
+
 internal data class CampusToastEvent(
     val id: Long,
     val message: String,

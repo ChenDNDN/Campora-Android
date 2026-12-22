@@ -28,6 +28,10 @@ internal object AcademicAssignmentsLogic {
         }.sortedWith(
             compareBy<JSONObject>(
                 { row ->
+                    if (statusFilter == "all" && !AcademicLogic.assignmentMatches(row.text("status"), "pending")) 1
+                    else 0
+                },
+                { row ->
                     val due = parseDueDateTime(row.text("due"))
                     if (due == null) Long.MAX_VALUE
                     else kotlin.math.abs(java.time.Duration.between(now, due).seconds)

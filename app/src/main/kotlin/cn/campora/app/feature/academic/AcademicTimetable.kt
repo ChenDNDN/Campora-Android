@@ -153,7 +153,9 @@ internal data class TimetableDayDueBadge(
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(.5.dp).background(guideLine))
-                    Box(Modifier.fillMaxWidth().height(bottomBarHeight))
+                    Box(Modifier.fillMaxWidth().height(bottomBarHeight), contentAlignment = Alignment.Center) {
+                        Text("作业", fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = muted, maxLines = 1)
+                    }
                 }
                 // Subtle vertical rail separator
                 Box(Modifier.width(.5.dp).height(headerHeight + .5.dp + height + .5.dp + bottomBarHeight).background(divider))
@@ -324,7 +326,7 @@ internal data class TimetableDayDueBadge(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "${badge.totalCount}项作业截止",
+                                            text = "${badge.totalCount}项截止",
                                             fontSize = if (daily) 11.sp else 8.5.sp,
                                             lineHeight = if (daily) 14.sp else 11.sp,
                                             fontWeight = FontWeight.Medium,
