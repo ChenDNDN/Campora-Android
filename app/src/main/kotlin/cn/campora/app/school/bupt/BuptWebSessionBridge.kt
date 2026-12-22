@@ -40,71 +40,14 @@ internal object BuptWebSessionBridge {
         if (assignmentId.isBlank()) UCLOUD_ASSIGNMENTS_URL
         else "https://ucloud.bupt.edu.cn/uclass/course.html#/student/assignmentDetails_fullpage?assignmentId=${Uri.encode(assignmentId)}&activeTabName=first"
 
-    fun casWrappedUrl(targetUrl: String): String {
-        val clean = targetUrl.trim()
-        if (clean.isBlank() || clean.startsWith("https://auth.bupt.edu.cn/")) return clean
-        // BUPT CAS strips or rejects hash fragments in service=, so always authenticate via ucloud root.
-        val serviceUrl = if (isUcloudUrl(clean) && clean.contains('#')) UCLOUD_HOME_URL else clean
-        return "https://auth.bupt.edu.cn/authserver/login?service=${Uri.encode(serviceUrl)}"
-    }
+    // The portal must establish its own browser session before opening a hash route.
+    fun webEntry(target: String): String =
+        if (target.startsWith(UCLOUD_HOME_URL)) UCLOUD_SSO_ENTRY_URL else target
 
-    fun isUcloudUrl(rawUrl: String?): Boolean {
-        val host = runCatching { Uri.parse(rawUrl).host?.lowercase(Locale.ROOT) }.getOrNull() ?: return false
-        return host == "ucloud.bupt.edu.cn" || host.endsWith(".ucloud.bupt.edu.cn")
-    }
-
-    /** Seeds a fresh TeachingSession into WebView cookies for ucloud.bupt.edu.cn; clears stale tokens if expired. */
-    fun seedUcloudSession(session: TeachingSession?) {
-        if (session == null || session.identity.schoolId != "bupt") return
-        val now = System.currentTimeMillis()
-        if (shouldRefreshTeachingSession(session.expiresAt, now)) {
-            clearUcloudCookies()
-            return
-        }
-        val token = session.access.trim()
-        if (token.isBlank() || token.length > 32768 || token.any(Char::isWhitespace)) return
-        val uid = session.userId.trim().ifBlank { decodeJwtMeta(token).second }
-        runCatching {
-            val manager = CookieManager.getInstance()
-            manager.setAcceptCookie(true)
-            val encodedToken = java.net.URLEncoder.encode(token, "UTF-8").replace("+", "%20")
-            val maxAge = ((session.expiresAt - now) / 1000L).coerceIn(60L, 86_400L)
-            manager.setCookie(
-                UCLOUD_HOME_URL,
-                "iClass-token=$encodedToken; Domain=ucloud.bupt.edu.cn; Path=/; Max-Age=$maxAge; Secure"
-            )
-            if (uid.isNotBlank()) {
-                manager.setCookie(
-                    UCLOUD_HOME_URL,
-                    "iClass-uuid=${java.net.URLEncoder.encode(uid, "UTF-8").replace("+", "%20")}; Domain=ucloud.bupt.edu.cn; Path=/; Max-Age=$maxAge; Secure"
-                )
-            }
-            manager.flush()
-        }
-    }
-
-    /** Builds a safe JS snippet that keeps ucloud's Vue SPA localStorage tokens synced (overwrites stale tokens). */
-    fun ucloudLocalStorageSeedJs(session: TeachingSession?): String? {
-        if (session == null || session.identity.schoolId != "bupt") return null
-        if (shouldRefreshTeachingSession(session.expiresAt, System.currentTimeMillis())) return null
-        val token = session.access.trim()
-        if (token.isBlank() || token.length > 32768 || token.any(Char::isWhitespace)) return null
-        val uid = session.userId.trim().ifBlank { decodeJwtMeta(token).second }
-        val escapedToken = JSONObject.quote(token)
-        val escapedUid = JSONObject.quote(uid)
-        return """
-            (function(){
-              try {
-                if (location.hostname !== 'ucloud.bupt.edu.cn') return;
-                var t = $escapedToken;
-                var u = $escapedUid;
-                if (t && localStorage.getItem('iClass-token') !== t) localStorage.setItem('iClass-token', t);
-                if (t && localStorage.getItem('saber-access-token') !== t) localStorage.setItem('saber-access-token', t);
-                if (u && localStorage.getItem('iClass-uuid') !== u) localStorage.setItem('iClass-uuid', u);
-              } catch (e) {}
-            })();
-        """.trimIndent()
-    }
+    fun isUcloudUrl(rawUrl: String?): Boolean = runCatching {
+        val uri = java.net.URI(rawUrl ?: return false)
+        uri.scheme == "https" && uri.host == "ucloud.bupt.edu.cn" && uri.port in listOf(-1, 443)
+    }.getOrDefault(false)
 
     fun isAllowedHost(host: String?): Boolean {
         val h = host?.trim()?.lowercase(Locale.ROOT).orEmpty()
@@ -220,6 +163,13 @@ internal object BuptWebSessionBridge {
             expiresAt = expMs,
             userId = resolvedUid
         )
+    }
+
+    fun prepareWebLogin(view: WebView) {
+        clearUcloudCookies()
+        view.loadDataWithBaseURL(UCLOUD_HOME_URL,
+            "<script>try{['iClass-token','saber-access-token','iClass-uuid'].forEach(k=>localStorage.removeItem(k))}catch(e){}</script>",
+            "text/html", "UTF-8", null)
     }
 
     fun clearUcloudCookies() {
@@ -371,9 +321,7 @@ internal object BuptWebSessionBridge {
                     pollRunnable = checker
                     if (forceRefresh) {
                         // Only touch teaching-cloud keys on a local document with the exact origin.
-                        created.loadDataWithBaseURL(UCLOUD_HOME_URL,
-                            "<script>try{['iClass-token','saber-access-token','iClass-uuid'].forEach(k=>localStorage.removeItem(k))}catch(e){}</script>",
-                            "text/html", "UTF-8", null)
+                        prepareWebLogin(created)
                     } else {
                         created.loadUrl(UCLOUD_SSO_ENTRY_URL)
                         handler.postDelayed(checker, 350L)

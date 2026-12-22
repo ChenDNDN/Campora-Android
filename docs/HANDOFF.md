@@ -1,3 +1,7 @@
+## 1.3.55 / 149 · 教学云网页登录与作业得分
+
+分支 `fix/ucloud-web-login-and-scores`，基于 a3a2405。提交与 PR 见 [#135](https://github.com/ChenDNDN/Campora-Android/issues/135)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-web-login-and-scores)。执行环境不可用，本地未测试。需真机确认学校登录回跳、作业详情和已公布成绩。
+
 ## 1.3.51 / 145 · 教学云会话恢复
 
 分支 `fix/ucloud-session-recovery`，基于 93c5860。提交与 PR 见 [#130](https://github.com/ChenDNDN/Campora-Android/issues/130)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-session-recovery)。本地执行环境启动失败，未运行本地测试。待验证真实过期、学校二次验证及网络切换，诊断仅存内存。

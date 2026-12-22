@@ -61,8 +61,6 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
     title: String,
     initialUrl: String,
     ssoCookies: List<PersistedSsoCookie>,
-    teachingSession: TeachingSession? = null,
-    onEnsureFreshSession: (suspend (forceRefresh: Boolean) -> TeachingSession?)? = null,
     onOpenExternal: (String) -> Unit,
     onUcloudSessionCaptured: ((String, String) -> Unit)? = null,
     onDownload: ((url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, cookieHeader: String, referer: String) -> Unit)? = null,
@@ -80,54 +78,39 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
     val accent = CampusPalette.accent(dark)
 
     val isUcloud = remember(initialUrl) { BuptWebSessionBridge.isUcloudUrl(initialUrl) }
-    var resolvedSession by remember(initialUrl) {
-        mutableStateOf(
-            teachingSession?.takeUnless { shouldRefreshTeachingSession(it.expiresAt, System.currentTimeMillis()) }
-        )
-    }
-    var sessionReady by remember(initialUrl) {
-        mutableStateOf(!isUcloud || resolvedSession != null || onEnsureFreshSession == null)
-    }
-    LaunchedEffect(initialUrl) {
-        if (!sessionReady && isUcloud && onEnsureFreshSession != null) {
-            val fresh = runCatching { onEnsureFreshSession(false) }.getOrNull()
-            resolvedSession = fresh?.takeUnless { shouldRefreshTeachingSession(it.expiresAt, System.currentTimeMillis()) }
-            sessionReady = true
-        }
-    }
-    val effectiveUrl = remember(initialUrl, ssoCookies, resolvedSession, sessionReady) {
-        when {
-            isUcloud && resolvedSession == null && ssoCookies.isNotEmpty() ->
-                BuptWebSessionBridge.casWrappedUrl(initialUrl)
-            // Let the portal select its own CAS service callback and preserve its redirect state.
-            else -> initialUrl
-        }
-    }
-    var pendingHashRoute by remember(initialUrl) {
-        mutableStateOf(if (isUcloud && initialUrl.contains('#') && effectiveUrl.startsWith("https://auth.bupt.edu.cn/")) initialUrl else "")
-    }
+    val effectiveUrl = remember(initialUrl) { BuptWebSessionBridge.webEntry(initialUrl) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var refused by remember(initialUrl) { mutableStateOf<String?>(null) }
-    var retryWeb by remember(initialUrl) { mutableStateOf(false) }
-    val latestTeachingSession by rememberUpdatedState(resolvedSession?.takeUnless { it.access == refused })
-    LaunchedEffect(teachingSession) {
-        if (teachingSession != null && teachingSession.access != refused &&
-            !shouldRefreshTeachingSession(teachingSession.expiresAt, System.currentTimeMillis())) {
-            resolvedSession = teachingSession
+    var pendingRoute by remember(initialUrl) { mutableStateOf(isUcloud && initialUrl.contains('#')) }
+    var retried by remember(initialUrl) { mutableStateOf(false) }
+
+    var preparing by remember(initialUrl) { mutableStateOf(false) }
+    var navigation by remember(initialUrl) { mutableIntStateOf(0) }
+
+    fun openEntry(view: WebView) {
+        navigation++
+        pendingRoute = isUcloud && initialUrl.contains('#')
+        if (isUcloud && ssoCookies.any { it.isValid(System.currentTimeMillis()) }) {
+            preparing = true
+            BuptWebSessionBridge.prepareWebLogin(view)
+        } else view.loadUrl(effectiveUrl)
+    }
+
+    fun waitForPortal(view: WebView, attempt: Int = 0, owner: Int = navigation) {
+        if (owner != navigation || preparing || view !== webViewRef || !BuptWebSessionBridge.isUcloudUrl(view.url)) return
+        val pair = BuptWebSessionBridge.extractUcloudCookies()
+        if (pair != null) {
+            onUcloudSessionCaptured?.invoke(pair.first, pair.second)
+            if (pendingRoute) {
+                pendingRoute = false
+                view.loadUrl(initialUrl)
+                return
+            }
+        }
+        if (pair == null && attempt < 32) {
+            view.postDelayed({ waitForPortal(view, attempt + 1, owner) }, 250L)
         }
     }
-    LaunchedEffect(retryWeb) {
-        if (!retryWeb || !isUcloud || onEnsureFreshSession == null) return@LaunchedEffect
-        val view = webViewRef ?: return@LaunchedEffect
-        val fresh = try { onEnsureFreshSession(true) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { null }
-        if (fresh != null && fresh.access != refused && view === webViewRef) {
-            resolvedSession = fresh
-            BuptWebSessionBridge.seedUcloudSession(fresh)
-            view.loadUrl(initialUrl)
-        }
-    }
+
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf(effectiveUrl) }
@@ -153,9 +136,9 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         webViewRef?.goBack()
     }
 
-    LaunchedEffect(ssoCookies, latestTeachingSession) {
+    LaunchedEffect(ssoCookies) {
         BuptWebSessionBridge.syncCookies(ssoCookies)
-        BuptWebSessionBridge.seedUcloudSession(latestTeachingSession)
+
     }
 
     LaunchedEffect(renewRequested) {
@@ -164,7 +147,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         val renewed = try { onRenewPortal() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { false }
-        if (renewed && view === webViewRef && isPortalLogin(view.url)) view.loadUrl(initialUrl)
+        if (renewed && view === webViewRef && isPortalLogin(view.url)) openEntry(view)
     }
 
     DisposableEffect(Unit) {
@@ -217,8 +200,8 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     .campusClickable(role = Role.Button) {
                         loadError = ""
                         BuptWebSessionBridge.syncCookies(ssoCookies)
-                        BuptWebSessionBridge.seedUcloudSession(teachingSession)
-                        webViewRef?.reload()
+
+                        if (isUcloud) webViewRef?.let(::openEntry) else webViewRef?.reload()
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -249,15 +232,11 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         }
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
-        if (!sessionReady) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-            }
-        } else AndroidView(
+        AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 BuptWebSessionBridge.syncCookies(ssoCookies)
-                BuptWebSessionBridge.seedUcloudSession(latestTeachingSession)
+
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
@@ -331,27 +310,23 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                             loadError = ""
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
-                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
-                                BuptWebSessionBridge.ucloudLocalStorageSeedJs(latestTeachingSession)?.let { js ->
-                                    view?.evaluateJavascript(js, null)
-                                }
-                            }
+
                         }
 
                         override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest,
                                                          errorResponse: android.webkit.WebResourceResponse) {
                             if (isUcloud && request.isForMainFrame && errorResponse.statusCode == 401 &&
-                                BuptWebSessionBridge.isUcloudUrl(request.url.toString()) && !retryWeb) {
-                                refused = latestTeachingSession?.access
-                                retryWeb = true
+                                BuptWebSessionBridge.isUcloudUrl(request.url.toString()) && !retried) {
+                                retried = true
+                                view.post { if (view === webViewRef) openEntry(view) }
                             }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            if (isUcloud && !retryWeb && latestTeachingSession != null &&
-                                android.net.Uri.parse(url.orEmpty()).host == "auth.bupt.edu.cn") {
-                                refused = latestTeachingSession?.access
-                                retryWeb = true
+                            if (preparing && view === webViewRef && view != null) {
+                                preparing = false
+                                view.loadUrl(effectiveUrl)
+                                return
                             }
                             if (onRenewPortal != null && !renewRequested && isPortalLogin(url) && view?.url == url) {
                                 view?.evaluateJavascript("!!document.querySelector('input[type=password],iframe#loginIframe')") { visible ->
@@ -361,34 +336,15 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                             loading = false
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
-                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
-                                BuptWebSessionBridge.ucloudLocalStorageSeedJs(latestTeachingSession)?.let { js ->
-                                    view?.evaluateJavascript(js, null)
-                                }
-                            }
+
                             fitDesktopViewportIfNeeded(view, url)
                             view?.postDelayed({
                                 if (view.isAttachedToWindow) {
                                     fitDesktopViewportIfNeeded(view, view.url ?: url)
                                 }
                             }, 650L)
-                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
-                                val nextHash = pendingHashRoute
-                                if (nextHash.isNotBlank()) {
-                                    pendingHashRoute = ""
-                                    view?.post { view.loadUrl(nextHash) }
-                                }
-                                val immediate = BuptWebSessionBridge.extractUcloudCookies()
-                                if (immediate != null) {
-                                    onUcloudSessionCaptured?.invoke(immediate.first, immediate.second)
-                                } else {
-                                    view?.postDelayed({
-                                        if (view !== webViewRef || !view.isAttachedToWindow) return@postDelayed
-                                        BuptWebSessionBridge.extractUcloudCookies()?.let { (token, uuid) ->
-                                            onUcloudSessionCaptured?.invoke(token, uuid)
-                                        }
-                                    }, 900L)
-                                }
+                            if (isUcloud && view != null && BuptWebSessionBridge.isUcloudUrl(url)) {
+                                waitForPortal(view)
                             }
                         }
 
@@ -432,7 +388,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                         }
                     }
                     webViewRef = this
-                    loadUrl(effectiveUrl)
+                    openEntry(this)
                 }
             }
         )
@@ -451,8 +407,8 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     onAction = {
                         loadError = ""
                         BuptWebSessionBridge.syncCookies(ssoCookies)
-                        BuptWebSessionBridge.seedUcloudSession(teachingSession)
-                        webViewRef?.loadUrl(effectiveUrl)
+
+                        webViewRef?.let(::openEntry)
                     }
                 )
             }
