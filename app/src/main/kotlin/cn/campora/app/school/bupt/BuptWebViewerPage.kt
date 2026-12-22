@@ -69,6 +69,8 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
     identity: () -> SchoolIdentity? = { null },
     onClose: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var browserMenu by remember { mutableStateOf(false) }
     val notices = initialUrl == BuptWebSessionBridge.OFFICIAL_NOTICES_URL
     var renewRequested by remember(initialUrl) { mutableStateOf(false) }
     val dark = LocalCampusDark.current
@@ -123,7 +125,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
     }
 
     LaunchedEffect(ssoCookies) {
-        BuptWebSessionBridge.syncCookies(ssoCookies)
+        if (!isUcloud) BuptWebSessionBridge.syncCookies(ssoCookies)
 
     }
 
@@ -165,7 +167,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (notices) "北邮官方门户" else if (ssoCookies.isNotEmpty()) "北邮统一身份免密访问" else "北邮官方网页",
+                    if (notices) "北邮官方门户" else "北邮官方网页",
                     fontSize = 11.sp,
                     color = muted,
                     maxLines = 1
@@ -186,7 +188,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(50)) else Modifier)
                     .campusClickable(role = Role.Button) {
                         loadError = ""
-                        BuptWebSessionBridge.syncCookies(ssoCookies)
+                        if (!isUcloud) BuptWebSessionBridge.syncCookies(ssoCookies)
 
                         if (coordinator != null) coordinator.retry() else webViewRef?.reload()
                     },
@@ -198,12 +200,31 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                 Modifier.height(38.dp).clip(RoundedCornerShape(50)).background(card)
                     .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(50)) else Modifier)
                     .campusClickable(role = Role.Button) {
-                        onOpenExternal(currentUrl.ifBlank { initialUrl })
+                        if (isUcloud) browserMenu = true else onOpenExternal(currentUrl.ifBlank { initialUrl })
                     }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("浏览器 ↗", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink)
+                Text(if (isUcloud) "浏览器 ▾" else "浏览器 ↗", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink)
+                if (isUcloud) androidx.compose.material3.DropdownMenu(
+                    expanded = browserMenu, onDismissRequest = { browserMenu = false }
+                ) {
+                    if (initialUrl != BuptWebSessionBridge.UCLOUD_HOME_URL) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("打开原作业页") }, onClick = {
+                            browserMenu = false
+                            loadError = ""
+                            webViewRef?.let { coordinator?.openOriginal(it) }
+                        })
+                    }
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("原生浏览模式") }, onClick = {
+                        browserMenu = false
+                        context.startActivity(Intent(context, BuptBrowserActivity::class.java))
+                    })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("系统浏览器打开") }, onClick = {
+                        browserMenu = false
+                        onOpenExternal(initialUrl)
+                    })
+                }
             }
         }
 
@@ -223,7 +244,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                BuptWebSessionBridge.syncCookies(ssoCookies)
+                if (!isUcloud) BuptWebSessionBridge.syncCookies(ssoCookies)
 
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -307,7 +328,6 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            if (view != null && view === webViewRef && coordinator?.finished(view, url) == true) return
                             if (!isUcloud && onRenewPortal != null && !renewRequested && isPortalLogin(url) && view?.url == url) {
                                 view?.evaluateJavascript("!!document.querySelector('input[type=password],iframe#loginIframe')") { visible ->
                                     if (visible == "true" && view.url == url && view === webViewRef) renewRequested = true
@@ -390,7 +410,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     actionLabel = if (isUcloud) "重新登录" else "重新加载",
                     onAction = {
                         loadError = ""
-                        BuptWebSessionBridge.syncCookies(ssoCookies)
+                        if (!isUcloud) BuptWebSessionBridge.syncCookies(ssoCookies)
 
                         if (webViewRef == null) renderer++
                         if (coordinator != null) coordinator.retry() else webViewRef?.loadUrl(effectiveUrl)

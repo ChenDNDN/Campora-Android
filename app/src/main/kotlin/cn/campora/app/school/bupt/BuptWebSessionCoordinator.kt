@@ -9,9 +9,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 internal enum class WebEvent(val label: String) {
-    OPEN("检查浏览器会话"), SSO("进入学校单点登录"), RENEW("尝试恢复学校认证"),
+    READY("首页内容已就绪"), TARGET("目标页面已显示内容"), OPEN("加载教学云官方首页"), SSO("进入学校单点登录"), RENEW("尝试恢复学校认证"),
     MANUAL("等待官方页面验证"), HTTP401("教学云请求 401"), DENIED("检测到访问受限"),
-    INVALID("网页凭证无效"), VALID("网页凭证验证通过"), RESTORE("打开目标页"),
+    INVALID("网页凭证无效"), VALID("课程接口验证通过"), RESTORE("打开目标页"),
     PERMISSION("会话有效，保留站点权限提示"), TIMEOUT("等待登录超时"),
     NETWORK("无法验证会话，保留现有登录"), STOP("已达到自动恢复上限")
 }
@@ -66,6 +66,24 @@ internal class WebRecoveryCycle {
     }
 }
 
+/** Require two observations of the same completed portal route, never just a cookie. */
+internal class PortalReadiness {
+    private var previous: String? = null
+    fun reset() { previous = null }
+    fun observe(url: String?, complete: Boolean, contentReady: Boolean): Boolean {
+        if (!complete || !contentReady || !BuptWebSessionBridge.isUcloudUrl(url)) {
+            reset()
+            return false
+        }
+        // Never retain a CAS ticket or query string.
+        val route = url!!.substringBefore('?').substringBefore('#') + "#" +
+            url.substringAfter('#', "").substringBefore('?')
+        val stable = previous == route
+        previous = route
+        return stable
+    }
+}
+
 /** Confined to the visible viewer's main-thread coroutine. */
 internal class BuptWebSessionCoordinator(
     private val initial: String,
@@ -74,11 +92,15 @@ internal class BuptWebSessionCoordinator(
     private val captured: (String, String) -> Unit,
     private val error: (String) -> Unit
 ) {
-    private enum class Phase { CHECK, CLEAR, SIGN_IN, MANUAL, ACTIVE, FAILED }
+    private enum class Phase { CHECK, SIGN_IN, MANUAL, ACTIVE, FAILED }
     private val client = BuptUcloudClient()
     private val cycle = WebRecoveryCycle()
     private var phase = Phase.CHECK
     private var generation = 0
+    private val readiness = PortalReadiness()
+    private var warningSamples = 0
+    private var portalAttempted = false
+    private var recordedTarget = false
     private var target = initial
     private var ticks = 0
     private var healthyTicks = 0
@@ -88,6 +110,18 @@ internal class BuptWebSessionCoordinator(
     private var rejected: String? = null
     private var browserRejected = false
     private var networkRetried = false
+
+    fun openOriginal(view: WebView) {
+        generation++
+        phase = Phase.ACTIVE
+        recordedTarget = false
+        denied = false
+        signal = false
+        browserRejected = false
+        readiness.reset()
+        TeachingWebLog.add(WebEvent.RESTORE)
+        view.loadUrl(initial)
+    }
 
     fun retry() {
         generation++
@@ -102,13 +136,6 @@ internal class BuptWebSessionCoordinator(
         if (!signal) TeachingWebLog.add(if (code == 401) WebEvent.HTTP401 else WebEvent.DENIED)
         signal = true
         if (code == 401 && BuptWebSessionBridge.isUcloudUrl(url)) browserRejected = true
-    }
-
-    fun finished(view: WebView, url: String?): Boolean {
-        if (phase != Phase.CLEAR || (url != BuptWebSessionBridge.UCLOUD_HOME_URL && url != "about:blank")) return false
-        phase = Phase.SIGN_IN
-        view.loadUrl(BuptWebSessionBridge.webEntry(initial))
-        return true
     }
 
     fun stop() { generation++; phase = Phase.FAILED }
@@ -130,10 +157,14 @@ internal class BuptWebSessionCoordinator(
         signal = false
         denied = false
         browserRejected = false
-        phase = Phase.CLEAR
+        phase = Phase.SIGN_IN
+        warningSamples = 0
+        portalAttempted = true
+        recordedTarget = false
+        readiness.reset()
         TeachingWebLog.add(WebEvent.SSO)
         view.stopLoading()
-        BuptWebSessionBridge.prepareWebLogin(view)
+        view.loadUrl(BuptWebSessionBridge.webEntry(initial))
     }
 
     private suspend fun verify(pair: Pair<String, String>?): WebVerdict {
@@ -164,7 +195,10 @@ internal class BuptWebSessionCoordinator(
               const t=(document.body?.innerText || '').slice(0,1500);
               if(/无访问权限|没有访问权限|暂无访问权限|无权访问|没有权限访问/.test(t)) return 2;
               if(/登录已过期|请重新登录|登录状态已失效|登录超时|未登录/.test(t)) return 1;
-              return t.trim().length ? 4 : 0;
+              if (document.readyState !== 'complete' || !t.trim() || /^(正在)?加载中[.。…]*$/.test(t.trim())) return 0;
+              if (document.querySelector('input[type=password]')) return 1;
+              if (/我的课程|课程中心|我的作业|课程列表|教学空间|学习空间|课程管理|个人中心|退出登录|我的学习|待办事项/.test(t)) return 5;
+              return 4;
             })()
         """
         return withTimeoutOrNull(1500L) {
@@ -180,15 +214,20 @@ internal class BuptWebSessionCoordinator(
             val url = view.url
             val cas = isPortalLogin(url)
             val cloud = BuptWebSessionBridge.isUcloudUrl(url)
-            val state = if ((cloud || cas) && phase !in listOf(Phase.CLEAR, Phase.CHECK, Phase.FAILED))
+            val state = if ((cloud || cas) && phase !in listOf(Phase.CHECK, Phase.FAILED))
                 pageState(view, cas) else 0
             if (owner != generation || view.url != url) { delay(250); continue }
             if (phase == Phase.CHECK) {
                 TeachingWebLog.add(WebEvent.OPEN)
-                if (manual) login(view) else validate(view, owner, false)
+                if (manual) login(view) else {
+                    phase = Phase.SIGN_IN
+                    view.loadUrl(BuptWebSessionBridge.UCLOUD_HOME_URL)
+                }
             } else if (phase != Phase.FAILED) {
-                if (phase == Phase.CLEAR || phase == Phase.SIGN_IN) ticks++
-                if (phase != Phase.CLEAR && cas && state in 1..3 && phase != Phase.MANUAL) {
+                if (phase == Phase.SIGN_IN) ticks++
+                if (!cloud || state != 5) readiness.reset()
+                warningSamples = if (cloud && state in 1..2 && view.progress == 100) warningSamples + 1 else 0
+                if (cas && state in 1..3 && phase != Phase.MANUAL) {
                     phase = Phase.MANUAL
                     TeachingWebLog.add(WebEvent.MANUAL)
                     if (!manual && state == 1 && cycle.mayRenew()) {
@@ -208,19 +247,50 @@ internal class BuptWebSessionCoordinator(
                         healthyTicks = 0
                         if (state == 2) TeachingWebLog.add(WebEvent.DENIED)
                         validate(view, owner, state in 1..2)
-                    } else if (cloud && state == 4 && view.progress == 100) {
+                    } else if (cloud && state >= 4 && view.progress == 100) {
                         denied = false
-                        if (++healthyTicks >= 3) { cycle.healthy(); manual = false }
+                        if (!recordedTarget && readiness.observe(url, true, true)) {
+                            recordedTarget = true
+                            TeachingWebLog.add(WebEvent.TARGET)
+                        }
+                        if (++healthyTicks >= 3) { cycle.healthy(); manual = false; portalAttempted = false }
                         if (url != null && url.startsWith(BuptWebSessionBridge.UCLOUD_HOME_URL) &&
                             url.contains("#/student/") && !url.contains("ticket=", true)) target = url
                     }
                 } else if (phase == Phase.MANUAL && cloud) {
                     phase = Phase.SIGN_IN
                     ticks = 0
-                } else if (phase != Phase.CLEAR && cloud && BuptWebSessionBridge.extractUcloudCookies() != null) {
-                    validate(view, owner, false)
-                } else if (ticks >= 40 && phase != Phase.MANUAL) {
-                    fail(WebEvent.TIMEOUT, "教学云登录超时，请检查网络后重新登录")
+                } else if (phase == Phase.SIGN_IN) {
+                    when {
+                        warningSamples >= 3 && state == 1 -> login(view)
+                        warningSamples >= 3 && state == 2 -> {
+                            TeachingWebLog.add(WebEvent.DENIED)
+                            if (!portalAttempted) login(view) else {
+                                phase = Phase.ACTIVE
+                                denied = true
+                                TeachingWebLog.add(WebEvent.PERMISSION)
+                            }
+                        }
+                        readiness.observe(url, view.progress == 100, state == 5) -> {
+                            phase = Phase.ACTIVE
+                            ticks = 0
+                            readiness.reset()
+                            TeachingWebLog.add(WebEvent.READY)
+                            BuptWebSessionBridge.extractUcloudCookies()?.let { captured(it.first, it.second) }
+                            if (target != BuptWebSessionBridge.UCLOUD_HOME_URL && target != view.url) {
+                                TeachingWebLog.add(WebEvent.RESTORE)
+                                view.loadUrl(target)
+                            }
+                        }
+                        ticks >= 40 -> {
+                            if (cloud && state == 4) {
+                                // Keep an unfamiliar site layout usable instead of guessing login success.
+                                TeachingWebLog.add(WebEvent.TIMEOUT)
+                                recordedTarget = true
+                                phase = Phase.ACTIVE
+                            } else fail(WebEvent.TIMEOUT, "教学云首页加载超时，请重试或使用原生浏览模式")
+                        }
+                    }
                 }
             }
             delay(if (phase == Phase.ACTIVE) 2000L else 500L)
@@ -252,19 +322,7 @@ internal class BuptWebSessionCoordinator(
                 denied = true
                 TeachingWebLog.add(WebEvent.PERMISSION)
             }
-            WebDecision.CONTINUE -> {
-                if (pair == null || phase == Phase.ACTIVE) return
-                signal = false
-                val direct = phase == Phase.CHECK
-                phase = Phase.ACTIVE
-                ticks = 0
-                TeachingWebLog.add(WebEvent.VALID)
-                captured(pair.first, pair.second)
-                if (direct || target != BuptWebSessionBridge.UCLOUD_HOME_URL) {
-                    TeachingWebLog.add(WebEvent.RESTORE)
-                    view.loadUrl(target)
-                }
-            }
+            WebDecision.CONTINUE -> TeachingWebLog.add(WebEvent.VALID)
         }
     }
 }

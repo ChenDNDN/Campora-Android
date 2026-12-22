@@ -1,3 +1,7 @@
+## 1.3.57 / 151 · 教学云网页初始化
+
+分支 `fix/ucloud-browser-first`，基于 17e78ee。提交与 PR 见 [#139](https://github.com/ChenDNDN/Campora-Android/issues/139)，[构建](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-browser-first)。待真机比较普通模式与原生浏览模式。独立浏览模式需要在页面内单独清除数据。
+
 ## 1.3.56 / 150 · 教学云网页会话
 
 分支 `fix/teaching-web-session-recovery`，基于 c91390a，提交及 PR 见 [#137](https://github.com/ChenDNDN/Campora-Android/issues/137)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fteaching-web-session-recovery)。待真机验证连续过期、手动验证和权限不足，诊断入口沿用统一身份认证页。
