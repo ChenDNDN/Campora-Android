@@ -472,7 +472,7 @@ internal class SchoolSessionManager(
     }
     internal val schoolCampus = repo.campus.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val serviceState = selectedSchool.flatMapLatest { school ->
+    private val serviceState = repo.school.distinctUntilChangedBy { it.id }.flatMapLatest { school ->
         val teaching = services[school.id]
         if (teaching == null) flowOf(Triple(school, MobileAcademicState(), AssignmentState()))
         else combine(teaching.academic.state, teaching.state) { mobile, assignments ->
@@ -486,7 +486,12 @@ internal class SchoolSessionManager(
     }.combine(schoolSessionState) { context,label ->
         context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
     }.combine(schoolContextReady) { context,ready ->
-        context.copy(ready=ready)
+        // A ready flag can arrive before the combined flows publish the restored account.
+        val expected = _schoolIdentity.value
+        val sameScope = context.identity == expected
+        val waitingForAccount = context.provider.supportsMobileAcademic && context.identity != null &&
+            context.mobile.account != context.identity.studentId
+        context.copy(ready = ready && sameScope && !waitingForAccount && !context.mobile.restoring)
     }.stateIn(viewModelScope,SharingStarted.Eagerly,
         CampusBusinessContext.resolve(CampusSchools.none,"",null,false,"未认证",MobileAcademicState()).copy(ready=false))
 }

@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 
 class ReminderReceiver:BroadcastReceiver() {
     override fun onReceive(context:Context,intent:Intent) {
-        val pending=goAsync()
+        val pending = goAsync() ?: return
         CoroutineScope(Dispatchers.IO).launch {
             try { ReminderEngine.tick(context.applicationContext,intent.action==Intent.ACTION_MY_PACKAGE_REPLACED) }
             catch(e:CancellationException) { throw e }

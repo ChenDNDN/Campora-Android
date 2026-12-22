@@ -1,3 +1,7 @@
+## 1.3.49 / 143 · 启动与组件广播
+
+分支 `fix/widget-broadcast-cold-start`，基于 3425f17。提交及 PR 见 [#127](https://github.com/ChenDNDN/Campora-Android/issues/127)，[Actions](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fwidget-broadcast-cold-start)。执行环境不可用，本地未测试。待真机检查组件更新和删除、离线启动、首次登录引导。
+
 ## 1.3.48 / 142 · 教务分项刷新
 
 分支 `feat/academic-refresh-intervals`，关联 #125，基于 `2f334a3`。刷新间隔见 docs/API.md。提交、PR 与 CI 见 [任务时间线](https://github.com/ChenDNDN/Campora-Android/issues/125) 和 [分支构建](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afeat%2Facademic-refresh-intervals)。本地执行环境未启动，未运行本地测试。待真机确认刷新队列和重启后的缓存命中。
