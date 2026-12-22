@@ -471,12 +471,12 @@ import cn.campora.app.motion.CampusMorphPair
                                     SelectionContainer {
                                         Text(bodyText, fontSize = 13.5.sp, lineHeight = 20.sp, color = muted)
                                     }
-                                    if (!liveDetail?.score.isNullOrBlank()) {
+                                    if (liveDetail != null) {
                                         Text(
-                                            "得分：${liveDetail.score}",
+                                            if (liveDetail.score.isBlank()) "暂无可用得分" else "得分：${liveDetail.score}",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = success
+                                            color = if (liveDetail.score.isBlank()) muted else success
                                         )
                                     }
                                     if (!liveDetail?.comment.isNullOrBlank()) {

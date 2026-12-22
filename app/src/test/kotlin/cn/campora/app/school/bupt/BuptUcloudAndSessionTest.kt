@@ -263,4 +263,23 @@ class BuptUcloudAndSessionTest {
             resolveChooserMimeTypes(arrayOf(".docx"))
         )
     }
+
+    @Test fun unavailableScoresAreNotGrades() {
+        fun score(value: Any) = BuptUcloudClient.parseDetailJson("1",
+            JSONObject().put("data", JSONObject().put("assignmentScore", value))).score
+        for (v in listOf(-1, "-1.0", " -1 ", JSONObject.NULL, "", "NaN")) assertEquals("", score(v))
+        assertEquals("0", score(0))
+        assertEquals("92.5", score("92.5"))
+    }
+
+    @Test fun teachingCloudUsesOfficialLoginBeforeOpeningHashRoutes() {
+        val home = BuptWebSessionBridge.UCLOUD_HOME_URL
+        val entry = BuptWebSessionBridge.webEntry(home)
+        assertEquals("https://auth.bupt.edu.cn/authserver/login?service=https://ucloud.bupt.edu.cn/", entry)
+        assertEquals(entry, BuptWebSessionBridge.webEntry(BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL))
+        assertEquals(entry, BuptWebSessionBridge.webEntry(home + "uclass/course.html#/student/assignmentDetails_fullpage?assignmentId=1"))
+        val notices = BuptWebSessionBridge.OFFICIAL_NOTICES_URL
+        assertEquals(notices, BuptWebSessionBridge.webEntry(notices))
+        assertFalse(BuptWebSessionBridge.isUcloudUrl("https://ucloud.bupt.edu.cn.example.org/"))
+    }
 }

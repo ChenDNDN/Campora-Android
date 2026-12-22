@@ -92,7 +92,7 @@ internal class BuptTeachingServices(
             }
             updated?.let { _schoolIdentity.value=it.identity }
             assignments.updateSession(updated)
-            BuptWebSessionBridge.seedUcloudSession(updated)
+
             label?.let { _schoolSessionState.value=it }
         },
         onBeforeForcedRecovery={ BuptWebSessionBridge.clearUcloudCookies() },

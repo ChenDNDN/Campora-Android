@@ -566,7 +566,8 @@ internal class BuptUcloudRepository(
     fun loadDetail(assignmentId: String, onRefreshSession: (suspend (Boolean, String?) -> TeachingSession?)? = null) {
         val account = _state.value.account ?: return
         if (assignmentId.isBlank() || !isConfigured()) return
-        if (_state.value.details.containsKey(assignmentId) || assignmentId in _state.value.loadingDetailIds) return
+        // Reopen to fetch newly released grades. Keep the last detail visible while loading.
+        if (assignmentId in _state.value.loadingDetailIds) return
         val gen = generation
         detailJobs[assignmentId]?.cancel()
         detailJobs[assignmentId] = scope.launch {

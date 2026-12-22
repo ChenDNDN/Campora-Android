@@ -50,9 +50,6 @@ internal class SchoolSessionManager(
     internal suspend fun renewPortal(): Boolean =
         !_schoolBusy.value && _schoolSavedPassword.value && currentServices?.renewPortal() == true
 
-    internal fun currentTeachingSession(): TeachingSession? = currentServices?.currentSession
-    internal suspend fun refreshTeachingSessionForWeb(forceRefresh:Boolean=false):TeachingSession?=
-        ensureFreshTeachingSession(forceRefresh, if (forceRefresh) currentServices?.currentSession?.access else null)
     private val _challengePending=MutableStateFlow(false)
     internal val challengePending=_challengePending.asStateFlow()
     private val _verificationMethod=MutableStateFlow<VerificationMethod?>(null)
