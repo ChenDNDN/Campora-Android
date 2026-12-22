@@ -40,4 +40,18 @@ class BuptWebSessionCoordinatorTest {
         TeachingWebLog.clear()
         assertEquals("", TeachingWebLog.summary())
     }
+
+    @Test fun portalRequiresStableCompletedContentOnTheOfficialOrigin() {
+        val ready = PortalReadiness()
+        val home = "https://ucloud.bupt.edu.cn/?ticket=example#/"
+        assertFalse(ready.observe(home, true, false))
+        assertFalse(ready.observe(home, false, true))
+        assertFalse(ready.observe(home, true, true))
+        assertTrue(ready.observe(home, true, true))
+        assertFalse(ready.observe("https://auth.bupt.edu.cn/authserver/login", true, true))
+        assertFalse(ready.observe(home, true, true))
+        assertFalse(ready.observe("https://ucloud.bupt.edu.cn/#/student/course", true, true))
+        ready.reset()
+        assertFalse(ready.observe(home, true, true))
+    }
 }
