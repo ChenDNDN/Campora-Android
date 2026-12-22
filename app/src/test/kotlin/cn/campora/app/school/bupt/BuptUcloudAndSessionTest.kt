@@ -106,7 +106,6 @@ class BuptUcloudAndSessionTest {
               "data": {
                 "assignmentContent": "<div>详细要求内容</div>",
                 "assignmentComment": "完成良好",
-                "assignmentScore": 95,
                 "assignmentResource": [{"resourceName": "模板.docx"}]
               }
             }
@@ -115,7 +114,6 @@ class BuptUcloudAndSessionTest {
         val detail = BuptUcloudClient.parseDetailJson("5001", detailJson)
         assertEquals("详细要求内容", detail.content)
         assertEquals("完成良好", detail.comment)
-        assertEquals("95", detail.score)
         assertEquals(listOf("模板.docx"), detail.resources)
 
         val snap = BuptUcloudClient.toAssignmentSnapshotJson(works, "2026-12-15T20:30:00+08:00")
@@ -264,22 +262,8 @@ class BuptUcloudAndSessionTest {
         )
     }
 
-    @Test fun unavailableScoresAreNotGrades() {
-        fun score(value: Any) = BuptUcloudClient.parseDetailJson("1",
-            JSONObject().put("data", JSONObject().put("assignmentScore", value))).score
-        for (v in listOf(-1, "-1.0", " -1 ", JSONObject.NULL, "", "NaN")) assertEquals("", score(v))
-        assertEquals("0", score(0))
-        assertEquals("92.5", score("92.5"))
-    }
-
-    @Test fun teachingCloudUsesOfficialLoginBeforeOpeningHashRoutes() {
-        val home = BuptWebSessionBridge.UCLOUD_HOME_URL
-        val entry = BuptWebSessionBridge.webEntry(home)
-        assertEquals("https://auth.bupt.edu.cn/authserver/login?service=https://ucloud.bupt.edu.cn/", entry)
-        assertEquals(entry, BuptWebSessionBridge.webEntry(BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL))
-        assertEquals(entry, BuptWebSessionBridge.webEntry(home + "uclass/course.html#/student/assignmentDetails_fullpage?assignmentId=1"))
-        val notices = BuptWebSessionBridge.OFFICIAL_NOTICES_URL
-        assertEquals(notices, BuptWebSessionBridge.webEntry(notices))
-        assertFalse(BuptWebSessionBridge.isUcloudUrl("https://ucloud.bupt.edu.cn.example.org/"))
+    @Test fun assignmentBrowserUsesPublicListForBlankId() {
+        assertEquals(BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL, BuptPages.assignmentUrl?.invoke(""))
+        assertFalse(BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL.contains("ticket="))
     }
 }

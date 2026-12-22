@@ -36,7 +36,8 @@ internal data class CampusToastEvent(
     val isError: Boolean = false,
     val actionLabel: String? = null,
     val onAction: (() -> Unit)? = null,
-    val pageKey: String = ""
+    val pageKey: String = "",
+    val onClosed: (() -> Unit)? = null
 )
 
 internal class CampusToastController {
@@ -50,22 +51,27 @@ internal class CampusToastController {
         isError: Boolean = false,
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null,
-        pageKey: String = currentPageKey
+        pageKey: String = currentPageKey,
+        onClosed: (() -> Unit)? = null
     ) {
-        if (message.isBlank()) return
-        _current.value = CampusToastEvent(
-            id = seq.getAndIncrement(),
-            message = message,
-            isError = isError,
-            actionLabel = actionLabel,
-            onAction = onAction,
-            pageKey = pageKey
-        )
+        if (message.isBlank() || (pageKey.isNotEmpty() && pageKey != currentPageKey)) return
+        val old = _current.value
+        if (old != null && old.message == message && old.pageKey == pageKey &&
+            old.isError == isError && old.actionLabel == actionLabel && onAction == null && old.onAction == null) return
+        _current.value = CampusToastEvent(seq.getAndIncrement(), message, isError,
+            actionLabel, onAction, pageKey, onClosed)
     }
 
     fun dismiss(id: Long? = null) {
         val cur = _current.value ?: return
-        if (id == null || cur.id == id) _current.value = null
+        if (id == null || cur.id == id) {
+            _current.value = null
+            cur.onClosed?.invoke()
+        }
+    }
+
+    fun dismissPage() {
+        _current.value?.takeIf { it.pageKey.isNotEmpty() }?.let { dismiss(it.id) }
     }
 }
 
@@ -100,7 +106,10 @@ internal class CampusToastController {
     val visible = event != null && matchesPage
     val active = event?.takeIf { matchesPage } ?: shownEvent
     val pageSwitched = active != null && activePageKey.isNotEmpty() && active.pageKey.isNotEmpty() && active.pageKey != activePageKey
-    val bottomPad = if (imeVisible) imeGap else bottomRestingPadding
+    val resting = if (imeVisible) imeGap else bottomRestingPadding
+    var lastPadding by remember { mutableStateOf(resting) }
+    if (visible) SideEffect { lastPadding = resting }
+    val bottomPad = if (pageSwitched) lastPadding else resting
 
     Box(
         modifier = modifier
@@ -111,12 +120,13 @@ internal class CampusToastController {
         AnimatedVisibility(
             visible = visible && active != null,
             enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 },
-            exit = if (pageSwitched) fadeOut(tween(160)) else fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
+            exit = if (pageSwitched) fadeOut(tween(120)) else fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .padding(bottom = bottomPad)
         ) {
-            val item = active ?: return@AnimatedVisibility
+            val current = active ?: return@AnimatedVisibility
+            androidx.compose.animation.Crossfade(current, animationSpec = tween(120), label = "toast") { item ->
             val fill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
             val border = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
             val ink = CampusPalette.ink(dark)
@@ -174,6 +184,7 @@ internal class CampusToastController {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
+            }
             }
         }
     }

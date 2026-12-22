@@ -92,11 +92,10 @@ import cn.campora.app.navigation.BusinessNavigation
             CampusListGroup {
                 group.entries.forEachIndexed { index, entry ->
                     if (index > 0) CampusDivider()
-                    val opensInAppWeb = entry.route == "official_cloud" && "school_web/learning" in context.provider.webRoutes && context.identity != null
                     CampusListRow(
                         icon = destinationGlyph(entry.route),
                         title = entry.title,
-                        trailing = if (entry.external && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
+                        trailing = if (entry.external) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
                         onClick = { go(entry.route) }
                     )
                 }
@@ -152,18 +151,16 @@ import cn.campora.app.navigation.BusinessNavigation
 @Composable internal fun BusinessCategory(
     group: BusinessGroup,
     go: (String) -> Unit,
-    webAuthenticated: Boolean = false
 ) = Page {
     item { Heading(group.title) }
     item {
         CampusListGroup {
             group.entries.forEachIndexed { i, d ->
                 if (i > 0) CampusDivider()
-                val opensInAppWeb = d.route == "official_cloud" && webAuthenticated
                 CampusListRow(
                     icon = destinationGlyph(d.route),
                     title = d.title,
-                    trailing = if (d.external && !opensInAppWeb) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
+                    trailing = if (d.external) CampusRowTrailing.EXTERNAL else CampusRowTrailing.CHEVRON,
                     onClick = { go(d.route) }
                 )
             }

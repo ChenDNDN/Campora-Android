@@ -8,10 +8,11 @@ import org.json.JSONObject
 internal typealias SchoolDownload = (String, String, String, String, Long, String, String) -> Unit
 
 internal interface SchoolPages {
+    val assignmentUrl: ((String) -> String)? get() = null
     @Composable fun BusPage(reference: JSONObject, campus: String, open: (String) -> Unit)
     @Composable fun MapPage(reference: JSONObject, campus: String)
     @Composable fun WebPage(
-        route: String, webAssignmentId: String, schoolSsoCookies: List<PersistedSsoCookie>,
+        route: String, schoolSsoCookies: List<PersistedSsoCookie>,
         session: SchoolSessionManager, open: (String) -> Unit,
         webDownloadHandler: (String) -> SchoolDownload, close: () -> Unit
     )

@@ -57,8 +57,8 @@ class CampusBusinessTest {
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"official_cloud"))
         assertEquals(AccessGate.VERIFY_IDENTITY,CampusBusinessPolicy.gate(guest,"assignments"))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"assignments"))
-        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"school_web/assignments"))
-        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.resolve("tust"),identity.copy(schoolId="tust"),live,campus="tust_binhai"),"school_web/assignments"))
+        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"school_web/notices"))
+        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.resolve("tust"),identity.copy(schoolId="tust"),live,campus="tust_binhai"),"school_web/notices"))
         assertEquals(AccessGate.SELECT_CAMPUS,CampusBusinessPolicy.gate(context(campus=""),"rooms"))
     }
     @Test fun coldStartRevealsReferenceOnlyWhenReadyAndCacheIsRouteSpecific() {

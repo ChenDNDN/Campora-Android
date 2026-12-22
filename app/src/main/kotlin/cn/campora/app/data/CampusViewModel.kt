@@ -35,10 +35,11 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     internal val designTheme:StateFlow<CampusDesignTheme?> = repo.designTheme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     internal fun setDesignTheme(value:CampusDesignTheme,onSaved:()->Unit,onFailure:()->Unit) {
+        val origin = messagePage
         viewModelScope.launch {
             try { repo.setDesignTheme(value); onSaved() }
             catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:Exception) { _message.value="切换标签栏失败，请重试"; onFailure() }
+            catch(e:Exception) { _message.value = origin to "切换标签栏失败，请重试"; onFailure() }
         }
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
@@ -56,20 +57,23 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         run { repo.markAccountOnboardingSeen() }
     }
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
-    private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
+    internal var messagePage = ""
+    private val _message = MutableStateFlow<Pair<String, String>?>(null)
+    val message = _message.asStateFlow()
     init {
         cloud.refreshStartup()
         viewModelScope.launch {
             selectedSchool.collectLatest { school ->
                 _reference.value = JSONObject()
+                val origin = messagePage
                 val asset = SchoolProviders.resolve(school.id).referenceAsset ?: return@collectLatest
                 try { _reference.value = repo.reference(asset) }
-                catch (_: java.io.IOException) { _message.value = "校园资料暂不可用" }
-                catch (_: org.json.JSONException) { _message.value = "校园资料格式异常" }
+                catch (_: java.io.IOException) { _message.value = origin to "校园资料暂不可用" }
+                catch (_: org.json.JSONException) { _message.value = origin to "校园资料格式异常" }
             }
         }
     }
-    private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
+    private fun run(action:suspend () -> Unit) { val origin = messagePage; viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = origin to "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run {
         val school=selectedSchool.value
@@ -78,6 +82,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         repo.setCampus(school.id, value)
     }
     fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
+        val origin = messagePage
         viewModelScope.launch {
             try {
                 // Persist before staging the alias or closing the task.
@@ -86,10 +91,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 onSaved()
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:Exception) {
-                _message.value="更换应用图标失败：${e.message ?: "无法保存设置"}"
+                _message.value = origin to "更换应用图标失败：${e.message ?: "无法保存设置"}"
                 onFailure()
             }
         }
     }
-    fun clearMessage() { _message.value = "" }
+    fun clearMessage() { _message.value = null }
 }

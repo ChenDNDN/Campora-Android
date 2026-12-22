@@ -20,12 +20,7 @@ internal class BuptTeachingServices(
 ) : TeachingServices {
     override val schoolId = BuptSchoolProvider.school.id
     override val academic = MobileAcademicRepository(app, scope)
-    private val events = ArrayDeque<Pair<Long, RecoveryEvent>>()
     private fun record(event: RecoveryEvent) {
-        val now = System.currentTimeMillis()
-        while (events.isNotEmpty() && now - events.first().first > 86_400_000L) events.removeFirst()
-        events.addLast(now to event)
-        while (events.size > 60) events.removeFirst()
         assignments.recoveryHint = when (event) {
             RecoveryEvent.BAD_PASSWORD, RecoveryEvent.VERIFY, RecoveryEvent.NETWORK,
             RecoveryEvent.INVALID, RecoveryEvent.NO_PASSWORD, RecoveryEvent.TIMEOUT -> event.label
@@ -34,13 +29,6 @@ internal class BuptTeachingServices(
         if (event != RecoveryEvent.REFRESH && event != RecoveryEvent.LOGIN && event != RecoveryEvent.SSO)
             _schoolSessionState.value = event.label
     }
-    override val supportsDiagnostics = true
-    override fun diagnostics(): String = listOf(events.filter { System.currentTimeMillis() - it.first in 0L..86_400_000L }
-        .joinToString("\n") { (time, event) ->
-            java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                .withNano(0).toString() + " " + event.label
-        }, TeachingWebLog.summary()).filter { it.isNotBlank() }.joinToString("\n").ifEmpty { "暂无教学云恢复记录" }
-
     private val assignments = BuptUcloudRepository(app, scope)
     override val state = assignments.state
     private val schoolFlow=SchoolLoginFlow()
@@ -100,8 +88,6 @@ internal class BuptTeachingServices(
         report = ::record
     )
 
-    override suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?) =
-        teachingCoordinator.acceptWeb(candidate, expected)
     override fun requiresInteraction() = teachingCoordinator.requiresInteraction()
     override fun retryDue() = teachingCoordinator.retryDue()
     override fun awaitingNetwork() = teachingCoordinator.awaitingNetwork()
@@ -111,15 +97,12 @@ internal class BuptTeachingServices(
     override fun setSession(session: TeachingSession?) = teachingCoordinator.setSession(session)
     override fun updateSession(session: TeachingSession?) = assignments.updateSession(session)
     override fun syncCookies(cookies: List<PersistedSsoCookie>) = BuptWebSessionBridge.syncCookies(cookies)
-    override fun clearAssignmentCookies() = BuptWebSessionBridge.clearUcloudCookies()
-    override fun sessionFromAssignmentCookies(id: SchoolIdentity, token: String, userId: String) =
-        BuptWebSessionBridge.sessionFromUcloudCookies(id, token, userId)
     override fun shouldRefresh(expiresAt: Long, now: Long) = shouldRefreshTeachingSession(expiresAt, now)
     override fun bind(identity: SchoolIdentity, session: TeachingSession?, autoSync: Boolean, onRefreshSession: SessionRefresh) =
         assignments.bind(identity, session, autoSync, onRefreshSession)
     override fun sync(refresh: SessionRefresh) = assignments.sync(refresh)
     override fun loadDetail(assignmentId: String, refresh: SessionRefresh) = assignments.loadDetail(assignmentId, refresh)
-    override fun clear() { events.clear(); TeachingWebLog.clear(); assignments.clear() }
+    override fun clear() { assignments.clear() }
     override fun clearLogin() = schoolFlow.clear()
     override suspend fun clearAll() = BuptWebSessionBridge.clearAll()
     override fun loginUrl(state: String, renew: Boolean) = SchoolCas.loginUrl(state, renew)

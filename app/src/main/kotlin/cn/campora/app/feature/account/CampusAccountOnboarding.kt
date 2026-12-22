@@ -693,31 +693,18 @@ internal fun CampusAccountOnboardingScreen(
                         AuthLegalFooter(muted, open)
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
-                    // Shared floating bottom pill toast: error 4s / non-error 2s, 8dp gap above IME.
-                    val authToast = remember(statusMessage, statusIsError) {
-                        if (statusMessage.isNotBlank()) {
-                            CampusToastEvent(
-                                id = (statusMessage.hashCode().toLong() shl 1) or if (statusIsError) 1L else 0L,
-                                message = statusMessage,
-                                isError = statusIsError
-                            )
-                        } else null
-                    }
-                    var dismissedToastId by remember { mutableStateOf<Long?>(null) }
-                    LaunchedEffect(authToast?.id) {
-                        if (authToast != null && dismissedToastId != authToast.id) {
-                            dismissedToastId = null
+                    val toast = LocalCampusToast.current
+                    LaunchedEffect(active, step, statusMessage, statusIsError) {
+                        if (active && statusMessage.isNotBlank()) {
+                            toast?.show(statusMessage, isError = statusIsError, onClosed = { localError = "" })
                         }
                     }
-                    CampusFloatingToastBar(
-                        event = authToast?.takeUnless { it.id == dismissedToastId },
-                        modifier = Modifier.imePadding(),
-                        bottomRestingPadding = safeBottom + 56.dp,
-                        onDismiss = { id ->
-                            dismissedToastId = id
-                            localError = ""
+                    DisposableEffect(step, active) {
+                        val origin = toast?.currentPageKey
+                        onDispose {
+                            if (origin == toast?.currentPageKey) toast?.dismissPage()
                         }
-                    )
+                    }
                 }
             }
         }
