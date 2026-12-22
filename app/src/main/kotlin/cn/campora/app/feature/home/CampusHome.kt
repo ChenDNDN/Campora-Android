@@ -1,6 +1,7 @@
 package cn.campora.app.feature.home
 
 import cn.campora.app.school.api.ServiceKind
+import cn.campora.app.school.api.AcademicStartup
 
 import android.net.Uri
 import androidx.compose.animation.core.Spring
@@ -99,7 +100,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
 ) {
     val school = context.school
     if (!context.ready) {
-        Page { item { Text("正在恢复学校信息", style = CampusTypography.sectionTitle) } }
+        Box(Modifier.fillMaxSize())
         return
     }
     val listState = rememberCampusListState()
@@ -162,7 +163,8 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
         item(key = "home-cloud-notices") {
             HomeCloudNoticesSection(cloudNotices, onDismissNotice)
         }
-        if (!showDashboard) item(key = "home-onboarding") {
+        val pendingLogin = context.mobile.busy && context.mobile.savedPassword && context.mobile.autoRefresh
+        if (!showDashboard && !pendingLogin && context.mobile.startup == AcademicStartup.DISCONNECTED) item(key = "home-onboarding") {
             val dark = LocalCampusDark.current
             val target = when (context.stage) {
                 CampusStage.NO_SCHOOL -> "my/school"

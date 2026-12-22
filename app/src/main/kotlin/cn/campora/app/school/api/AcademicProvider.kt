@@ -10,11 +10,14 @@ internal enum class MobileQuery(val label:String) {
     TERMS("学期列表"), SCHEDULE("课程表"), EXAMS("考试安排"), GRADES("学期考试成绩"), ROOMS("空闲教室")
 }
 
+internal enum class AcademicStartup { RESTORING, CONNECTED, DISCONNECTED, ERROR }
+
 internal data class MobileAcademicState(
     val account:String?=null,val connected:Boolean=false,val busy:Boolean=false,val loginSucceeded:Boolean=false,val status:String="",
     val schedule:JSONObject?=null,val grades:JSONObject?=null,val exams:JSONObject?=null,
     val rooms:Map<String,JSONObject> = emptyMap(),val terms:List<String> = emptyList(),
     val savedPassword:Boolean=false,val autoRefresh:Boolean=true,
+    val restoring: Boolean = false, val restoreFailed: Boolean = false,
     val pendingQueries: Set<MobileQuery> = emptySet(),
     val refreshedAt: Map<MobileQuery, Long> = emptyMap(),
     val activeQueries:Set<MobileQuery> = emptySet(),val completedQueries:Set<MobileQuery> = emptySet(),
@@ -23,6 +26,13 @@ internal data class MobileAcademicState(
     val queryingCampuses:Set<String> = emptySet(),
     val examReports:Map<String,JSONObject> = emptyMap()
 ) {
+    val startup: AcademicStartup get() = when {
+        restoring -> AcademicStartup.RESTORING
+        connected -> AcademicStartup.CONNECTED
+        restoreFailed -> AcademicStartup.ERROR
+        else -> AcademicStartup.DISCONNECTED
+    }
+
     fun hasResult(route: String, campus: String): Boolean = when (route) {
         "schedule" -> schedule != null
         "grades" -> grades != null

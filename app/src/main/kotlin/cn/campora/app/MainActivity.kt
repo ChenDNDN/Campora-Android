@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.campora.app.data.*
@@ -64,13 +66,15 @@ class MainActivity : ComponentActivity() {
         // have both arrived. Do not draw a transient default theme/layout.
         val decor=window.decorView
         var themeReady=false
+        var localReady=false
         var insetsPass=false
         val started=android.os.SystemClock.uptimeMillis()
         decor.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw():Boolean {
                 val insets=ViewCompat.getRootWindowInsets(decor)
                 val timedOut=android.os.SystemClock.uptimeMillis()-started>1500L
-                if(!themeReady || (insets==null && !timedOut)) {
+                if(!themeReady || (insets==null && !timedOut) ||
+                    holdCampusFrame(localReady, android.os.SystemClock.uptimeMillis() - started)) {
                     decor.postInvalidateOnAnimation()
                     return false
                 }
@@ -85,6 +89,7 @@ class MainActivity : ComponentActivity() {
         })
         setContent {
             val vm=campusVm
+            val startupReady by remember(vm) { vm.businessContext.map { it.ready }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = vm.businessContext.value.ready)
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
             val mode=savedMode
@@ -93,6 +98,7 @@ class MainActivity : ComponentActivity() {
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
                     window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
+                    localReady=startupReady
                     themeReady=true
                 }
                 LaunchedEffect(mode) {
@@ -135,3 +141,5 @@ class MainActivity : ComponentActivity() {
         AppIconSwitcher.applyStagedIfNeeded(applicationContext)
     }
 }
+
+internal fun holdCampusFrame(ready: Boolean, elapsedMs: Long): Boolean = !ready && elapsedMs < 400L

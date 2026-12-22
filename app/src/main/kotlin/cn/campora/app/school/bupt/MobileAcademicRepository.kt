@@ -60,23 +60,25 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         previous?.cancel()
         synchronized(pendingRoomCampuses) { pendingRoomCampuses.clear() }
         api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt=""
-        _state.value=MobileAcademicState(account=account)
+        _state.value=MobileAcademicState(account=account, restoring=account != null)
         if(account==null) return
         execute {
             previous?.join()
             val (saved, results) = withContext(Dispatchers.IO) {
                 lock.withLock {
                     val saved = store.read(account)
-                    saved to runCatching { store.readResults(account) }.getOrNull()
+                    saved to runCatching { store.readResults(account) }
                 }
             }
-            if (results != null) _state.value = results.copy(busy = true)
-            if (saved != null) {
-                savedSecret=saved.password
-                saved.token?.let(api::restore)
-                _state.value=_state.value.copy(connected=api.connected,savedPassword=saved.password!=null,autoRefresh=saved.autoRefresh)
-                if(saved.autoRefresh && (api.connected || savedSecret!=null)) syncAll()
-            }
+            savedSecret = saved?.password
+            saved?.token?.let(api::restore)
+            // Publish local results and credentials together, before starting network work.
+            _state.value = (results.getOrNull() ?: _state.value).copy(
+                busy = true, restoring = false, restoreFailed = results.isFailure,
+                connected = api.connected, savedPassword = savedSecret != null,
+                autoRefresh = saved?.autoRefresh ?: _state.value.autoRefresh
+            )
+            if (saved?.autoRefresh == true && (api.connected || savedSecret != null)) syncAll()
         }
     }
     private fun execute(block:suspend ()->Unit) {
@@ -117,7 +119,8 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                         }
                     }
                     if (g == generation) _state.value = _state.value.copy(
-                        busy = false, connected = api.connected, pendingQueries = emptySet(), activeQueries = emptySet()
+                        busy = false, restoring = false, restoreFailed = current.restoring || current.restoreFailed,
+                        connected = api.connected, pendingQueries = emptySet(), activeQueries = emptySet()
                     )
                     val nextRoomCampus = if (g == generation) synchronized(pendingRoomCampuses) {
                         val first = pendingRoomCampuses.firstOrNull()
@@ -182,7 +185,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             catch(e:CancellationException) { throw e }
             catch(e:Exception) { api.clear();throw e }
             savedSecret=secret
-            _state.value=_state.value.copy(loginSucceeded=true,savedPassword=savePassword)
+            _state.value=_state.value.copy(loginSucceeded=true,restoreFailed=false,savedPassword=savePassword)
             delay(650)
             _state.value=_state.value.copy(loginSucceeded=false,connected=true,savedPassword=savePassword)
             if(_state.value.autoRefresh) syncAll() else _state.value=_state.value.copy(status="连接成功")

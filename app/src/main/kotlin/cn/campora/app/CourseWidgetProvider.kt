@@ -18,28 +18,28 @@ class CourseWidgetProvider : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CourseGlanceWidget()
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            courseWidgetTickAction,
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> refreshAsync(context)
-        }
+        if (ownsWidgetBroadcast(intent.action)) refreshAsync(context)
+        else super.onReceive(context, intent)
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        refreshAsync(context)
+        requestTick(context)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         appWidgetIds.forEach { CourseWidgetStore.deleteConfig(context, it) }
-        refreshAsync(context)
+        requestTick(context)
+    }
+
+    // Glance owns the original pending result. Give alarm maintenance a separate delivery.
+    private fun requestTick(context: Context) {
+        context.sendBroadcast(Intent(context, CourseWidgetProvider::class.java).setAction(courseWidgetTickAction))
     }
 
     private fun refreshAsync(context: Context) {
-        val pending = goAsync()
+        val pending = goAsync() ?: return
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -53,4 +53,10 @@ class CourseWidgetProvider : GlanceAppWidgetReceiver() {
             }
         }
     }
+}
+
+internal fun ownsWidgetBroadcast(action: String?): Boolean = when (action) {
+    courseWidgetTickAction, Intent.ACTION_BOOT_COMPLETED,
+    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED -> true
+    else -> false
 }
