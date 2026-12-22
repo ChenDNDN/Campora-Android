@@ -209,6 +209,13 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                 if (isUcloud) androidx.compose.material3.DropdownMenu(
                     expanded = browserMenu, onDismissRequest = { browserMenu = false }
                 ) {
+                    if (initialUrl != BuptWebSessionBridge.UCLOUD_HOME_URL) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("打开原作业页") }, onClick = {
+                            browserMenu = false
+                            loadError = ""
+                            webViewRef?.let { coordinator?.openOriginal(it) }
+                        })
+                    }
                     androidx.compose.material3.DropdownMenuItem(text = { Text("原生浏览模式") }, onClick = {
                         browserMenu = false
                         context.startActivity(Intent(context, BuptBrowserActivity::class.java))

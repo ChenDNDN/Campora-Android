@@ -98,6 +98,7 @@ internal class BuptWebSessionCoordinator(
     private var phase = Phase.CHECK
     private var generation = 0
     private val readiness = PortalReadiness()
+    private var warningSamples = 0
     private var portalAttempted = false
     private var recordedTarget = false
     private var target = initial
@@ -109,6 +110,18 @@ internal class BuptWebSessionCoordinator(
     private var rejected: String? = null
     private var browserRejected = false
     private var networkRetried = false
+
+    fun openOriginal(view: WebView) {
+        generation++
+        phase = Phase.ACTIVE
+        recordedTarget = false
+        denied = false
+        signal = false
+        browserRejected = false
+        readiness.reset()
+        TeachingWebLog.add(WebEvent.RESTORE)
+        view.loadUrl(initial)
+    }
 
     fun retry() {
         generation++
@@ -145,6 +158,7 @@ internal class BuptWebSessionCoordinator(
         denied = false
         browserRejected = false
         phase = Phase.SIGN_IN
+        warningSamples = 0
         portalAttempted = true
         recordedTarget = false
         readiness.reset()
@@ -211,7 +225,8 @@ internal class BuptWebSessionCoordinator(
                 }
             } else if (phase != Phase.FAILED) {
                 if (phase == Phase.SIGN_IN) ticks++
-                if (cas || !cloud) readiness.reset()
+                if (!cloud || state != 5) readiness.reset()
+                warningSamples = if (cloud && state in 1..2 && view.progress == 100) warningSamples + 1 else 0
                 if (cas && state in 1..3 && phase != Phase.MANUAL) {
                     phase = Phase.MANUAL
                     TeachingWebLog.add(WebEvent.MANUAL)
@@ -247,8 +262,8 @@ internal class BuptWebSessionCoordinator(
                     ticks = 0
                 } else if (phase == Phase.SIGN_IN) {
                     when {
-                        cloud && state == 1 -> login(view)
-                        cloud && state == 2 -> {
+                        warningSamples >= 3 && state == 1 -> login(view)
+                        warningSamples >= 3 && state == 2 -> {
                             TeachingWebLog.add(WebEvent.DENIED)
                             if (!portalAttempted) login(view) else {
                                 phase = Phase.ACTIVE
@@ -271,6 +286,7 @@ internal class BuptWebSessionCoordinator(
                             if (cloud && state == 4) {
                                 // Keep an unfamiliar site layout usable instead of guessing login success.
                                 TeachingWebLog.add(WebEvent.TIMEOUT)
+                                recordedTarget = true
                                 phase = Phase.ACTIVE
                             } else fail(WebEvent.TIMEOUT, "教学云首页加载超时，请重试或使用原生浏览模式")
                         }
