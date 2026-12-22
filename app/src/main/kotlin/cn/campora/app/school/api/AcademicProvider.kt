@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal enum class MobileQuery(val label:String) {
-    SCHEDULE("课程表"), EXAMS("考试安排"), GRADES("学期考试成绩"), ROOMS("空闲教室"), TERMS("学期列表")
+    TERMS("学期列表"), SCHEDULE("课程表"), EXAMS("考试安排"), GRADES("学期考试成绩"), ROOMS("空闲教室")
 }
 
 internal data class MobileAcademicState(
@@ -15,6 +15,8 @@ internal data class MobileAcademicState(
     val schedule:JSONObject?=null,val grades:JSONObject?=null,val exams:JSONObject?=null,
     val rooms:Map<String,JSONObject> = emptyMap(),val terms:List<String> = emptyList(),
     val savedPassword:Boolean=false,val autoRefresh:Boolean=true,
+    val pendingQueries: Set<MobileQuery> = emptySet(),
+    val refreshedAt: Map<MobileQuery, Long> = emptyMap(),
     val activeQueries:Set<MobileQuery> = emptySet(),val completedQueries:Set<MobileQuery> = emptySet(),
     val failedQueries:Set<MobileQuery> = emptySet(),val gradeTerm:String="",val examTerm:String="",val currentGradeTerm:String="",
     val roomErrors:Map<String,String> = emptyMap(),

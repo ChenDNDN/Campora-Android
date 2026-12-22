@@ -22,6 +22,19 @@ internal fun recentRoomSnapshot(snapshot: org.json.JSONObject?, now: Long = Syst
     return now - fetched in 0L until 600_000L && snapshot.optJSONArray("periods") != null
 }
 
+internal fun MobileAcademicState.dueQueries(now: Long = System.currentTimeMillis()): List<MobileQuery> =
+    MobileQuery.entries.filter { kind ->
+        val minutes = when (kind) {
+            MobileQuery.TERMS -> 1440
+            MobileQuery.SCHEDULE -> 360
+            MobileQuery.EXAMS -> 120
+            MobileQuery.GRADES -> 10
+            MobileQuery.ROOMS -> return@filter listOf("shahe", "xitucheng").any { !recentRoomSnapshot(rooms[it], now) }
+        }
+        val last = refreshedAt[kind] ?: return@filter true
+        now - last !in 0L until minutes * 60_000L
+    }
+
 /** Account-bound session. Password is stored only after explicit opt-in and successful login. */
 internal class MobileAcademicRepository(context:Context,private val scope:CoroutineScope) : AcademicProvider {
     private val store=MobileAcademicStore(context)
@@ -33,7 +46,6 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     private var desiredCampus="shahe"
     private var lastCampusAttempt=""
     private val pendingRoomCampuses=linkedSetOf<String>()
-    private var lastRefresh=0L
     private var savedSecret:String?=null
     private val _state=MutableStateFlow(MobileAcademicState())
     override val state=_state.asStateFlow()
@@ -47,7 +59,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         val previous=job
         previous?.cancel()
         synchronized(pendingRoomCampuses) { pendingRoomCampuses.clear() }
-        api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt="";lastRefresh=0
+        api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt=""
         _state.value=MobileAcademicState(account=account)
         if(account==null) return
         execute {
@@ -91,7 +103,8 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             finally {
                 if (g == generation) {
                     val current = _state.value
-                    val changed = current.schedule !== previousResults.schedule || current.exams !== previousResults.exams ||
+                    val changed = current.refreshedAt != previousResults.refreshedAt || current.terms !== previousResults.terms ||
+                        current.schedule !== previousResults.schedule || current.exams !== previousResults.exams ||
                         current.grades !== previousResults.grades || current.rooms !== previousResults.rooms ||
                         current.examReports !== previousResults.examReports
                     if (changed && current.completedQueries.isNotEmpty()) {
@@ -104,7 +117,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                         }
                     }
                     if (g == generation) _state.value = _state.value.copy(
-                        busy = false, connected = api.connected, activeQueries = emptySet()
+                        busy = false, connected = api.connected, pendingQueries = emptySet(), activeQueries = emptySet()
                     )
                     val nextRoomCampus = if (g == generation) synchronized(pendingRoomCampuses) {
                         val first = pendingRoomCampuses.firstOrNull()
@@ -213,7 +226,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         if(active) foregroundJob=scope.launch {
             while(isActive) {
                 if(_state.value.autoRefresh && !_state.value.busy && (api.connected || savedSecret!=null) &&
-                    System.currentTimeMillis()-lastRefresh>=600_000L) refresh(desiredCampus)
+                    _state.value.dueQueries().isNotEmpty()) execute { syncAll() }
                 delay(60_000L)
             }
         }
@@ -222,7 +235,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         ++generation
         val previous=job;job=null;previous?.cancel();api.clear();api=MobileAcademic()
         synchronized(pendingRoomCampuses) { pendingRoomCampuses.clear() }
-        savedSecret=null;lastCampusAttempt="";lastRefresh=0
+        savedSecret=null;lastCampusAttempt=""
         val account=if(clearIdentity) null else _state.value.account
         _state.value=MobileAcademicState(account=account,busy=true)
         try {
@@ -262,39 +275,71 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     override fun refresh(campus:String) {
         if(!_state.value.connected && savedSecret==null) return
         desiredCampus=campus.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe"
-        execute { syncAll(forceRooms = true) }
+        execute { syncAll(force = true) }
     }
-    private suspend fun tracked(kind:MobileQuery,term:String,campus:String) {
-        val g=generation
-        _state.value=_state.value.copy(activeQueries=setOf(kind),completedQueries=_state.value.completedQueries-kind,failedQueries=_state.value.failedQueries-kind)
+    private suspend fun tracked(
+        kind: MobileQuery, term: String, campus: String,
+        resolveTerm: suspend () -> String = { api.currentTerm() },
+        includeSelection: Boolean = false
+    ) {
+        val g = generation
+        val before = _state.value
+        _state.value = before.copy(
+            activeQueries = setOf(kind), pendingQueries = before.pendingQueries - kind,
+            completedQueries = before.completedQueries - kind, failedQueries = before.failedQueries - kind
+        )
         try {
-            authorized { load(kind,term,campus) }
-            if(g==generation) _state.value=_state.value.copy(completedQueries=_state.value.completedQueries+kind)
+            val byTerm = kind == MobileQuery.GRADES || kind == MobileQuery.EXAMS
+            val semester = if (byTerm && term.isBlank()) authorized { resolveTerm() } else term.trim()
+            authorized { load(kind, term, campus, semester) }
+            if (g != generation) return
+            val selected = when (kind) {
+                MobileQuery.GRADES -> before.gradeTerm
+                MobileQuery.EXAMS -> before.examTerm
+                else -> ""
+            }
+            if (includeSelection && selected.isNotBlank() && selected != semester) {
+                authorized { load(kind, selected, campus, selected) }
+            }
+            if (g != generation) return
+            val state = _state.value
+            // Historical queries must not postpone the next current-term refresh.
+            val times = if (term.isBlank() && kind != MobileQuery.ROOMS)
+                state.refreshedAt + (kind to System.currentTimeMillis()) else state.refreshedAt
+            _state.value = state.copy(completedQueries = state.completedQueries + kind, refreshedAt = times)
         } catch(e:CancellationException) { throw e }
         catch(e:Exception) {
             if(g==generation) _state.value=_state.value.copy(failedQueries=_state.value.failedQueries+kind)
             throw e
         } finally { if(g==generation) _state.value=_state.value.copy(activeQueries=emptySet()) }
     }
-    private suspend fun syncAll(forceRooms:Boolean = false) {
-        lastRefresh=System.currentTimeMillis()
-        val failed=mutableListOf<String>()
-        _state.value=_state.value.copy(completedQueries=emptySet(),failedQueries=emptySet(),status="刷新中")
-        if(!api.connected) loginSaved()
-        for(kind in listOf(MobileQuery.ROOMS,MobileQuery.SCHEDULE,MobileQuery.TERMS,MobileQuery.GRADES,MobileQuery.EXAMS)) {
-            try {
-                // Home always receives current-term exams even when another term is selected.
-                tracked(kind, when { kind!=MobileQuery.ROOMS -> ""; forceRooms -> "__sync_all__"; else -> "__prefetch__" }, desiredCampus)
-                val selected=when(kind) { MobileQuery.GRADES->_state.value.gradeTerm;MobileQuery.EXAMS->_state.value.examTerm;else->"" }
-                if(selected.isNotBlank()) tracked(kind,selected,desiredCampus)
-            }
-            catch(e:CancellationException) { throw e }
-            catch(e:MobileSessionRejected) { throw e }
-            catch(_:Exception) { failed.add(kind.label) }
+
+    private suspend fun syncAll(force: Boolean = false) {
+        val queue = if (force) MobileQuery.entries else _state.value.dueQueries()
+        if (queue.isEmpty()) {
+            _state.value = _state.value.copy(status = "已是最新")
+            return
         }
-        _state.value=_state.value.copy(status=if(failed.isEmpty()) "刷新完成" else "部分刷新失败："+failed.joinToString("、"))
+        val failed = mutableListOf<String>()
+        val state = _state.value
+        _state.value = state.copy(
+            pendingQueries = queue.toSet(), completedQueries = state.completedQueries - queue.toSet(),
+            failedQueries = state.failedQueries - queue.toSet(), status = "刷新中"
+        )
+        var current: String? = null
+        for (kind in queue) {
+            try {
+                val term = if (kind != MobileQuery.ROOMS) "" else if (force) "__sync_all__" else "__prefetch__"
+                tracked(kind, term, desiredCampus,
+                    resolveTerm = { current ?: api.currentTerm().also { current = it } },
+                    includeSelection = true)
+            } catch (e: CancellationException) { throw e }
+            catch (e: MobileSessionRejected) { throw e }
+            catch (_: Exception) { failed.add(kind.label) }
+        }
+        _state.value = _state.value.copy(status = if (failed.isEmpty()) "刷新完成" else "部分刷新失败：" + failed.joinToString("、"))
     }
-    private suspend fun load(kind:MobileQuery,term:String,campus:String) {
+    private suspend fun load(kind:MobileQuery,term:String,campus:String,semester:String) {
         when(kind) {
             MobileQuery.SCHEDULE -> {
                 val current=api.currentCurriculum()
@@ -302,7 +347,6 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                 _state.value=_state.value.copy(schedule=result)
             }
             MobileQuery.GRADES,MobileQuery.EXAMS -> {
-                val semester=term.trim().ifBlank { api.currentTerm() }
                 val result=api.query(kind,semester,campus)
                 if(kind==MobileQuery.GRADES) {
                     val report=MobileAcademicModels.grades(result,semester,_state.value.grades)

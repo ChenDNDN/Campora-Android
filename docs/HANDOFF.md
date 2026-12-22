@@ -1,3 +1,7 @@
+## 1.3.48 / 142 · 教务分项刷新
+
+分支 `feat/academic-refresh-intervals`，关联 #125，基于 `2f334a3`。刷新间隔见 docs/API.md。提交、PR 与 CI 见 [任务时间线](https://github.com/ChenDNDN/Campora-Android/issues/125) 和 [分支构建](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afeat%2Facademic-refresh-intervals)。本地执行环境未启动，未运行本地测试。待真机确认刷新队列和重启后的缓存命中。
+
 ## 1.3.34 / 128 · 自动缓存与学校服务隔离
 
 基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/ChenDNDN/Campora-Android/issues/108)、[PR #109](https://github.com/ChenDNDN/Campora-Android/pull/109) 和 [构建及测试](https://github.com/ChenDNDN/Campora-Android/pull/109/checks)。

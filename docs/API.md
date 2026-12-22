@@ -30,7 +30,9 @@
 | `/student/curriculum` | POST | `week=all` 或周次 |
 | `/student/examinationArrangement` | POST | `semester` |
 | `/student/termGPA` | POST | `semester`, `type=1` |
-| `/todayClassrooms` | GET | `campusId=01`（西土城）/`02`（沙河） |
+| `/todayClassrooms` | GET / POST | `campusId=01`（西土城）/`04`（沙河） |
+
+按列表顺序串行刷新学期列表（24 小时）、课表（6 小时）、考试（2 小时）、成绩（10 分钟）、空教室（两校区分别计时，10 分钟且限当日）。成功时间随账号缓存，手动刷新全部跳过间隔。本轮考试与成绩共用当前学期编号。
 
 登录响应 `code=1`、`data.token`；查询使用 `Token` 请求头。会话和校方查询结果分开加密保存，按学校和学号恢复。退出学校身份、切换学校或断开教务后清理对应教务数据。
 
