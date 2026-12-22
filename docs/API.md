@@ -47,7 +47,7 @@
 | `/ykt-site/work/student/list` | POST | JSON `{ siteId, current, size }`（按课程分页获取作业） |
 | `/ykt-site/work/detail` | GET | `assignmentId=<id>`（按需加载作业正文、评语、得分与附件名） |
 
-同步后的课程与作业按学号隔离，并以 AndroidKeyStore AES-256-GCM 加密缓存在本机私有区（退出认证或切换学校彻底清空）。未配置 `CAMPUS_UCLOUD_CLIENT_ID` 时诚实降级提示，并可通过 `BuptWebSessionBridge` + `BuptWebViewerPage`（注入加密保存的 `auth.bupt.edu.cn` `CASTGC` Cookie）免密直达官方教学云作业页与校园通知页。
+同步后的课程与作业按学号隔离，并以 AndroidKeyStore AES-256-GCM 加密缓存在本机私有区（退出认证或切换学校彻底清空）。没有 OAuth 客户端配置时，仍可通过学校单点登录与教学云 WebView 恢复。恢复的候选会话先请求当前课程验证，再交给作业查询。认证恢复的网络失败按 15 秒、60 秒、300 秒退避。诊断记录仅保留本次进程最近一天内最多 60 条时间与固定事件名称。
 
 ---
 

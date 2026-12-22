@@ -52,7 +52,7 @@ internal class SchoolSessionManager(
 
     internal fun currentTeachingSession(): TeachingSession? = currentServices?.currentSession
     internal suspend fun refreshTeachingSessionForWeb(forceRefresh:Boolean=false):TeachingSession?=
-        ensureFreshTeachingSession(forceRefresh)
+        ensureFreshTeachingSession(forceRefresh, if (forceRefresh) currentServices?.currentSession?.access else null)
     private val _challengePending=MutableStateFlow(false)
     internal val challengePending=_challengePending.asStateFlow()
     private val _verificationMethod=MutableStateFlow<VerificationMethod?>(null)
@@ -103,7 +103,7 @@ internal class SchoolSessionManager(
                 if (id != null && teaching != null) {
                     teaching.bind(id,session,autoSync=(session!=null || cookies.isNotEmpty() || hasPwd),onRefreshSession=::ensureFreshTeachingSession)
                 }
-                if(teaching?.currentSession!=null) refreshSchoolSession()
+                // Assignment binding performs lazy renewal, without a second forced login.
             }
             schoolContextReady.value=true
         }
@@ -213,9 +213,11 @@ internal class SchoolSessionManager(
             }
         }
     }
+    internal fun teachingDiagnostics() = currentServices?.diagnostics().orEmpty()
     internal fun syncAssignments() {
         val teaching = currentServices ?: return
         if(_schoolIdentity.value?.schoolId!=teaching.schoolId) return
+        teaching.allowNetworkRetry()
         teaching.sync(::ensureFreshTeachingSession)
     }
     internal fun loadAssignmentDetail(assignmentId:String) {
@@ -238,15 +240,8 @@ internal class SchoolSessionManager(
         if(existing?.access==session.access && existing.userId==session.userId) return
         val gen=schoolGeneration
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching { schoolStore.updateSessionIfCurrent(id, session, null) { gen == schoolGeneration } }
-                    .getOrDefault(false)
-            }
-            if (!saved) return@launch
-            if(gen==schoolGeneration && _schoolIdentity.value?.studentId==id.studentId) {
-                teaching.setSession(session)
-                teaching.updateSession(session)
-                _schoolSessionState.value="教学云会话已获取"
+            if (teaching.acceptWeb(session, existing) && gen == schoolGeneration &&
+                _schoolIdentity.value?.studentId == id.studentId) {
                 teaching.sync(::ensureFreshTeachingSession)
             }
         }
@@ -256,9 +251,7 @@ internal class SchoolSessionManager(
         rejectedAccessToken:String?=null
     ):TeachingSession? {
         val teaching = currentServices ?: return null
-        if(forceRefresh && rejectedAccessToken!=null) {
-            teaching.clearAssignmentCookies()
-        }
+
         return teaching.ensureFreshSession(forceRefresh,rejectedAccessToken)
     }
     internal fun submitChallengeSms(code:String) {
@@ -310,21 +303,37 @@ internal class SchoolSessionManager(
             finally { _schoolLoginSucceeded.value=false;_schoolBusy.value=false }
         }
     }
+    private val network = app.getSystemService(android.net.ConnectivityManager::class.java)
+    private fun online(): Boolean = runCatching {
+        network?.let { it.getNetworkCapabilities(it.activeNetwork) }
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }.getOrDefault(false)
+
     internal fun schoolForeground(active:Boolean) {
         inForeground.value = active
         schoolForegroundJob?.cancel()
         schoolForegroundJob=null
         if(active) schoolForegroundJob=viewModelScope.launch {
+            var wasOnline = online()
+            var nextCheck = 0L
             while(true) {
                 val teaching = currentServices
                 val session = teaching?.currentSession
                 val hasMatchingId = _schoolIdentity.value?.schoolId == teaching?.schoolId
                 val canRecoverWithoutSession = session == null && (_schoolSavedPassword.value || _schoolSsoCookies.value.isNotEmpty())
                 val shouldRefreshExisting = session != null && teaching.shouldRefresh(session.expiresAt, System.currentTimeMillis())
-                if(teaching != null && hasMatchingId && !_schoolBusy.value && (shouldRefreshExisting || canRecoverWithoutSession)) {
-                    refreshSchoolSession()
+                val now = android.os.SystemClock.elapsedRealtime()
+                val connected = online()
+                if (teaching != null && hasMatchingId && !_schoolBusy.value && !teaching.state.value.busy) {
+                    if (!wasOnline && connected) teaching.allowNetworkRetry()
+                    if (teaching.retryDue() || (!teaching.awaitingNetwork() && now >= nextCheck &&
+                            (shouldRefreshExisting || canRecoverWithoutSession))) {
+                        nextCheck = now + 60_000L
+                        teaching.sync(::ensureFreshTeachingSession)
+                    }
                 }
-                kotlinx.coroutines.delay(60_000L)
+                wasOnline = connected
+                kotlinx.coroutines.delay(if (teaching?.awaitingNetwork() == true) 5_000L else 15_000L)
             }
         }
     }

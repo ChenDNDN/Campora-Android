@@ -107,7 +107,27 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         mutableStateOf(if (isUcloud && initialUrl.contains('#') && effectiveUrl.startsWith("https://auth.bupt.edu.cn/")) initialUrl else "")
     }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    val latestTeachingSession by rememberUpdatedState(resolvedSession ?: teachingSession)
+    var refused by remember(initialUrl) { mutableStateOf<String?>(null) }
+    var retryWeb by remember(initialUrl) { mutableStateOf(false) }
+    val latestTeachingSession by rememberUpdatedState(resolvedSession?.takeUnless { it.access == refused })
+    LaunchedEffect(teachingSession) {
+        if (teachingSession != null && teachingSession.access != refused &&
+            !shouldRefreshTeachingSession(teachingSession.expiresAt, System.currentTimeMillis())) {
+            resolvedSession = teachingSession
+        }
+    }
+    LaunchedEffect(retryWeb) {
+        if (!retryWeb || !isUcloud || onEnsureFreshSession == null) return@LaunchedEffect
+        val view = webViewRef ?: return@LaunchedEffect
+        val fresh = try { onEnsureFreshSession(true) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { null }
+        if (fresh != null && fresh.access != refused && view === webViewRef) {
+            resolvedSession = fresh
+            BuptWebSessionBridge.seedUcloudSession(fresh)
+            view.loadUrl(initialUrl)
+        }
+    }
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf(effectiveUrl) }
@@ -318,7 +338,21 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                             }
                         }
 
+                        override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest,
+                                                         errorResponse: android.webkit.WebResourceResponse) {
+                            if (isUcloud && request.isForMainFrame && errorResponse.statusCode == 401 &&
+                                BuptWebSessionBridge.isUcloudUrl(request.url.toString()) && !retryWeb) {
+                                refused = latestTeachingSession?.access
+                                retryWeb = true
+                            }
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
+                            if (isUcloud && !retryWeb && latestTeachingSession != null &&
+                                android.net.Uri.parse(url.orEmpty()).host == "auth.bupt.edu.cn") {
+                                refused = latestTeachingSession?.access
+                                retryWeb = true
+                            }
                             if (onRenewPortal != null && !renewRequested && isPortalLogin(url) && view?.url == url) {
                                 view?.evaluateJavascript("!!document.querySelector('input[type=password],iframe#loginIframe')") { visible ->
                                     if (visible == "true" && view.url == url && view === webViewRef) renewRequested = true
@@ -338,7 +372,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                                     fitDesktopViewportIfNeeded(view, view.url ?: url)
                                 }
                             }, 650L)
-                            if (url?.contains("ucloud.bupt.edu.cn", ignoreCase = true) == true) {
+                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
                                 val nextHash = pendingHashRoute
                                 if (nextHash.isNotBlank()) {
                                     pendingHashRoute = ""

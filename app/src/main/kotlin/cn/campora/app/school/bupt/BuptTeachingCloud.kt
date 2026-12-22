@@ -119,6 +119,10 @@ internal class SchoolLoginFlow {
                 Request.Builder().url(loginUrl).header("Referer", loginUrl.toString()).post(form).build()
             ).execute().use { res ->
                 if (res.code != 302 && res.code != 303) {
+                    if (res.code >= 500 || res.code == 429) throw java.io.IOException("学校认证暂不可用")
+                    val prompt = res.peekBody(65536L).string()
+                    if (prompt.contains("用户名或密码错误") || prompt.contains("账号或密码错误"))
+                        throw SchoolLoginException("PASSWORD_INVALID：请更新统一认证密码")
                     throw SchoolLoginException("BUPT-LOGIN-03：学校未签发票据（HTTP " + res.code + "）。请检查学工号和密码；若学校要求验证码或其他安全验证，请在官方认证页面完成。")
                 }
                 val target = res.header("Location")?.let { loginUrl.resolve(it) }

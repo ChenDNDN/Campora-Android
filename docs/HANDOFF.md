@@ -1,3 +1,7 @@
+## 1.3.51 / 145 · 教学云会话恢复
+
+分支 `fix/ucloud-session-recovery`，基于 93c5860。提交与 PR 见 [#130](https://github.com/ChenDNDN/Campora-Android/issues/130)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-session-recovery)。本地执行环境启动失败，未运行本地测试。待验证真实过期、学校二次验证及网络切换，诊断仅存内存。
+
 ## 1.3.49 / 143 · 启动与组件广播
 
 分支 `fix/widget-broadcast-cold-start`，基于 3425f17。提交及 PR 见 [#127](https://github.com/ChenDNDN/Campora-Android/issues/127)，[Actions](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fwidget-broadcast-cold-start)。执行环境不可用，本地未测试。待真机检查组件更新和删除、离线启动、首次登录引导。
