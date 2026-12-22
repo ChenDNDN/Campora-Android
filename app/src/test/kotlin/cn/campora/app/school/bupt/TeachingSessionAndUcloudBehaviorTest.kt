@@ -292,4 +292,74 @@ class TeachingSessionAndUcloudBehaviorTest {
         assertEquals("tok_relogin", result?.access)
         assertEquals("tok_relogin", coordinator.currentSession?.access)
     }
+
+    @Test fun rejectedCookieCannotOverwriteVerifiedRecovery() = runBlocking {
+        val id = SchoolIdentity("2023123456", "测试", 1000L, "bupt")
+        val old = TeachingSession(id, "old", "", 4000000L, "u")
+        val fresh = old.copy(access = "fresh")
+        val checked = mutableListOf<String>()
+        val writes = mutableListOf<String?>()
+        val coordinator = TeachingSessionCoordinator(
+            configured = { true }, currentIdentity = { id }, currentGeneration = { 1 },
+            currentSsoCookies = { listOf(PersistedSsoCookie("CASTGC", "test", "auth.bupt.edu.cn", "/", 900000L)) },
+            refreshWithSession = { null }, mintFromCookies = { TeachingAuthOutcome(id, old, it) },
+            readSavedPassword = { "test" }, loginWithPassword = { _, _ -> TeachingAuthOutcome(id, fresh, emptyList()) },
+            persistSession = { _, value, _ -> writes.add(value?.access) }, onSessionUpdated = { _, _, _ -> },
+            nowMs = { 1000L }, verify = { checked.add(it.access); true }
+        )
+        coordinator.setSession(old)
+        assertEquals(fresh, coordinator.ensureFreshSession(true, old.access))
+        assertEquals(false, coordinator.acceptWeb(old, fresh))
+        assertEquals(listOf("fresh"), checked)
+        assertEquals(listOf("fresh"), writes)
+    }
+
+    @Test fun networkFailurePreservesCredentialsAndDelaysRetry() = runBlocking {
+        var now = 1000L
+        val id = SchoolIdentity("2023123456", "测试", now, "bupt")
+        val old = TeachingSession(id, "old", "refresh", now, "u")
+        var calls = 0
+        val coordinator = TeachingSessionCoordinator(
+            configured = { true }, currentIdentity = { id }, currentGeneration = { 1 },
+            currentSsoCookies = { emptyList() },
+            refreshWithSession = { calls++; throw java.io.IOException() },
+            mintFromCookies = { null }, readSavedPassword = { null }, loginWithPassword = { _, _ -> null },
+            persistSession = { _, _, _ -> error("unexpected write") }, onSessionUpdated = { _, _, _ -> },
+            nowMs = { now }
+        )
+        coordinator.setSession(old)
+        assertNull(coordinator.ensureFreshSession())
+        assertNull(coordinator.ensureFreshSession())
+        assertEquals(1, calls)
+        assertEquals(old, coordinator.currentSession)
+        now += 15000L
+        assertTrue(coordinator.retryDue())
+        assertNull(coordinator.ensureFreshSession())
+        assertEquals(2, calls)
+        assertEquals(60000L, retryDelay(1))
+        assertEquals(300000L, retryDelay(4))
+    }
+
+    @Test fun permissionErrorsDoNotTriggerPasswordLogin() {
+        assertEquals(false, BuptUcloudClient.sessionDenied(403, org.json.JSONObject().put("msg", "无权访问")))
+        assertTrue(BuptUcloudClient.sessionDenied(200, org.json.JSONObject().put("msg", "请重新登录")))
+        assertTrue(BuptUcloudClient.sessionDenied(403, org.json.JSONObject().put("error", "invalid_token")))
+    }
+
+    @Test fun deniedRefreshFallsThroughAndVerificationStopsRepeatedLogin() = runBlocking {
+        val id = SchoolIdentity("2023123456", "测试", 1000L, "bupt")
+        var attempts = 0
+        val coordinator = TeachingSessionCoordinator(
+            configured = { true }, currentIdentity = { id }, currentGeneration = { 1 },
+            currentSsoCookies = { emptyList() }, refreshWithSession = { null },
+            mintFromCookies = { null }, readSavedPassword = { "test" },
+            loginWithPassword = { _, _ -> attempts++; error("BUPT-LOGIN-04") },
+            persistSession = { _, _, _ -> }, onSessionUpdated = { _, _, _ -> }, nowMs = { 1000L }
+        )
+        coordinator.setSession(TeachingSession(id, "expired", "refresh", 1000L, "u"))
+        assertEquals(RefreshSchoolSessionOutcome.Expired, coordinator.refreshExplicitly())
+        assertTrue(coordinator.requiresInteraction())
+        assertNull(coordinator.ensureFreshSession())
+        assertEquals(1, attempts)
+    }
 }

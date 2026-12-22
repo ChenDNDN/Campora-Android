@@ -75,7 +75,9 @@ internal class TeachingSessionCoordinator(
     private val persistSession: suspend (SchoolIdentity, TeachingSession?, List<PersistedSsoCookie>?) -> Unit,
     private val onSessionUpdated: (TeachingSession?, List<PersistedSsoCookie>?, String?) -> Unit,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
-    private val onBeforeForcedRecovery: () -> Unit = {}
+    private val onBeforeForcedRecovery: () -> Unit = {},
+    private val verify: suspend (TeachingSession) -> Boolean = { true },
+    private val report: (RecoveryEvent) -> Unit = {}
 ) {
     private val mutex = Mutex()
 
@@ -84,6 +86,9 @@ internal class TeachingSessionCoordinator(
 
     fun setSession(session: TeachingSession?) {
         currentSession = session
+        blocked = false
+        rejected.clear()
+        resetRetry()
     }
 
     private fun isValidScope(expectedGen: Int, expectedStudentId: String): Boolean {
@@ -138,156 +143,162 @@ internal class TeachingSessionCoordinator(
         }
     }
 
+    private val rejected = linkedSetOf<String>()
+    private var blocked = false
+    private var retryAt = 0L
+    private var failures = 0
+    fun resetRetry() { retryAt = 0; failures = 0 }
+    fun retryDue() = failures > 0 && nowMs() >= retryAt
+    fun allowNetworkRetry() { if (failures > 0) retryAt = 0 }
+    fun awaitingNetwork() = failures > 0
+    fun requiresInteraction() = blocked
+
+    private fun reject(access: String) {
+        if (rejected.size >= 8) rejected.remove(rejected.first())
+        rejected.add(access)
+    }
+
     suspend fun refreshExplicitly(): RefreshSchoolSessionOutcome {
-        if (!configured()) return RefreshSchoolSessionOutcome.Ignored
-        val initialId = currentIdentity()?.takeIf { it.schoolId == "bupt" } ?: return RefreshSchoolSessionOutcome.Ignored
-        val initialSession = currentSession ?: return RefreshSchoolSessionOutcome.Ignored
-        if (initialSession.identity.studentId != initialId.studentId) return RefreshSchoolSessionOutcome.Ignored
-        val initialGen = currentGeneration()
+        val previous = currentSession ?: return RefreshSchoolSessionOutcome.Ignored
+        val gen = currentGeneration()
+        val result = ensureFreshSession(true, null)
+        return when {
+            !isValidScope(gen, previous.identity.studentId) -> RefreshSchoolSessionOutcome.Ignored
+            result != null -> RefreshSchoolSessionOutcome.Refreshed(result)
+            failures > 0 -> RefreshSchoolSessionOutcome.NetworkError
+            else -> RefreshSchoolSessionOutcome.Expired
+        }
+    }
+
+    private suspend fun accept(candidate: TeachingSession, cookies: List<PersistedSsoCookie>?,
+                               gen: Int, account: String): TeachingSession? {
+        val previous = currentSession
+        fun valid() = isValidScope(gen, account) && currentSession === previous
+        if (!valid() || candidate.identity.schoolId != "bupt" || candidate.identity.studentId != account ||
+            candidate.access.isBlank() || candidate.access in rejected ||
+            shouldRefreshTeachingSession(candidate.expiresAt, nowMs()) ||
+            (previous != null && previous.userId.isNotBlank() && candidate.userId.isNotBlank() &&
+                previous.userId != candidate.userId)) return null
+        val accepted = try { verify(candidate) } catch (_: UcloudSessionRejected) { false }
+        if (!valid()) return null
+        if (!accepted) {
+            reject(candidate.access)
+            report(RecoveryEvent.INVALID)
+            return null
+        }
+        persistSession(candidate.identity, candidate, cookies)
+        if (!valid()) return null
+        currentSession = candidate
+        blocked = false
+        resetRetry()
+        onSessionUpdated(candidate, cookies, "教学云会话已验证")
+        report(RecoveryEvent.SUCCESS)
+        return candidate
+    }
+
+    suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?): Boolean {
+        val gen = currentGeneration()
         return mutex.withLock {
-            if (!isValidScope(initialGen, initialId.studentId)) return@withLock RefreshSchoolSessionOutcome.Ignored
-            val active = currentSession?.takeIf { it.identity.studentId == initialId.studentId } ?: initialSession
-            try {
-                if (active.refresh.isBlank()) {
-                    val recovered = recoverLocked(
-                        initialGen = initialGen,
-                        expectedStudentId = initialId.studentId,
-                        forceRefresh = true,
-                        rejectedAccessToken = active.access,
-                        skipDirectRefresh = true
-                    )
-                    return@withLock when {
-                        !isValidScope(initialGen, initialId.studentId) -> RefreshSchoolSessionOutcome.Ignored
-                        recovered != null -> RefreshSchoolSessionOutcome.Recovered(recovered)
-                        else -> {
-                            currentSession = null
-                            runSafe { persistSession(active.identity, null, null) }
-                            if (isValidScope(initialGen, initialId.studentId)) {
-                                onSessionUpdated(null, null, "会话已过期")
-                                RefreshSchoolSessionOutcome.Expired
-                            } else RefreshSchoolSessionOutcome.Ignored
-                        }
-                    }
-                }
-                val updated = refreshWithSession(active)
-                if (!isValidScope(initialGen, initialId.studentId)) return@withLock RefreshSchoolSessionOutcome.Ignored
-                if (updated == null || updated.identity.studentId != initialId.studentId) {
-                    return@withLock RefreshSchoolSessionOutcome.NetworkError
-                }
-                persistSession(updated.identity, updated, null)
-                if (!isValidScope(initialGen, initialId.studentId)) return@withLock RefreshSchoolSessionOutcome.Ignored
-                currentSession = updated
-                onSessionUpdated(updated, null, "教学云会话已刷新")
-                RefreshSchoolSessionOutcome.Refreshed(updated)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: SchoolSessionExpired) {
-                val recovered = recoverLocked(
-                    initialGen = initialGen,
-                    expectedStudentId = initialId.studentId,
-                    forceRefresh = true,
-                    rejectedAccessToken = active.access,
-                    skipDirectRefresh = true
-                )
-                if (!isValidScope(initialGen, initialId.studentId)) {
-                    RefreshSchoolSessionOutcome.Ignored
-                } else if (recovered != null) {
-                    RefreshSchoolSessionOutcome.Recovered(recovered)
-                } else {
-                    currentSession = null
-                    runSafe { persistSession(active.identity, null, null) }
-                    if (isValidScope(initialGen, initialId.studentId)) {
-                        onSessionUpdated(null, null, "会话已过期")
-                        RefreshSchoolSessionOutcome.Expired
-                    } else {
-                        RefreshSchoolSessionOutcome.Ignored
-                    }
-                }
-            } catch (_: Exception) {
-                if (!isValidScope(initialGen, initialId.studentId)) RefreshSchoolSessionOutcome.Ignored
-                else RefreshSchoolSessionOutcome.NetworkError
-            }
+            if (currentSession !== expected || expected?.access == candidate.access ||
+                (expected != null && expected.access !in rejected && !shouldRefreshTeachingSession(expected.expiresAt, nowMs()))) return@withLock false
+            runSafe { accept(candidate, null, gen, candidate.identity.studentId) } != null
         }
     }
 
     private suspend fun recoverLocked(
-        initialGen: Int,
-        expectedStudentId: String,
-        forceRefresh: Boolean,
-        rejectedAccessToken: String?,
-        skipDirectRefresh: Boolean = false
+        initialGen: Int, expectedStudentId: String, forceRefresh: Boolean, rejectedAccessToken: String?
     ): TeachingSession? {
-        if (!isValidScope(initialGen, expectedStudentId)) return null
-        val existing = currentSession?.takeIf { it.identity.studentId == expectedStudentId }
-        val tokenAlreadyReplaced = rejectedAccessToken != null &&
-            existing != null &&
-            existing.access != rejectedAccessToken &&
-            !shouldRefreshTeachingSession(existing.expiresAt, nowMs())
-        if (tokenAlreadyReplaced) return existing
-
-        val forceThisCall = forceRefresh && (rejectedAccessToken == null || existing?.access == rejectedAccessToken)
-        if (existing != null && !forceThisCall && !shouldRefreshTeachingSession(existing.expiresAt, nowMs())) {
-            return existing
-        }
-
-        if (!skipDirectRefresh && existing != null) {
-            val refreshed = runSafe { refreshWithSession(existing) }
-            if (!isValidScope(initialGen, expectedStudentId)) return null
-            if (refreshed != null && refreshed.identity.studentId == expectedStudentId) {
-                persistSession(refreshed.identity, refreshed, null)
-                if (!isValidScope(initialGen, expectedStudentId)) return null
-                currentSession = refreshed
-                onSessionUpdated(refreshed, null, "教学云会话已刷新")
-                return refreshed
+        fun valid() = isValidScope(initialGen, expectedStudentId)
+        if (!valid()) return null
+        val old = currentSession?.takeIf { it.identity.studentId == expectedStudentId }
+        if (old != null && old.access !in rejected && !shouldRefreshTeachingSession(old.expiresAt, nowMs()) &&
+            (!forceRefresh || (rejectedAccessToken != null && old.access != rejectedAccessToken))) return old
+        if (nowMs() < retryAt || blocked) return null
+        if (forceRefresh && rejectedAccessToken != null && old?.access == rejectedAccessToken) reject(rejectedAccessToken)
+        suspend fun take(session: TeachingSession?, cookies: List<PersistedSsoCookie>?): TeachingSession? =
+            session?.let { accept(it, cookies, initialGen, expectedStudentId) }
+        var authenticating = false
+        try {
+            if (old != null) {
+                report(RecoveryEvent.REFRESH)
+                val fresh = try { refreshWithSession(old) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: java.io.IOException) { throw e }
+                    catch (_: Exception) { null }
+                take(fresh, null)?.let { return it }
             }
-        }
-
-        if (forceRefresh) {
-            onBeforeForcedRecovery()
-        }
-        val cookies = currentSsoCookies()
-        val fromCookies = runSafe { mintFromCookies(cookies) }
-        if (!isValidScope(initialGen, expectedStudentId)) return null
-        val cookieSession = fromCookies?.session
-        if (cookieSession != null && fromCookies.identity.studentId == expectedStudentId) {
-            persistSession(fromCookies.identity, cookieSession, fromCookies.ssoCookies)
-            if (!isValidScope(initialGen, expectedStudentId)) return null
-            currentSession = cookieSession
-            onSessionUpdated(cookieSession, fromCookies.ssoCookies, "教学云会话已刷新")
-            return cookieSession
-        }
-
-        val savedPwd = runSafe { readSavedPassword(expectedStudentId) } ?: run {
-            if (forceThisCall && existing != null && isValidScope(initialGen, expectedStudentId)) {
-                currentSession = null
-                runSafe { persistSession(existing.identity, null, null) }
-                if (isValidScope(initialGen, expectedStudentId)) {
-                    onSessionUpdated(null, null, "会话已过期")
+            if (!valid()) return null
+            if (forceRefresh || old != null) onBeforeForcedRecovery()
+            val cookies = currentSsoCookies()
+            if (cookies.isNotEmpty()) {
+                report(RecoveryEvent.SSO)
+                val via = try { mintFromCookies(cookies) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: java.io.IOException) { throw e }
+                    catch (_: Exception) { null }
+                if (via?.identity?.studentId == expectedStudentId)
+                    take(via.session, via.ssoCookies)?.let { return it }
+            }
+            if (!valid()) return null
+            val pwd = readSavedPassword(expectedStudentId)
+            if (!valid()) return null
+            if (pwd != null) {
+                report(RecoveryEvent.LOGIN)
+                authenticating = true
+                val outcome = loginWithPassword(expectedStudentId, pwd)
+                if (outcome?.identity?.studentId == expectedStudentId)
+                    take(outcome.session, outcome.ssoCookies)?.let { return it }
+                if (valid()) {
+                    report(RecoveryEvent.INVALID)
+                    retryAt = nowMs() + retryDelay(failures++)
+                    return null
                 }
+            } else report(RecoveryEvent.NO_PASSWORD)
+        } catch (e: CancellationException) { throw e }
+        catch (_: java.io.IOException) {
+            if (valid()) {
+                retryAt = nowMs() + retryDelay(failures++)
+                report(RecoveryEvent.NETWORK)
             }
             return null
+        } catch (e: Exception) {
+            if (!valid()) return null
+            val code = e.message.orEmpty()
+            blocked = code.contains("BUPT-LOGIN-03") || code.contains("BUPT-LOGIN-04") || code.contains("PASSWORD_INVALID")
+            report(when {
+                code.contains("PASSWORD_INVALID") -> RecoveryEvent.BAD_PASSWORD
+                blocked -> RecoveryEvent.VERIFY
+                else -> RecoveryEvent.INVALID
+            })
+            if (authenticating && !blocked) {
+                retryAt = nowMs() + retryDelay(failures++)
+                return null
+            }
         }
-        if (!isValidScope(initialGen, expectedStudentId)) return null
-        val relogged = runSafe { loginWithPassword(expectedStudentId, savedPwd) }
-        if (!isValidScope(initialGen, expectedStudentId)) return null
-        val reloggedSession = relogged?.session
-        if (reloggedSession != null && relogged.identity.studentId == expectedStudentId) {
-            persistSession(relogged.identity, reloggedSession, relogged.ssoCookies)
-            if (!isValidScope(initialGen, expectedStudentId)) return null
-            currentSession = reloggedSession
-            onSessionUpdated(reloggedSession, relogged.ssoCookies, "教学云会话已刷新")
-            return reloggedSession
-        }
-
-        if (forceThisCall && existing != null && isValidScope(initialGen, expectedStudentId)) {
-            currentSession = null
-            runSafe { persistSession(existing.identity, null, null) }
-            if (isValidScope(initialGen, expectedStudentId)) {
-                onSessionUpdated(null, null, "会话已过期")
+        if (valid()) {
+            resetRetry()
+            if (old != null && currentSession === old) {
+                reject(old.access)
+                currentSession = null
+                runSafe { persistSession(old.identity, null, null) }
+                if (valid()) onSessionUpdated(null, null, "教学云会话待恢复")
             }
         }
         return null
     }
+}
+
+internal fun retryDelay(attempt: Int) = when (attempt) {
+    0 -> 15_000L
+    1 -> 60_000L
+    else -> 300_000L
+}
+
+internal enum class RecoveryEvent(val label: String) {
+    REFRESH("尝试续期"), SSO("尝试单点登录"), LOGIN("尝试已保存的统一认证"),
+    NETWORK("网络异常，稍后重试"), NO_PASSWORD("未保存统一认证密码"), BAD_PASSWORD("请更新统一认证密码"),
+    VERIFY("需核对密码或完成学校验证"), INVALID("未取得有效教学云会话"),
+    TIMEOUT("教学云网页加载超时"), SUCCESS("教学云会话验证成功")
 }
 
 private class BuptUcloudEncryptedCache(
@@ -414,6 +425,8 @@ internal class BuptUcloudRepository(
             clear()
             return
         }
+        verifiedCourses = null
+        recoveryHint = null
         val gen = ++generation
         bindJob?.cancel(); bindJob = null
         syncJob?.cancel(); syncJob = null
@@ -475,10 +488,10 @@ internal class BuptUcloudRepository(
                         if (gen == generation && _state.value.account == account && refreshed.identity.studentId == account) {
                             currentSession = refreshed
                         }
-                    } ?: currentSession
+                    } ?: if (onRefreshSession == null) currentSession else null
                     if (gen != generation || _state.value.account != account) return@withLock
                     if (active == null || active.identity.studentId != account) {
-                        _state.value = _state.value.copy(busy = false, status = "教学云会话不可用，请重新认证或免密打开教学云网页")
+                        _state.value = _state.value.copy(busy = false, status = recoveryHint ?: "教学云会话不可用，请重新认证或免密打开教学云网页")
                         return@withLock
                     }
                     val (courses, assignments) = try {
@@ -513,7 +526,7 @@ internal class BuptUcloudRepository(
                 } catch (_: UcloudSessionRejected) {
                     if (gen == generation && _state.value.account == account) {
                         currentSession = null
-                        _state.value = _state.value.copy(busy = false, status = "教学云会话已过期，请重新认证")
+                        _state.value = _state.value.copy(busy = false, status = recoveryHint ?: "教学云会话已过期，请重新认证")
                     }
                 } catch (e: Exception) {
                     if (gen == generation && _state.value.account == account) {
@@ -524,8 +537,20 @@ internal class BuptUcloudRepository(
         }
     }
 
-    private suspend fun fetchAll(session: TeachingSession): Pair<List<LearningCourse>, List<LearningAssignment>> {
+    var recoveryHint: String? = null
+    private var verifiedCourses: Pair<TeachingSession, List<LearningCourse>>? = null
+    suspend fun validateSession(session: TeachingSession): Boolean {
+        val owner = generation
         val courses = client.listCurrentCourses(session)
+        if (owner != generation || session.identity.studentId != _state.value.account) return false
+        verifiedCourses = session to courses
+        return true
+    }
+
+    private suspend fun fetchAll(session: TeachingSession): Pair<List<LearningCourse>, List<LearningAssignment>> {
+        val cached = verifiedCourses
+        verifiedCourses = null
+        val courses = cached?.takeIf { it.first === session }?.second ?: client.listCurrentCourses(session)
         val sem = Semaphore(4)
         val works = coroutineScope {
             courses.map { course ->
@@ -551,7 +576,7 @@ internal class BuptUcloudRepository(
                     if (gen == generation && _state.value.account == account && refreshed.identity.studentId == account) {
                         currentSession = refreshed
                     }
-                } ?: currentSession
+                } ?: if (onRefreshSession == null) currentSession else null
                 if (gen != generation || _state.value.account != account) return@launch
                 if (active != null && active.identity.studentId == account) {
                     val detail = try {
@@ -582,6 +607,8 @@ internal class BuptUcloudRepository(
     }
 
     fun clear() {
+        verifiedCourses = null
+        recoveryHint = null
         ++generation
         bindJob?.cancel(); bindJob = null
         syncJob?.cancel(); syncJob = null

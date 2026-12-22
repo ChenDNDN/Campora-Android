@@ -204,6 +204,14 @@ internal object BuptWebSessionBridge {
         val cleanToken = token.trim()
         if (cleanToken.isBlank() || cleanToken.length > 32768 || cleanToken.any(Char::isWhitespace)) return null
         val (expMs, jwtUid) = decodeJwtMeta(cleanToken, nowMs)
+        // Metadata can veto a mismatch, never establish trust without the API check.
+        val claims = runCatching {
+            JSONObject(String(java.util.Base64.getUrlDecoder().decode(cleanToken.split('.')[1]), Charsets.UTF_8))
+        }.getOrNull()
+        val namedAccount = claims?.optString("user_name").orEmpty().trim()
+        if (namedAccount.isNotBlank() && namedAccount != identity.studentId) return null
+        val explicitUid = claims?.optString("user_id").orEmpty().trim()
+        if (explicitUid.isNotBlank() && userId.isNotBlank() && explicitUid != userId.trim()) return null
         val resolvedUid = userId.trim().ifBlank { jwtUid }
         return TeachingSession(
             identity = identity,
@@ -232,7 +240,8 @@ internal object BuptWebSessionBridge {
         context: Context,
         identity: SchoolIdentity,
         ssoCookies: List<PersistedSsoCookie>,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        onTimeout: () -> Unit = {}
     ): TeachingSession? {
         if (identity.schoolId != "bupt" || ssoCookies.isEmpty()) return null
         if (!forceRefresh) {
@@ -246,18 +255,21 @@ internal object BuptWebSessionBridge {
             clearUcloudCookies()
         }
 
-        return withTimeoutOrNull(15_000L) {
+        var completed = false
+        val result = withTimeoutOrNull<TeachingSession?>(15_000L) {
             withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine { cont ->
                     syncCookies(ssoCookies)
                     val handler = Handler(Looper.getMainLooper())
                     var webView: WebView? = null
+                    var clearing = forceRefresh
                     var settled = false
                     var pollRunnable: Runnable? = null
 
                     fun finish(result: TeachingSession?) {
                         if (settled) return
                         settled = true
+                        completed = cont.isActive
                         pollRunnable?.let(handler::removeCallbacks)
                         runCatching {
                             webView?.stopLoading()
@@ -286,6 +298,13 @@ internal object BuptWebSessionBridge {
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
+                                    if (settled) return
+                                    if (clearing) {
+                                        clearing = false
+                                        view?.loadUrl(UCLOUD_SSO_ENTRY_URL)
+                                        pollRunnable?.let { handler.postDelayed(it, 350L) }
+                                        return
+                                    }
                                     val pair = extractUcloudCookies()
                                     if (pair != null) {
                                         val session = sessionFromUcloudCookies(identity, pair.first, pair.second)
@@ -333,7 +352,7 @@ internal object BuptWebSessionBridge {
                         return@suspendCancellableCoroutine
                     }
                     webView = created
-                    cont.invokeOnCancellation { finish(null) }
+                    cont.invokeOnCancellation { handler.post { finish(null) } }
 
                     val checker = object : Runnable {
                         override fun run() {
@@ -350,11 +369,20 @@ internal object BuptWebSessionBridge {
                         }
                     }
                     pollRunnable = checker
-                    created.loadUrl(UCLOUD_SSO_ENTRY_URL)
-                    handler.postDelayed(checker, 350L)
+                    if (forceRefresh) {
+                        // Only touch teaching-cloud keys on a local document with the exact origin.
+                        created.loadDataWithBaseURL(UCLOUD_HOME_URL,
+                            "<script>try{['iClass-token','saber-access-token','iClass-uuid'].forEach(k=>localStorage.removeItem(k))}catch(e){}</script>",
+                            "text/html", "UTF-8", null)
+                    } else {
+                        created.loadUrl(UCLOUD_SSO_ENTRY_URL)
+                        handler.postDelayed(checker, 350L)
+                    }
                 }
             }
         }
+        if (!completed) onTimeout()
+        return result
     }
 
     suspend fun clearAll() {

@@ -20,6 +20,27 @@ internal class BuptTeachingServices(
 ) : TeachingServices {
     override val schoolId = BuptSchoolProvider.school.id
     override val academic = MobileAcademicRepository(app, scope)
+    private val events = ArrayDeque<Pair<Long, RecoveryEvent>>()
+    private fun record(event: RecoveryEvent) {
+        val now = System.currentTimeMillis()
+        while (events.isNotEmpty() && now - events.first().first > 86_400_000L) events.removeFirst()
+        events.addLast(now to event)
+        while (events.size > 60) events.removeFirst()
+        assignments.recoveryHint = when (event) {
+            RecoveryEvent.BAD_PASSWORD, RecoveryEvent.VERIFY, RecoveryEvent.NETWORK,
+            RecoveryEvent.INVALID, RecoveryEvent.NO_PASSWORD, RecoveryEvent.TIMEOUT -> event.label
+            else -> null
+        }
+        if (event != RecoveryEvent.REFRESH && event != RecoveryEvent.LOGIN && event != RecoveryEvent.SSO)
+            _schoolSessionState.value = event.label
+    }
+    override val supportsDiagnostics = true
+    override fun diagnostics(): String = events.filter { System.currentTimeMillis() - it.first in 0L..86_400_000L }
+        .joinToString("\n") { (time, event) ->
+            java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                .withNano(0).toString() + " " + event.label
+        }.ifEmpty { "暂无教学云恢复记录" }
+
     private val assignments = BuptUcloudRepository(app, scope)
     override val state = assignments.state
     private val schoolFlow=SchoolLoginFlow()
@@ -32,12 +53,16 @@ internal class BuptTeachingServices(
             if(TeachingCloud.configured && existing.refresh.isNotBlank()) TeachingCloud.refresh(existing) else null
         },
         mintFromCookies={ cookies ->
-            val oauth=if(TeachingCloud.configured) schoolFlow.mintFromSavedCookies(cookies) else null
+            val oauth = try {
+                if (TeachingCloud.configured) SchoolLoginFlow().mintFromSavedCookies(cookies) else null
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: java.io.IOException) { throw e }
+            catch (_: Exception) { null }
             if(oauth!=null) {
                 TeachingAuthOutcome(oauth.identity,oauth.session,oauth.ssoCookies)
             } else {
                 val id=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" }
-                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies) else null
+                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies,true) { record(RecoveryEvent.TIMEOUT) } else null
                 if(id!=null && bridged!=null) TeachingAuthOutcome(id,bridged,cookies) else null
             }
         },
@@ -50,7 +75,7 @@ internal class BuptTeachingServices(
                 app,
                 outcome.identity,
                 outcome.ssoCookies,
-                forceRefresh = true
+                forceRefresh = true, onTimeout = { record(RecoveryEvent.TIMEOUT) }
             )
             TeachingAuthOutcome(outcome.identity, resolvedSession, outcome.ssoCookies)
         },
@@ -67,11 +92,20 @@ internal class BuptTeachingServices(
             }
             updated?.let { _schoolIdentity.value=it.identity }
             assignments.updateSession(updated)
+            BuptWebSessionBridge.seedUcloudSession(updated)
             label?.let { _schoolSessionState.value=it }
         },
-        onBeforeForcedRecovery={ BuptWebSessionBridge.clearUcloudCookies() }
+        onBeforeForcedRecovery={ BuptWebSessionBridge.clearUcloudCookies() },
+        verify = assignments::validateSession,
+        report = ::record
     )
 
+    override suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?) =
+        teachingCoordinator.acceptWeb(candidate, expected)
+    override fun requiresInteraction() = teachingCoordinator.requiresInteraction()
+    override fun retryDue() = teachingCoordinator.retryDue()
+    override fun awaitingNetwork() = teachingCoordinator.awaitingNetwork()
+    override fun allowNetworkRetry() = teachingCoordinator.allowNetworkRetry()
     override val currentSession get() = teachingCoordinator.currentSession
     override val configured get() = SchoolCas.configured
     override fun setSession(session: TeachingSession?) = teachingCoordinator.setSession(session)
@@ -85,7 +119,7 @@ internal class BuptTeachingServices(
         assignments.bind(identity, session, autoSync, onRefreshSession)
     override fun sync(refresh: SessionRefresh) = assignments.sync(refresh)
     override fun loadDetail(assignmentId: String, refresh: SessionRefresh) = assignments.loadDetail(assignmentId, refresh)
-    override fun clear() = assignments.clear()
+    override fun clear() { events.clear(); assignments.clear() }
     override fun clearLogin() = schoolFlow.clear()
     override suspend fun clearAll() = BuptWebSessionBridge.clearAll()
     override fun loginUrl(state: String, renew: Boolean) = SchoolCas.loginUrl(state, renew)

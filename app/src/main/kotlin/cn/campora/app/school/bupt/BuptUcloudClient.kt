@@ -51,17 +51,22 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
 
     private fun executeJson(request: Request): JSONObject {
         client.newCall(request).execute().use { res ->
-            if (res.code == 401) throw UcloudSessionRejected()
+            if (res.code == 401 || (res.code in 300..399 &&
+                res.header("Location")?.let { request.url.resolve(it) }?.host == "auth.bupt.edu.cn"))
+                throw UcloudSessionRejected()
+            if (res.code >= 500 || res.code == 429) throw java.io.IOException("教学云暂时不可用")
             val source = res.body?.source() ?: error("教学云返回空响应")
             val limit = 4L * 1024L * 1024L
             source.request(limit + 1)
             if (source.buffer.size > limit) error("教学云响应超过大小限制")
-            val json = runCatching { JSONObject(source.readUtf8()) }.getOrElse { error("教学云响应非有效 JSON") }
-            if (json.optInt("code") == 401) throw UcloudSessionRejected()
+            val raw = source.readUtf8()
+            if (raw.trimStart().startsWith("<") && raw.contains("authserver/login") &&
+                raw.contains("password", true)) throw UcloudSessionRejected()
+            val json = runCatching { JSONObject(raw) }.getOrElse { error("教学云响应非有效 JSON") }
+            if (sessionDenied(res.code, json)) throw UcloudSessionRejected()
             if (!res.isSuccessful) error("教学云接口 HTTP ${res.code}")
             if (json.has("success") && !json.optBoolean("success", true)) {
                 val msg = json.optString("msg").ifBlank { "教学云接口返回失败" }
-                if (msg.contains("token", true) || msg.contains("授权") || msg.contains("登录")) throw UcloudSessionRejected()
                 error(msg)
             }
             return json
@@ -76,7 +81,9 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
             .apply { if (uid.isNotBlank()) addQueryParameter("userId", uid) }
             .addQueryParameter("siteRoleCode", "2")
             .build()
-        parseCoursesJson(executeJson(headers(session).url(url).get().build()))
+        val json = executeJson(headers(session).url(url).get().build())
+        check(json.optJSONObject("data")?.optJSONArray("records") != null) { "教学云课程响应格式异常" }
+        parseCoursesJson(json)
     }
 
     suspend fun listCourseAssignments(session: TeachingSession, course: LearningCourse): List<LearningAssignment> =
@@ -113,6 +120,15 @@ internal class BuptUcloudClient(private val base: String = "https://apiucloud.bu
         }
 
     companion object {
+        internal fun sessionDenied(http: Int, json: JSONObject): Boolean {
+            val code = json.optInt("code")
+            if (http == 401 || code == 401) return true
+            val msg = json.optString("msg") + " " + json.optString("message") + " " + json.optString("error")
+            return listOf("登录已过期", "登录过期", "未登录", "请重新登录", "登录失效", "令牌过期",
+                "invalid_token", "token expired", "invalid token", "token失效", "token过期", "token无效",
+                "token已过期", "token is expired", "登录状态已失效").any { msg.contains(it, true) }
+        }
+
         private val zone = ZoneId.of("Asia/Shanghai")
 
         internal fun cleanHtmlText(raw: String): String {

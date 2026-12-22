@@ -36,6 +36,14 @@ internal interface ChallengeLogin {
 internal typealias SessionRefresh = suspend (Boolean, String?) -> TeachingSession?
 
 internal interface TeachingServices {
+    suspend fun acceptWeb(candidate: TeachingSession, expected: TeachingSession?): Boolean = false
+    val supportsDiagnostics: Boolean get() = false
+    fun diagnostics(): String = ""
+    fun requiresInteraction(): Boolean = false
+    fun retryDue(): Boolean = false
+    fun awaitingNetwork(): Boolean = false
+    fun allowNetworkRetry() {}
+
     val schoolId: String
     val academic: AcademicProvider
     val state: StateFlow<AssignmentState>
