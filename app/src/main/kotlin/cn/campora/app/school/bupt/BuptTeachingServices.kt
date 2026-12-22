@@ -35,11 +35,11 @@ internal class BuptTeachingServices(
             _schoolSessionState.value = event.label
     }
     override val supportsDiagnostics = true
-    override fun diagnostics(): String = events.filter { System.currentTimeMillis() - it.first in 0L..86_400_000L }
+    override fun diagnostics(): String = listOf(events.filter { System.currentTimeMillis() - it.first in 0L..86_400_000L }
         .joinToString("\n") { (time, event) ->
             java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
                 .withNano(0).toString() + " " + event.label
-        }.ifEmpty { "暂无教学云恢复记录" }
+        }, TeachingWebLog.summary()).filter { it.isNotBlank() }.joinToString("\n").ifEmpty { "暂无教学云恢复记录" }
 
     private val assignments = BuptUcloudRepository(app, scope)
     override val state = assignments.state
@@ -119,7 +119,7 @@ internal class BuptTeachingServices(
         assignments.bind(identity, session, autoSync, onRefreshSession)
     override fun sync(refresh: SessionRefresh) = assignments.sync(refresh)
     override fun loadDetail(assignmentId: String, refresh: SessionRefresh) = assignments.loadDetail(assignmentId, refresh)
-    override fun clear() { events.clear(); assignments.clear() }
+    override fun clear() { events.clear(); TeachingWebLog.clear(); assignments.clear() }
     override fun clearLogin() = schoolFlow.clear()
     override suspend fun clearAll() = BuptWebSessionBridge.clearAll()
     override fun loginUrl(state: String, renew: Boolean) = SchoolCas.loginUrl(state, renew)
