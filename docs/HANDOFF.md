@@ -1,3 +1,7 @@
+## 1.3.59 / 153 · 账户表单与页面交互
+
+分支 `fix/auth-layout-navigation`，基于 f44ca2e，提交、PR 和检查见 [#143](https://github.com/ChenDNDN/Campora-Android/issues/143) 关联记录。侧栏未改。静态检查已完成，自动测试与构建待 CI，真机验证 — 未验证。重点复测输入法遮挡、退出连点、日常跨页反选及长下载列表。
+
 ## 1.3.58 / 152 · 教学云与页面提示
 
 分支 `refactor/external-learning-and-toast`，基于 fb5fffc。提交、PR 与自动检查见 [#141](https://github.com/ChenDNDN/Campora-Android/issues/141) 关联记录。

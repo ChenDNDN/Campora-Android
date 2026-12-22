@@ -8,6 +8,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -366,6 +370,8 @@ internal fun CampusAccountOnboardingScreen(
                         !state.message.contains("已发送")
                     )
                 val headerHeight = 78.dp
+                val density = LocalDensity.current
+                var footerHeight by remember { mutableIntStateOf(0) }
                 val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                 val safeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                 val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
@@ -373,24 +379,26 @@ internal fun CampusAccountOnboardingScreen(
                 Box(Modifier.fillMaxSize().background(bg)) {
                     Column(
                         Modifier.fillMaxSize()
-                            .imePadding()
                             .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
                             .padding(
                                 start = 24.dp,
                                 end = 24.dp,
-                                top = topSpace + 12.dp,
+                                top = topSpace + 16.dp,
                                 bottom = safeBottom + 16.dp
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            Modifier.weight(1f).fillMaxWidth(),
+                            Modifier.weight(1f).fillMaxWidth()
+                                // The footer and navigation gap already occupy this part of the IME.
+                                .consumeWindowInsets(PaddingValues(bottom = safeBottom + 16.dp + with(density) { footerHeight.toDp() }))
+                                .imePadding(),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
                             ) {
                                 Image(
                                     painter = painterResource(appIcon.artworkRes),
@@ -418,7 +426,7 @@ internal fun CampusAccountOnboardingScreen(
                                 Column(
                                     Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         headingText,
@@ -600,7 +608,7 @@ internal fun CampusAccountOnboardingScreen(
                                             Modifier.fillMaxWidth()
                                                 .settingsCapsule(panel)
                                                 .padding(horizontal = 18.dp, vertical = 14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             PasswordRuleLine("8 至 64 位字符", policy.validLength, accent, muted)
                                             PasswordRuleLine("包含字母、数字、符号中的至少 2 种", policy.hasTwoCategories, accent, muted)
@@ -690,7 +698,9 @@ internal fun CampusAccountOnboardingScreen(
                                 }
                             }
                         }
-                        AuthLegalFooter(muted, open)
+                        Box(Modifier.fillMaxWidth().onSizeChanged { footerHeight = it.height }) {
+                            AuthLegalFooter(muted, open)
+                        }
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
                     val toast = LocalCampusToast.current

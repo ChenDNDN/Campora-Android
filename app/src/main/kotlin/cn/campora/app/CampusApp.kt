@@ -282,7 +282,7 @@ import cn.campora.app.school.*
         keyboard?.hide()
         if(key=="schedule") {
             scheduleNav.reset("schedule")
-            dailyPager.requestScrollToPage(0)
+            dailyNavigation.returnToFirst()
         }
         activeTab=key
     }
@@ -385,7 +385,8 @@ import cn.campora.app.school.*
                 animationSpec = PageMotion.scalar()
             )
         }
-        val authOverlayActive = authOverlayShowing || authOverlayAnim.value > 0.001f
+        val authOverlayVisible by remember { derivedStateOf { authOverlayAnim.value > 0.001f } }
+        val authOverlayActive = authOverlayShowing || authOverlayVisible
         val downloadsAnim = remember { Animatable(if (downloadsOpen) 1f else 0f) }
         LaunchedEffect(downloadsOpen) {
             downloadsAnim.animateTo(
@@ -393,7 +394,8 @@ import cn.campora.app.school.*
                 animationSpec = PageMotion.scalar()
             )
         }
-        val downloadsActive = downloadsOpen || downloadsAnim.value > 0.001f
+        val downloadsVisible by remember { derivedStateOf { downloadsAnim.value > 0.001f } }
+        val downloadsActive = downloadsOpen || downloadsVisible
         val aiAnim = remember { Animatable(if (aiOpen) 1f else 0f) }
         LaunchedEffect(aiOpen) {
             aiAnim.animateTo(
@@ -401,7 +403,8 @@ import cn.campora.app.school.*
                 animationSpec = PageMotion.scalar()
             )
         }
-        val aiActive = aiOpen || aiAnim.value > 0.001f
+        val aiVisible by remember { derivedStateOf { aiAnim.value > 0.001f } }
+        val aiActive = aiOpen || aiVisible
         var onboardingStep by remember { mutableStateOf(AuthFlowStep.WELCOME) }
         var onboardingBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
         var onboardingFormProgress by remember { mutableFloatStateOf(0f) }
@@ -434,7 +437,8 @@ import cn.campora.app.school.*
                 onboardingFormProgress = 0f
             }
         }
-        val onboardingActive = showOnboarding || onboardingAnim.value > 0.001f
+        val onboardingVisible by remember { derivedStateOf { onboardingAnim.value > 0.001f } }
+        val onboardingActive = showOnboarding || onboardingVisible
         val onboardingFormExitProgress = if (!showOnboarding && !onboardingExitFromWelcome && onboardingActive) {
             onboardingAnim.value.coerceIn(0f, 1f)
         } else 0f
@@ -449,6 +453,8 @@ import cn.campora.app.school.*
             else -> 0f
         }
         val onboardingHeaderVisible = headerAlpha > 0.001f
+        val overlayExiting = (downloadsActive && !downloadsOpen) || (aiActive && !aiOpen) ||
+            (authOverlayActive && !authOverlayShowing) || (onboardingActive && !showOnboarding)
         var mainCommitBack by remember { mutableStateOf<(() -> Unit)?>(null) }
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -640,7 +646,7 @@ import cn.campora.app.school.*
                                 if(key!=activeTab) switchTab(key)
                                 else if(key=="schedule") {
                                     scheduleNav.reset("schedule")
-                                    dailyPager.requestScrollToPage(0)
+                                    dailyNavigation.returnToFirst()
                                 } else {
                                     nav.reset(key)
                                 }
@@ -872,6 +878,11 @@ import cn.campora.app.school.*
                     onGo=goLatest
                 )
             }
+        }
+        // Cover the shared header and translated page throughout exit.
+        BackHandler(enabled = overlayExiting) { }
+        if (overlayExiting) {
+            Box(Modifier.fillMaxSize().blockChromeTouches().clearAndSetSemantics { })
         }
         val toastSafeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
