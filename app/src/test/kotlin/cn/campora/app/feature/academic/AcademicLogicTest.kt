@@ -1,6 +1,8 @@
 package cn.campora.app.feature.academic
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,5 +43,19 @@ class AcademicLogicTest {
         assertTrue(AcademicLogic.assignmentMatches("1", "done"))
         assertFalse(AcademicLogic.assignmentMatches("unknown", "done"))
         assertTrue(AcademicLogic.assignmentMatches("unknown", "all"))
+    }
+
+    @Test fun assignmentSortingUsesCalendarDayDistance() {
+        val now = LocalDateTime.of(2026, 12, 22, 23, 0)
+        val rows = listOf(
+            JSONObject().put("title", "tomorrow-morning").put("status", "99").put("due", "2026-12-23 08:00"),
+            JSONObject().put("title", "today-morning").put("status", "99").put("due", "2026-12-22 08:00"),
+            JSONObject().put("title", "done-today").put("status", "0").put("due", "2026-12-22 09:00"),
+            JSONObject().put("title", "two-days-later").put("status", "99").put("due", "2026-12-24 10:00")
+        )
+        assertEquals(
+            listOf("today-morning", "tomorrow-morning", "two-days-later", "done-today"),
+            AcademicAssignmentsLogic.filterRows(rows, "all", "", now).map { it.getString("title") }
+        )
     }
 }

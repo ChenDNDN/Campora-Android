@@ -444,6 +444,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     } else if(!verifiedForSchool || schoolLoginSucceeded) {
                         SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,challengePending,verificationMethod,loginDraft,hideHeader=sharedSchoolHeader)
                     } else {
+                        val business by vm.businessContext.collectAsStateWithLifecycle()
                         SchoolIdentityPage(
                             school=selectedSchool,identity=identity,sessionState=schoolSessionState,
                             diagnostics=vm.schools.teachingDiagnostics(),
@@ -451,6 +452,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             hideHeader=sharedSchoolHeader,
                             hasSsoCookies=schoolSsoCookies.isNotEmpty(),
                             savedPassword=schoolSavedPassword,
+                            assignmentState=business.assignmentState,
                             onSavePassword={vm.schools.saveSchoolAuthPassword(it)},
                             onForgetPassword={vm.schools.forgetSchoolAuthPassword()},
                             onForget={vm.schools.forgetSchoolIdentity()}

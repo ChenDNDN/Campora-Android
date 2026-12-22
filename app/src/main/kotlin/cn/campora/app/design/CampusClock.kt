@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -37,37 +38,11 @@ internal object CampusClock {
     }
 }
 
-/** Lifecycle-aware current [LocalDate] that updates immediately on resume and rolls over at midnight. */
-@Composable internal fun rememberCampusToday(): State<LocalDate> {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    var resumeTick by remember { mutableStateOf(0) }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> { resumed = true; resumeTick++ }
-                Lifecycle.Event.ON_PAUSE -> resumed = false
-                else -> Unit
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    return produceState(initialValue = CampusClock.today(), resumed, resumeTick) {
-        val current = CampusClock.now()
-        value = current.toLocalDate()
-        while (resumed) {
-            delay(CampusClock.millisUntilNextMidnight(CampusClock.now()))
-            value = CampusClock.today()
-        }
-    }
-}
-
 /** Lifecycle-aware [ZonedDateTime] aligned to minute boundaries (or custom interval). Pauses when backgrounded. */
 @Composable internal fun rememberCampusMinuteClock(): State<ZonedDateTime> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    var resumeTick by remember { mutableStateOf(0) }
+    var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {

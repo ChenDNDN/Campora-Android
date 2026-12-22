@@ -161,7 +161,7 @@ internal class SchoolLoginDraft {
                             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                         verticalAlignment=Alignment.CenterVertically
                     ) {
-                        Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                        Text("保存统一身份认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
                         CampusToggle(rememberPassword)
                     }
                     CampusHintNote(

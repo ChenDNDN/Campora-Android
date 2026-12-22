@@ -93,10 +93,7 @@ import cn.campora.app.school.*
         }
     }
     val reference=remember(business.ready,business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
-    LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {
-        if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null)
-            vm.schools.academicFor(business.school.id)?.ensureCampus(campus)
-    }
+        // Rooms refresh only when entering the rooms page, not on cold start.
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
@@ -137,7 +134,7 @@ import cn.campora.app.school.*
     var drawerProgress by remember { mutableFloatStateOf(if(drawerOpen) 1f else 0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsTarget by rememberSaveable { mutableStateOf("") }
-    var settingsStack by rememberSaveable { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(settingsTarget))) }
+    var settingsStack by rememberSaveable { mutableStateOf(PersonalManagementNavigation.initialStack(settingsTarget).toList()) }
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     var downloadsOpen by rememberSaveable { mutableStateOf(false) }
     var aiOpen by rememberSaveable { mutableStateOf(false) }
@@ -164,6 +161,20 @@ import cn.campora.app.school.*
     }
     val toast = remember { CampusToastController() }
     val currentToast by toast.current.collectAsStateWithLifecycle()
+    val activePageKey = when {
+        aiOpen -> "ai"
+        downloadsOpen -> "downloads"
+        scannerOpen -> "scanner"
+        settingsOpen -> "settings:${settingsStack.lastOrNull().orEmpty()}"
+        else -> "tab:$activeTab:$route"
+    }
+    SideEffect { toast.currentPageKey = activePageKey }
+    LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,activePageKey) {
+        if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null &&
+            !settingsOpen && !scannerOpen && !downloadsOpen && !aiOpen && route == "rooms") {
+            vm.schools.academicFor(business.school.id)?.ensureCampus(campus)
+        }
+    }
     var confirmClearDownloads by remember { mutableStateOf(false) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { toast.show("无法打开外部链接", isError = true) } }
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
@@ -210,7 +221,7 @@ import cn.campora.app.school.*
             }
             settleDrawer(false)
             settingsTarget=managementSection
-            settingsStack=ArrayList(PersonalManagementNavigation.initialStack(managementSection))
+            settingsStack=PersonalManagementNavigation.initialStack(managementSection).toList()
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -686,7 +697,7 @@ import cn.campora.app.school.*
                     NativeSettings(mode,campus,appIcon,hapticsEnabled,vm,
                         ::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
-                        sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
+                        sectionStack=settingsStack,onSectionStackChange={settingsStack=it.toList()},motion=motion,
                         onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},
                         onOpenAuthFlow={authOverlayOpen=true},
                         onAccountLoggedOut={activeTab="my";exitSettings()})
@@ -846,7 +857,8 @@ import cn.campora.app.school.*
             CampusFloatingToastBar(
                 event = currentToast,
                 bottomRestingPadding = toastRestPadding,
-                onDismiss = toast::dismiss
+                onDismiss = toast::dismiss,
+                activePageKey = activePageKey
             )
         }
         if(confirmClearDownloads) {

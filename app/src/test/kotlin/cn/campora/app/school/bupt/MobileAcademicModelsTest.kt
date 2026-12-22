@@ -102,16 +102,15 @@ class MobileAcademicModelsTest {
         assertEquals("2025-2026-2", academicTermLabel("2025-2026-2", "2026-2027-1"))
     }
 
-    @Test fun roomCacheExpiresAfterTenMinutesOrAtBeijingMidnight() {
-        val fetched = java.time.OffsetDateTime.parse("2026-12-21T23:55:00+08:00")
+    @Test fun roomCacheValidSameBeijingDayAndExpiresAtMidnight() {
+        val fetched = java.time.OffsetDateTime.parse("2026-12-21T08:00:00+08:00")
         val room = JSONObject().put("date","2026-12-21").put("fetchedAt",fetched.toString()).put("periods",JSONArray())
         val now = fetched.toInstant().toEpochMilli()
-        assertTrue(recentRoomSnapshot(room,now+299999))
-        assertFalse(recentRoomSnapshot(room,now+300000))
-        assertFalse(recentRoomSnapshot(room,now-1))
-        room.put("fetchedAt",fetched.minusMinutes(10).toString())
-        assertFalse(recentRoomSnapshot(room,now))
-        assertFalse(recentRoomSnapshot(room.put("fetchedAt","invalid"),now))
+        assertTrue(recentRoomSnapshot(room, now + 10 * 60 * 60_000L))
+        val midnight = java.time.OffsetDateTime.parse("2026-12-22T00:00:00+08:00").toInstant().toEpochMilli()
+        assertTrue(recentRoomSnapshot(room, midnight - 1))
+        assertFalse(recentRoomSnapshot(room, midnight))
+        assertFalse(recentRoomSnapshot(JSONObject().put("date","2026-12-21"), now))
     }
 
     @Test fun populatedRoomReportSurvivesTrailingServerErrorOnlyForRooms() {

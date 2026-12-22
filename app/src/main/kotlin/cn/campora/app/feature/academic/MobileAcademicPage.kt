@@ -85,9 +85,9 @@ import cn.campora.app.school.*
             repo.connect(account,entered,campus,rememberPassword)
         }
     }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
         if(school!=null) {
-            SchoolIdentityHeader(school,panel,ink,invisible=hideHeader)
+            SchoolIdentityHeader(school,fill,ink,invisible=hideHeader)
         }
         if(!state.connected || state.account!=account) {
             SchoolCredentialField(password,{password=it},"教务密码",true,ready,fill,outline,ink,muted,connect)
@@ -150,7 +150,8 @@ import cn.campora.app.school.*
             AccountActionButton("断开移动教务",ready,destructive=true) { confirmAction="disconnect" }
         }
         val showStatus = state.account==account && state.status.isNotBlank() && !state.busy &&
-            state.status!="刷新中" && state.status!="连接中" && !state.status.startsWith("已恢复上次同步结果")
+            state.status!="刷新中" && state.status!="连接中" && state.status!="已是最新" &&
+            !state.status.startsWith("已恢复上次同步结果")
         val toast = LocalCampusToast.current
         var lastShownStatus by remember(account) { mutableStateOf("") }
         LaunchedEffect(showStatus, state.status) {

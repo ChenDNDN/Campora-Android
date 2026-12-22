@@ -11,9 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -403,33 +401,22 @@ private fun CampusAuthFlowHost(
                 val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                 val safeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                 val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
-                val scrollState = rememberScrollState()
 
                 Box(Modifier.fillMaxSize().background(bg)) {
                     Box(Modifier.fillMaxSize().blockChromeTouches())
                     Box(
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = safeBottom + 16.dp)
-                    ) {
-                        AuthLegalFooter(muted, open)
-                    }
-                    BoxWithConstraints(
                         Modifier.fillMaxSize()
                             .imePadding()
                             .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
                     ) {
-                        val minContentHeight = (maxHeight - topSpace - safeBottom - 60.dp).coerceAtLeast(0.dp)
                         Column(
                             Modifier.fillMaxSize()
-                                .verticalScroll(scrollState)
                                 .padding(
                                     start = 24.dp,
                                     end = 24.dp,
                                     top = topSpace + 12.dp,
                                     bottom = safeBottom + 60.dp
-                                )
-                                .heightIn(min = minContentHeight),
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -736,6 +723,13 @@ private fun CampusAuthFlowHost(
                                 }
                             }
                         }
+                    }
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = safeBottom + 16.dp)
+                    ) {
+                        AuthLegalFooter(muted, open)
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
                     // Shared floating bottom pill toast: error 4s / non-error 2s, 8dp gap above IME.
