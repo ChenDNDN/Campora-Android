@@ -243,6 +243,10 @@ class BuptUcloudAndSessionTest {
             listOf("d_near", "d_far", "d_none"),
             AcademicAssignmentsLogic.filterRows(doneRows, "done", "", now).map { it.getString("id") }
         )
+        assertEquals(
+            listOf("a2", "a1", "a0", "d_near", "a3", "d_far", "d_none"),
+            AcademicAssignmentsLogic.filterRows(rows + doneRows, "all", "", now).map { it.getString("id") }
+        )
         assertEquals("未提交" to true, AcademicAssignmentsLogic.statusMeta("99"))
         assertEquals("已批改" to false, AcademicAssignmentsLogic.statusMeta("1"))
     }

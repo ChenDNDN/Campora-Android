@@ -150,8 +150,21 @@ import cn.campora.app.school.*
             AccountActionButton("断开移动教务",ready,destructive=true) { confirmAction="disconnect" }
         }
         val showStatus = state.account==account && state.status.isNotBlank() && !state.busy &&
-            state.status!="刷新中" && state.status!="连接中"
-        if(showStatus) Text(state.status,color=muted,fontSize=14.sp)
+            state.status!="刷新中" && state.status!="连接中" && !state.status.startsWith("已恢复上次同步结果")
+        val toast = LocalCampusToast.current
+        var lastShownStatus by remember(account) { mutableStateOf("") }
+        LaunchedEffect(showStatus, state.status) {
+            if (showStatus && state.status != lastShownStatus) {
+                lastShownStatus = state.status
+                val isError = state.status.contains("失败") || state.status.contains("失效") ||
+                    state.status.contains("超时") || state.status.contains("中断") ||
+                    state.status.contains("无法") || state.status.contains("错误")
+                toast?.show(state.status, isError = isError)
+            } else if (!showStatus) {
+                lastShownStatus = ""
+            }
+        }
+        if (showStatus && toast == null) Text(state.status, color = muted, fontSize = 14.sp)
     }
     if(confirmAction.isNotEmpty()) {
         val action=confirmAction
