@@ -44,6 +44,7 @@ import kotlinx.coroutines.delay
  * Welcome (animated hero + bottom sheet: QQ / Email / Skip) ->
  * Email -> Verification Code (new / passwordless) or Password (existing) -> Set Password (optional skip).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CampusAccountOnboardingScreen(
     repo: QqAccountRepository,
@@ -57,39 +58,6 @@ internal fun CampusAccountOnboardingScreen(
     onWelcomeFormProgress: ((Float) -> Unit)? = null,
     onHoldForSuccess: ((Boolean) -> Unit)? = null,
     onSkip: () -> Unit,
-    onAuthenticated: () -> Unit
-) {
-    CampusAuthFlowHost(
-        repo = repo,
-        appIcon = appIcon,
-        startAtWelcome = startAtWelcome,
-        showTopBackButton = showTopBackButton,
-        active = active,
-        onRegisterBackHandler = onRegisterBackHandler,
-        onStepChange = onStepChange,
-        onWelcomeFormProgress = onWelcomeFormProgress,
-        onHoldForSuccess = onHoldForSuccess,
-        open = open,
-        onSkip = onSkip,
-        onAuthenticated = onAuthenticated
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CampusAuthFlowHost(
-    repo: QqAccountRepository,
-    appIcon: AppIconOption,
-    startAtWelcome: Boolean,
-    showTopBackButton: Boolean,
-    active: Boolean = true,
-    onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
-    onStepChange: ((AuthFlowStep) -> Unit)? = null,
-    onWelcomeFormProgress: ((Float) -> Unit)? = null,
-    onHoldForSuccess: ((Boolean) -> Unit)? = null,
-    open: (String) -> Unit,
-    openPrivacy: (() -> Unit)? = null,
-    onSkip: (() -> Unit)?,
     onAuthenticated: () -> Unit
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
@@ -343,7 +311,7 @@ private fun CampusAuthFlowHost(
         keyboard?.hide()
         when (step) {
             AuthFlowStep.WELCOME -> activity?.finish()
-            AuthFlowStep.EMAIL -> if (startAtWelcome) step = AuthFlowStep.WELCOME else onSkip?.invoke()
+            AuthFlowStep.EMAIL -> if (startAtWelcome) step = AuthFlowStep.WELCOME else onSkip()
             AuthFlowStep.VERIFY_CODE -> {
                 code = ""
                 step = verifyReturnStep
@@ -386,7 +354,7 @@ private fun CampusAuthFlowHost(
                     },
                     onSkip = {
                         authAttemptGen++
-                        onSkip?.invoke()
+                        onSkip()
                     }
                 )
             } else {
@@ -403,22 +371,21 @@ private fun CampusAuthFlowHost(
                 val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
 
                 Box(Modifier.fillMaxSize().background(bg)) {
-                    Box(Modifier.fillMaxSize().blockChromeTouches())
-                    Box(
+                    Column(
                         Modifier.fillMaxSize()
                             .imePadding()
                             .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
+                            .padding(
+                                start = 24.dp,
+                                end = 24.dp,
+                                top = topSpace + 12.dp,
+                                bottom = safeBottom + 16.dp
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            Modifier.fillMaxSize()
-                                .padding(
-                                    start = 24.dp,
-                                    end = 24.dp,
-                                    top = topSpace + 12.dp,
-                                    bottom = safeBottom + 60.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Box(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
                         ) {
                             Column(
                                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -493,7 +460,7 @@ private fun CampusAuthFlowHost(
                                             busy = emailBusy,
                                             onClick = ::submitEmailContinue
                                         )
-                                        if (startAtWelcome && onSkip != null) {
+                                        if (startAtWelcome) {
                                             AuthPillButton(
                                                 text = "跳过",
                                                 filled = false,
@@ -558,7 +525,7 @@ private fun CampusAuthFlowHost(
                                             busy = emailBusy,
                                             onClick = ::submitCodeContinue
                                         )
-                                        if (startAtWelcome && onSkip != null) {
+                                        if (startAtWelcome) {
                                             AuthPillButton(
                                                 text = "跳过",
                                                 filled = false,
@@ -723,12 +690,6 @@ private fun CampusAuthFlowHost(
                                 }
                             }
                         }
-                    }
-                    Box(
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = safeBottom + 16.dp)
-                    ) {
                         AuthLegalFooter(muted, open)
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
@@ -777,7 +738,7 @@ private fun CampusAuthFlowHost(
             panel = panel,
             ink = ink,
             muted = muted,
-            onOpenPolicy = { openPrivacy?.invoke() ?: open(QQ_PRIVACY_URL) },
+            onOpenPolicy = { open(QQ_PRIVACY_URL) },
             onDismiss = { showQqConsent = false },
             onConfirm = {
                 showQqConsent = false
