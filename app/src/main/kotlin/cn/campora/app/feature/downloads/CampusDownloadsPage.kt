@@ -6,6 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -75,7 +83,7 @@ import cn.campora.app.school.SchoolConfirmationCard
                     top = topSpace + 8.dp,
                     bottom = safeBottom + 28.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.cardGap)
+                verticalArrangement = Arrangement.Top
             ) {
                 if (items.isEmpty()) {
                     item(key = "downloads-empty") {
@@ -87,22 +95,46 @@ import cn.campora.app.school.SchoolConfirmationCard
                         )
                     }
                 } else {
-                    item(key = "downloads-list") {
-                        CampusListGroup {
-                            items.forEachIndexed { idx, item ->
-                                if (idx > 0) CampusDivider(startIndent = CampusSpacing.listTextStart)
-                                DownloadItemRow(
-                                    item = item,
-                                    onOpen = { repo.openItem(context, item) },
-                                    onShare = { repo.shareItem(context, item) },
-                                    onCancel = { repo.cancel(item.id) },
-                                    onRetry = { repo.retry(item.id) },
-                                    onDelete = { repo.delete(item.id) }
-                                )
-                            }
+                    itemsIndexed(items, key = { _, item -> "download-${item.id}" }) { idx, item ->
+                        val first = idx == 0
+                        val last = idx == items.lastIndex
+                        val radius = CampusShapes.settingsGroupRadius
+                        val top = if (first) radius else 0.dp
+                        val bottom = if (last) radius else 0.dp
+                        val stroke = CampusPalette.cardBorder(dark)
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(top, top, bottom, bottom))
+                                .background(CampusPalette.card(dark))
+                                .drawWithContent {
+                                    drawContent()
+                                    if (stroke.alpha > 0f) {
+                                        // Extend internal corners beyond each row to avoid seams.
+                                        val line = CampusSpacing.dividerThickness.toPx()
+                                        val r = radius.toPx()
+                                        val y = if (first) 0f else -r
+                                        val end = size.height + if (last) 0f else r
+                                        clipRect {
+                                            drawRoundRect(stroke, Offset(line / 2, y + line / 2),
+                                                Size(size.width - line, end - y - line),
+                                                CornerRadius(r - line / 2), style = Stroke(line))
+                                        }
+                                    }
+                                }
+                        ) {
+                            if (idx > 0) CampusDivider(startIndent = CampusSpacing.listTextStart)
+                            DownloadItemRow(
+                                item = item,
+                                onOpen = { repo.openItem(context, item) },
+                                onShare = { repo.shareItem(context, item) },
+                                onCancel = { repo.cancel(item.id) },
+                                onRetry = { repo.retry(item.id) },
+                                onDelete = { repo.delete(item.id) }
+                            )
                         }
                     }
                     item(key = "downloads-hint") {
+                        Spacer(Modifier.height(CampusSpacing.cardGap))
                         CampusHintNote(
                             text = "文件保存在系统「下载 / Campora」目录，退出登录不会自动删除。",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

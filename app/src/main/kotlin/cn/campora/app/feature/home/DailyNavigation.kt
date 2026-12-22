@@ -48,12 +48,26 @@ internal class DailyNavigation(val pager: PagerState, private val scope: Corouti
         fade.snapTo(1f)
     }
 
+    fun returnToFirst() {
+        jump?.cancel()
+        overridePosition = false
+        pager.requestScrollToPage(0)
+        jump = scope.launch { fade.snapTo(1f) }
+    }
+
     fun select(page: Int) {
         val last = (pager.pageCount - 1).coerceAtLeast(0)
         val target = page.coerceIn(0, last)
         val current = pager.currentPage.coerceIn(0, last)
-        if (target == current && abs(pager.currentPageOffsetFraction) < 0.01f) return
         jump?.cancel()
+        if (target == current && abs(pager.currentPageOffsetFraction) < 0.01f) {
+            overridePosition = false
+            if (pager.isScrollInProgress || pager.currentPageOffsetFraction != 0f) {
+                pager.requestScrollToPage(target)
+            }
+            jump = scope.launch { fade.snapTo(1f) }
+            return
+        }
         jump = scope.launch {
             if (abs(target - current) <= 1) {
                 overridePosition = false
