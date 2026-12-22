@@ -173,7 +173,8 @@ import cn.campora.app.school.*
             "daily:${dailyChannels.getOrNull(dailyPager.currentPage)}"
         else -> "tab:$activeTab:$route"
     }
-    val activePageKey = remember(pageName, business.scopeKey) { java.util.UUID.randomUUID().toString() }
+    var backgroundVisit by remember { mutableIntStateOf(0) }
+    val activePageKey = remember(pageName, business.scopeKey, backgroundVisit) { java.util.UUID.randomUUID().toString() }
     SideEffect {
         toast.currentPageKey = activePageKey
         vm.messagePage = activePageKey
@@ -182,6 +183,7 @@ import cn.campora.app.school.*
     DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                backgroundVisit++
                 toast.dismissPage()
                 vm.messagePage = ""
             } else if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
@@ -585,9 +587,7 @@ import cn.campora.app.school.*
                         campusPage(webRoute) {
                             GatedBusiness(business,webRoute,{goLatest(it)}) {
                                 business.provider.pages?.WebPage(
-                                    webRoute, schoolSsoCookies, vm.schools, { url ->
-                                        if (!openInBrowser(context, url)) open(url)
-                                    },
+                                    webRoute, schoolSsoCookies, vm.schools, ::open,
                                     downloadHandler::webDownloadHandler
                                 ) { nav.popBackStack() }
                             }
@@ -875,12 +875,12 @@ import cn.campora.app.school.*
         }
         val toastSafeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val toastRestPadding = toastSafeBottom + if(mainChrome && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) 96.dp else 16.dp
-            CampusFloatingToastBar(
-                event = currentToast,
-                bottomRestingPadding = if (showOnboarding || authOverlayShowing) toastSafeBottom + 56.dp else toastRestPadding,
-                onDismiss = toast::dismiss,
-                activePageKey = activePageKey
-            )
+        CampusFloatingToastBar(
+            event = currentToast,
+            bottomRestingPadding = if (showOnboarding || authOverlayShowing) toastSafeBottom + 56.dp else toastRestPadding,
+            onDismiss = toast::dismiss,
+            activePageKey = activePageKey
+        )
         if(confirmClearDownloads) {
             val dark = LocalCampusDark.current
             SchoolConfirmationCard(

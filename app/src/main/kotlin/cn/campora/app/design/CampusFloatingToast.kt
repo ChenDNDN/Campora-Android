@@ -127,64 +127,66 @@ internal class CampusToastController {
         ) {
             val current = active ?: return@AnimatedVisibility
             androidx.compose.animation.Crossfade(current, animationSpec = tween(120), label = "toast") { item ->
-            val fill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
-            val border = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
-            val ink = CampusPalette.ink(dark)
-            val badgeColor = when {
-                item.isError -> CampusPalette.danger(dark)
-                item.message.startsWith("下载完成") || item.message.contains("成功") -> CampusPalette.success(dark)
-                else -> CampusPalette.link(dark)
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 18.dp, strength = 0.8f) else Modifier)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(fill)
-                    .border(CampusSpacing.dividerThickness, border, RoundedCornerShape(18.dp))
-                    .campusClickable { onDismiss(item.id) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    Modifier.size(16.dp)
-                        .clip(CircleShape)
-                        .background(badgeColor.copy(alpha = 0.14f))
-                        .border(1.dp, badgeColor, CircleShape),
-                    contentAlignment = Alignment.Center
+                val fill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
+                val border = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
+                val ink = CampusPalette.ink(dark)
+                val badgeColor = when {
+                    item.isError -> CampusPalette.danger(dark)
+                    item.message.startsWith("下载完成") || item.message.contains("成功") -> CampusPalette.success(dark)
+                    else -> CampusPalette.link(dark)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 18.dp, strength = 0.8f) else Modifier)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(fill)
+                        .border(CampusSpacing.dividerThickness, border, RoundedCornerShape(18.dp))
+                        .campusClickable { onDismiss(item.id) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Box(
+                        Modifier.size(16.dp)
+                            .clip(CircleShape)
+                            .background(badgeColor.copy(alpha = 0.14f))
+                            .border(1.dp, badgeColor, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "i",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor,
+                            lineHeight = 11.sp
+                        )
+                    }
                     Text(
-                        "i",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        lineHeight = 11.sp
+                        text = item.message,
+                        style = CampusTypography.caption,
+                        color = if (item.isError) badgeColor else ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (!item.actionLabel.isNullOrBlank() && item.onAction != null) {
+                        Text(
+                            text = item.actionLabel,
+                            style = CampusTypography.caption.copy(fontWeight = FontWeight.SemiBold),
+                            color = CampusPalette.link(dark),
+                            modifier = Modifier
+                                .clip(CampusShapes.pill)
+                                .campusClickable(role = Role.Button) {
+                                    if (visible && current.id == item.id) {
+                                        onDismiss(item.id)
+                                        item.onAction.invoke()
+                                    }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
-                Text(
-                    text = item.message,
-                    style = CampusTypography.caption,
-                    color = if (item.isError) badgeColor else ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!item.actionLabel.isNullOrBlank() && item.onAction != null) {
-                    Text(
-                        text = item.actionLabel,
-                        style = CampusTypography.caption.copy(fontWeight = FontWeight.SemiBold),
-                        color = CampusPalette.link(dark),
-                        modifier = Modifier
-                            .clip(CampusShapes.pill)
-                            .campusClickable(role = Role.Button) {
-                                onDismiss(item.id)
-                                item.onAction.invoke()
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
             }
         }
     }

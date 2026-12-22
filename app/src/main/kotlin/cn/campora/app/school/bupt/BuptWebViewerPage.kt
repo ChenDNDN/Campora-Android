@@ -336,7 +336,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                             val target = request?.url?.toString().orEmpty()
                             if (target.isBlank()) return false
                             if (BuptWebSessionBridge.isUcloudUrl(target)) {
-                                onOpenExternal(BuptWebSessionBridge.UCLOUD_HOME_URL)
+                                view?.context?.let { cn.campora.app.navigation.openInBrowser(it, BuptWebSessionBridge.UCLOUD_HOME_URL) }
                                 return true
                             }
                             if (BuptWebSessionBridge.isAllowedUrl(target)) return false
