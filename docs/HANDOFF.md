@@ -1,3 +1,7 @@
+## 1.3.56 / 150 · 教学云网页会话
+
+分支 `fix/teaching-web-session-recovery`，基于 c91390a，提交及 PR 见 [#137](https://github.com/ChenDNDN/Campora-Android/issues/137)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fteaching-web-session-recovery)。待真机验证连续过期、手动验证和权限不足，诊断入口沿用统一身份认证页。
+
 ## 1.3.55 / 149 · 教学云网页登录与作业得分
 
 分支 `fix/ucloud-web-login-and-scores`，基于 a3a2405。提交与 PR 见 [#135](https://github.com/ChenDNDN/Campora-Android/issues/135)，[CI](https://github.com/ChenDNDN/Campora-Android/actions?query=branch%3Afix%2Fucloud-web-login-and-scores)。执行环境不可用，本地未测试。需真机确认学校登录回跳、作业详情和已公布成绩。
