@@ -95,11 +95,19 @@ import cn.campora.app.school.*
     val reference=remember(business.ready,business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
         // Rooms refresh only when entering the rooms page, not on cold start.
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
+    val aiButtonSide by vm.aiButtonSide.collectAsStateWithLifecycle()
+    val homeShortcuts by vm.homeShortcuts.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
     var dailyChannelSheetOpen by rememberSaveable { mutableStateOf(false) }
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
+    val avatarCacheContext = LocalContext.current.applicationContext
+    LaunchedEffect(qqState.ready, qqState.profile == null) {
+        if (qqState.ready && qqState.profile == null) {
+            AvatarLocalCache.clear(avatarCacheContext)
+        }
+    }
     val onboardingSeen by vm.accountOnboardingSeen.collectAsStateWithLifecycle()
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
     var onboardingDismissed by rememberSaveable { mutableStateOf(false) }
@@ -264,6 +272,16 @@ import cn.campora.app.school.*
             }
             else toast.show("当前学校不支持该服务", isError = true)
         } else {
+            val dailyIdx = dailyChannels.indexOfFirst { it.route == key }
+            if (dailyIdx >= 0 && !key.startsWith("school_web/")) {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+                scheduleNav.reset("schedule")
+                activeTab = "schedule"
+                dailyNavigation.select(dailyIdx)
+                settleDrawer(false)
+                return
+            }
             val target=when {
                 key == "notices" && business.identity!=null && "school_web/notices" in business.provider.webRoutes -> "school_web/notices"
                 key.startsWith("school_web/ucloud") && "school_web/ucloud" in business.provider.webRoutes -> key
@@ -568,7 +586,7 @@ import cn.campora.app.school.*
                                             if(!root && tab==activeTab) {
                                                 val detailTitle = when {
                                                     destination == "schedule/detail" -> "课程表"
-                                                    destination == "services/detail" -> "全部服务"
+                                                    destination == "services/detail" -> "校园服务"
                                                     else -> BusinessNavigation.titles[destination].orEmpty()
                                                 }
                                                 if(detailTitle.isNotBlank()) {
@@ -604,6 +622,7 @@ import cn.campora.app.school.*
                             context = business,
                             go = { goLatest(it) },
                             cloudNotices = cloudMeta.visibleNotices,
+                            homeShortcuts = homeShortcuts,
                             onDismissNotice = vm.cloud::dismissNotice,
                             onRefreshNotices = vm.cloud::refreshNoticesIfStale
                         )
@@ -646,8 +665,8 @@ import cn.campora.app.school.*
                         }
                     }
 
-                    campusPage("services") { MorePage(business,{ goLatest(it) }) }
-                    campusPage("services/detail") { MorePage(business,{ goLatest(it) }) }
+                    campusPage("services") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
+                    campusPage("services/detail") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
                     campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) }) }
                     campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},"school_web/notices" in business.provider.webRoutes && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
@@ -684,6 +703,7 @@ import cn.campora.app.school.*
                             CampusBottomNav(
                                 route = activeTab,
                                 style = design,
+                                aiButtonSide = aiButtonSide,
                                 onOpenAi = {
                                     focusManager.clearFocus(force=true)
                                     keyboard?.hide()
@@ -698,25 +718,6 @@ import cn.campora.app.school.*
                                     nav.reset(key)
                                 }
                             }
-                        }
-                        if(design==CampusDesignTheme.CLASSIC && activeTab=="home" && !settingsOpen && !scannerOpen && !authOverlayActive && !showOnboarding) {
-                            val classicBottomPad = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + MainChromeMetrics.classicTabSlotDp.dp + 16.dp
-                            CampusClassicAiFab(
-                                onClick = {
-                                    focusManager.clearFocus(force=true)
-                                    keyboard?.hide()
-                                    aiOpen = true
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = 16.dp, bottom = classicBottomPad)
-                                    .graphicsLayer {
-                                        val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
-                                        val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
-                                        alpha=motion.contentVisibility { it.bottom }*overlayFade
-                                        translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
-                                    }
-                            )
                         }
                     }
                     })
@@ -924,6 +925,8 @@ import cn.campora.app.school.*
                             onboardingBackAction?.invoke()
                         } else if(authOverlayShowing) {
                             authOverlayBackAction?.invoke()
+                        } else if(route.startsWith("school_web/") && nav.previous!=null) {
+                            nav.popBackStack()
                         } else {
                             if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
                             else mainCommitBack?.invoke()

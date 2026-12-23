@@ -20,7 +20,7 @@ internal object BusinessNavigation {
     )
     val entries=groups.flatMap { it.entries }.distinctBy { it.route }
     val destinations=(tabs+groups.map { BusinessDestination(it.route,it.title) }+entries).distinctBy { it.route }
-    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置","schedule/detail" to "课程表","services/detail" to "全部服务" ) + cn.campora.app.school.registry.SchoolRegistry.providers.flatMap { it.webRoutes.entries }.associate { it.key to it.value }
+    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置","schedule/detail" to "课程表","services/detail" to "校园服务" ) + cn.campora.app.school.registry.SchoolRegistry.providers.flatMap { it.webRoutes.entries }.associate { it.key to it.value }
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices")
     fun external(route: String, provider: cn.campora.app.school.api.SchoolProvider): String? = provider.externalLinks[route]
     fun isTab(route:String)=tabs.any { it.route==route }

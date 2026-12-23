@@ -53,13 +53,18 @@ import cn.campora.app.school.*
     }
 
     val avatarSizePx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }.coerceAtLeast(96)
-    val avatarModel = remember(context, profile.avatar, avatarSizePx) {
-        profile.avatar?.takeIf { it.isNotBlank() }?.let { url ->
+    val avatarUrl = profile.avatar?.takeIf { it.isNotBlank() }
+    val localAvatarFile = remember(context, avatarUrl) {
+        AvatarLocalCache.cachedFileFor(context, avatarUrl)
+    }
+    val avatarData: Any? = localAvatarFile ?: avatarUrl
+    val avatarModel = remember(context, avatarData, avatarSizePx) {
+        avatarData?.let { data ->
             ImageRequest.Builder(context)
-                .data(url)
+                .data(data)
                 .size(avatarSizePx, avatarSizePx)
-                .memoryCacheKey("campora-avatar:$url@$avatarSizePx")
-                .diskCachePolicy(CachePolicy.DISABLED)
+                .memoryCacheKey("campora-avatar:${avatarUrl ?: data}@$avatarSizePx")
+                .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .build()
         }
