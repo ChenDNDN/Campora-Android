@@ -297,7 +297,7 @@ private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.g
     val dark=LocalCampusDark.current
     val destructive=confirmInk!=ink
     val confirmFill=if(destructive) CampusDanger else CampusPalette.accent(dark)
-    val confirmText=if(destructive) Color.White else CampusPalette.onAccent(dark)
+    val confirmText=if(destructive) (if(dark) CampusPalette.darkInk else Color.White) else CampusPalette.onAccent(dark)
     Dialog(
         onDismissRequest=onDismiss,
         properties=DialogProperties(usePlatformDefaultWidth=false)

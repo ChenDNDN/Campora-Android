@@ -283,7 +283,7 @@ internal data class TimetableDayDueBadge(
                                             .clip(RoundedCornerShape(50))
                                             .background(pointer)
                                             .padding(horizontal = 5.dp, vertical = 1.dp),
-                                        color = Color.White,
+                                        color = if (dark) CampusPalette.darkInk else Color.White,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 9.sp,
                                         lineHeight = 12.sp,

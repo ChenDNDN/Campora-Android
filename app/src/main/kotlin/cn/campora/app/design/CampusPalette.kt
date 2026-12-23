@@ -30,15 +30,15 @@ internal object CampusPalette {
     val darkControl=Color(0xFF2C2C2E)
     // Whisper-soft classic bottom tab highlight pill on pure #000000
     val darkSelected=Color(0xFF1E1E21)
-    val darkInk=Color(0xFFF5F5F7)
-    val darkMuted=Color(0xFF98989D)
-    val darkInactiveGlyph=Color(0xFFAEAEB2)
+    val darkInk=Color(0xFFE0E0E5)
+    val darkMuted=Color(0xFF909096)
+    val darkInactiveGlyph=Color(0xFFA0A0A6)
     val darkOutline=Color(0xFF2C2C2E)
     val darkOutlineStrong=Color(0xFF48484A)
-    val darkAccent=Color.White
+    val darkAccent=Color(0xFFE0E0E5)
     val darkOnAccent=Color(0xFF000000)
     val darkAccentContainer=Color(0xFF2C2C2E)
-    val darkOnAccentContainer=Color(0xFFF5F5F7)
+    val darkOnAccentContainer=Color(0xFFE0E0E5)
 
     fun background(dark:Boolean)=if(dark) darkBackground else lightBackground
     fun card(dark:Boolean)=if(dark) darkCard else lightCard

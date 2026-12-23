@@ -626,10 +626,13 @@ import cn.campora.app.school.*
                                         vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                         }
                     }
-                    val dynamicWebRoute = route.takeIf { it.startsWith("school_web/ucloud/") && "school_web/ucloud" in business.provider.webRoutes }
-                    val registeredWebRoutes = buildList {
+                    val registeredWebRoutes = buildSet {
                         addAll(business.provider.webRoutes.keys)
-                        if (dynamicWebRoute != null && dynamicWebRoute !in business.provider.webRoutes.keys) add(dynamicWebRoute)
+                        if ("school_web/ucloud" in business.provider.webRoutes) {
+                            controller.routes.filter { it.startsWith("school_web/ucloud/") }.forEach(::add)
+                            motion.from.page.route.takeIf { it.startsWith("school_web/ucloud/") }?.let(::add)
+                            motion.to.page.route.takeIf { it.startsWith("school_web/ucloud/") }?.let(::add)
+                        }
                     }
                     registeredWebRoutes.forEach { webRoute ->
                         campusPage(webRoute) {

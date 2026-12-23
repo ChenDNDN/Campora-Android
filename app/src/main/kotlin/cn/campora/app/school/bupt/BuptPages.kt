@@ -34,7 +34,7 @@ internal object BuptPages : SchoolPages {
                     .let { android.net.Uri.decode(it) }
                 BuptWebViewerPage(
                     title = if (assignmentId.isBlank()) "教学云" else "教学云作业",
-                    initialUrl = BuptWebSessionBridge.assignmentWebUrl(assignmentId),
+                    initialUrl = if (assignmentId.isBlank()) BuptWebSessionBridge.UCLOUD_HOME_URL else BuptWebSessionBridge.assignmentWebUrl(assignmentId),
                     ssoCookies = schoolSsoCookies,
                     onOpenExternal = open,
                     onDownload = webDownloadHandler("教学云"),

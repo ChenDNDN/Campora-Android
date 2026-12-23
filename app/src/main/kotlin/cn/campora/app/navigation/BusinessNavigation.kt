@@ -24,5 +24,5 @@ internal object BusinessNavigation {
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices")
     fun external(route: String, provider: cn.campora.app.school.api.SchoolProvider): String? = provider.externalLinks[route]
     fun isTab(route:String)=tabs.any { it.route==route }
-    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || (route.startsWith("school_web/") && route in titles) || destinations.any { it.route==route && !it.external }
+    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || (route.startsWith("school_web/") && (route in titles || route.startsWith("school_web/ucloud/"))) || destinations.any { it.route==route && !it.external }
 }

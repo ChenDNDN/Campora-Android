@@ -361,8 +361,8 @@ private fun resolvePalette(
 ): WidgetGlancePalette {
     val alpha = opacityPercent.coerceIn(0, 100) / 100f
     val surface = (if (darkSurface) Color(0xFF1C1C1E) else Color.White).copy(alpha = alpha)
-    val ink = if (lightInk) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
-    val muted = if (lightInk) Color(0xFFA8A8B0) else Color(0xFF6E6E73)
+    val ink = if (lightInk) Color(0xFFE0E0E5) else Color(0xFF1C1C1E)
+    val muted = if (lightInk) Color(0xFF909096) else Color(0xFF6E6E73)
     val success = if (lightInk) Color(0xFF52D18A) else Color(0xFF1F8E56)
     val warning = if (lightInk) Color(0xFFFFB340) else Color(0xFFC96A00)
     val warningPill = warning.copy(alpha = if (lightInk) 0.22f else 0.14f)

@@ -291,7 +291,7 @@ import cn.campora.app.motion.*
                         }
                     }
                     if(hasFlash && active && cameraLive) LaunchedEffect(view,torch) { view.setTorch(torch) }
-                    Text("将二维码或条形码放入取景框",color=Color.White,
+                    Text("将二维码或条形码放入取景框",color=CampusPalette.darkInk,
                         modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
                 }
             }
@@ -593,7 +593,7 @@ import cn.campora.app.motion.*
             val dark = LocalCampusDark.current
             val controls = if (cameraVisible) Color(0xFF303030) else CampusPalette.card(dark)
             val border = if (cameraVisible) Color.Transparent else CampusPalette.cardBorder(dark)
-            val ink = if (cameraVisible) Color.White else CampusPalette.ink(dark)
+            val ink = if (cameraVisible) CampusPalette.darkInk else CampusPalette.ink(dark)
             Box(
                 Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -621,7 +621,7 @@ import cn.campora.app.motion.*
                 error?.let {
                     Text(
                         it,
-                        color = if (cameraVisible) Color.White else MaterialTheme.colorScheme.error,
+                        color = if (cameraVisible) CampusPalette.darkInk else MaterialTheme.colorScheme.error,
                         fontSize = 13.5.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -654,7 +654,7 @@ import cn.campora.app.motion.*
                         if (hasFlash) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (torch) Color.White else controls,
+                                color = if (torch) CampusPalette.darkInk else controls,
                                 modifier = Modifier.size(54.dp).campusShadow(CampusElevation.Floating, 27.dp)
                             ) {
                                 IconButton(

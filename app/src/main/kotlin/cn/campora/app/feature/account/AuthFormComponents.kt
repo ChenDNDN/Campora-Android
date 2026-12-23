@@ -163,7 +163,7 @@ internal fun AuthQqBarButton(
             label = "qqAuthButtonState"
         ) { active ->
             if (active) {
-                CampusSpinnerToCheck(outcome = outcome, contentColor = Color.White)
+                CampusSpinnerToCheck(outcome = outcome, contentColor = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White)
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +174,7 @@ internal fun AuthQqBarButton(
                         "使用 QQ 账户继续",
                         fontSize = SchoolAuthButtonTextSize,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White
+                        color = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White
                     )
                 }
             }

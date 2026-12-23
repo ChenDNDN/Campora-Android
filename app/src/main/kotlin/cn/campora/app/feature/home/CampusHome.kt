@@ -280,16 +280,10 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
             }
         }
         if (showDashboard) item(key = "home-feature") {
-            val source = when {
-                context.mobile.busy -> "正在同步..."
-                schedule == null -> null
-                !schedule.optBoolean("mobileLive") -> "上次同步"
-                else -> null
-            }
             val itemMod = Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec)
             if (feature != null) {
                 HomeSurface(itemMod, onClick = { openLesson(feature) }) {
-                    HomeLessonCard(feature, now, source)
+                    HomeLessonCard(feature, now, source = null)
                 }
             } else {
                 val title = when {
@@ -311,7 +305,6 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                         HomeCardTitle("课程表", SettingsGlyphs.clock)
                         Text(title, style = CampusTypography.coreValue)
                         Text(detail, style = CampusTypography.secondaryBody, color = muted)
-                        if (source != null) HomeSource(source)
                     }
                 }
             }

@@ -118,8 +118,8 @@ private data class MapRegion(val bounds:Rect,val image:ImageBitmap)
                     details.forEach { drawImage(it.image,Offset(it.bounds.left.toFloat(),it.bounds.top.toFloat())) }
                 }
             }
-            if(failed) Text("地图加载失败",Modifier.align(Alignment.Center),color=Color.White)
-            else if(overview==null) CircularProgressIndicator(Modifier.align(Alignment.Center),color=Color.White)
+            if(failed) Text("地图加载失败",Modifier.align(Alignment.Center),color=cn.campora.app.design.CampusPalette.darkInk)
+            else if(overview==null) CircularProgressIndicator(Modifier.align(Alignment.Center),color=cn.campora.app.design.CampusPalette.darkInk)
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal=12.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End) {
                 FilledTonalButton(onClick={zoom=1f;pan=Offset.Zero},enabled=zoom>1f) { Text("重置") }
