@@ -218,7 +218,7 @@ internal val CampusDanger = Color(0xFFDF3232)
                         .campusClickable(role = Role.Button, onClick = onConfirm),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White)
                 }
             }
         }
@@ -289,70 +289,6 @@ internal val CampusDanger = Color(0xFFDF3232)
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = CampusPalette.onAccent(dark), strokeWidth = 2.dp)
                     else Text("确认绑定", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
-                }
-            }
-        }
-    }
-}
-
-@Composable internal fun EditNicknameDialog(
-    initial: String,
-    panel: Color,
-    outline: Color,
-    ink: Color,
-    muted: Color,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    val dark = LocalCampusDark.current
-    val fill = if (dark) CampusPalette.darkControl else Color.White
-    var nickname by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf("") }
-
-    fun submit() {
-        val clean = nickname.trim()
-        if (clean.isEmpty() || clean.length > 64) { error = "昵称不能为空且不超过 64 个字符"; return }
-        error = ""
-        onConfirm(clean)
-    }
-
-    Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .campusShadow(CampusElevation.Modal, 28.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(panel)
-                .then(
-                    CampusPalette.cardBorder(dark).let { stroke ->
-                        if (stroke.alpha > 0f) Modifier.border(.5.dp, stroke, RoundedCornerShape(28.dp)) else Modifier
-                    }
-                )
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("修改昵称", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
-            AccountInputField(nickname, { nickname = it; error = "" }, "新昵称", "请输入昵称", !busy, false, KeyboardType.Text, ImeAction.Done, fill, outline, ink, muted) { submit() }
-            if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
-                        .background(CampusPalette.control(dark))
-                        .campusClickable(enabled = !busy, role = Role.Button, onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) { Text("取消", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink) }
-                Box(
-                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
-                        .background(CampusPalette.accent(dark))
-                        .campusClickable(enabled = !busy, role = Role.Button, onClick = ::submit),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = CampusPalette.onAccent(dark), strokeWidth = 2.dp)
-                    else Text("保存", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
                 }
             }
         }
@@ -433,7 +369,7 @@ internal val CampusDanger = Color(0xFFDF3232)
             label,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White
+            color = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White
         )
     }
 }

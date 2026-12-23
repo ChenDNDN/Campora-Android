@@ -1,3 +1,10 @@
+# 1.3.64 / 158（深色白字降亮、教学云路由与资料页精简）
+
+- **深色主题白色文字降亮**：`darkInk` / `darkOnAccentContainer` / `darkAccent` 调整为 `#E0E0E5`，`darkMuted` 调整为 `#909096`，`darkInactiveGlyph` 调整为 `#A0A0A6`，并同步 `theme_colors.xml`、开关底色、课表/扫码/弹窗/灯箱/小组件等深色反白文字与对应单测断言；浅色主题保持不变。
+- **教学云内嵌查看器修复**：`BusinessNavigation.isInternal()` 放行 `school_web/ucloud/*` 修复作业「前往提交」无反应；右上角「教学云」入口改为打开教学云主页 `UCLOUD_HOME_URL`；`registeredWebRoutes` 保留栈内及转场中的动态路由。
+- **首页与个人资料页精简**：首页课程卡片去除「正在同步...」/「上次同步」状态显示；`CampusEditProfilePage` 精简为纯展示页（仅保留头像、昵称与 Campora ID），移除全部编辑交互、裁剪/清除弹窗及 `EditNicknameDialog`，已登录状态下点击「我的」顶部资料卡仍跳转至 `my/profile`。
+- 本地 `:app:compileDebugKotlin` 与 229 项单元测试通过；真机验证 — 未验证。
+
 # 1.3.63 / 157（全面优化、作业排序与教学云内嵌入口）
 
 - **冷启动与页面转场**：合并单一 `startupReady` 首帧门控并改用事件驱动 `invalidate()`（700ms 超时兜底），启用原生 Android 12+ `windowSplashScreenBackground` 并修正浅色主题 `windowLightStatusBar`；使用 `rememberSaveable` 消除冷启动无条件重建全部主标签页，4 个主标签页改为首次访问时懒挂载并附带 200ms 轻量淡入 + 微上移过渡；统一根级有序 `BackHandler` 消除返回盲区与转场连按异常。

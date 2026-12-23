@@ -22,14 +22,14 @@
     <color name="theme_dark_popup">#FF262629</color>
     <color name="theme_dark_control">#FF2C2C2E</color>
     <color name="theme_dark_selected">#FF1E1E21</color>
-    <color name="theme_dark_ink">#FFF5F5F7</color>
-    <color name="theme_dark_muted">#FF98989D</color>
-    <color name="theme_dark_inactive_glyph">#FFAEAEB2</color>
+    <color name="theme_dark_ink">#FFE0E0E5</color>
+    <color name="theme_dark_muted">#FF909096</color>
+    <color name="theme_dark_inactive_glyph">#FFA0A0A6</color>
     <color name="theme_dark_outline">#FF2C2C2E</color>
     <color name="theme_dark_outline_strong">#FF48484A</color>
-    <color name="theme_dark_accent">#FFFFFFFF</color>
+    <color name="theme_dark_accent">#FFE0E0E5</color>
     <color name="theme_dark_on_accent">#FF000000</color>
     <color name="theme_dark_accent_container">#FF2C2C2E</color>
-    <color name="theme_dark_on_accent_container">#FFF5F5F7</color>
+    <color name="theme_dark_on_accent_container">#FFE0E0E5</color>
     <color name="theme_dark_glass_nav_accent">#FF0A84FF</color>
 </resources>

@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     val p by animateFloatAsState(if(checked) 1f else 0f,tween(180),label="switch")
     val offTrack=if(dark) Color(0xFF303030) else Color(0xFFF1F1F1)
-    val onTrack=if(dark) Color.White else Color(0xFF111111)
+    val onTrack=if(dark) CampusPalette.darkInk else Color(0xFF111111)
     val offBorder=if(dark) Color(0xFF626262) else Color(0xFFBDBDBD)
     val thumb=if(dark) Color(0xFF202020) else Color.White
     Canvas(Modifier.size(56.dp,34.dp)) {

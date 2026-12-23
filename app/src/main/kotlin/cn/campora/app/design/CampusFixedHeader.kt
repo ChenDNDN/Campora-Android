@@ -196,7 +196,7 @@ internal object CampusHeaderGeometry {
         s==CampusHeaderScene.Scanner && cameraVisible -> Color.Transparent
         else -> CampusPalette.cardBorder(dark)
     }
-    fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface
+    fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) CampusPalette.darkInk else scheme.onSurface
     val source=motion.from.header
     val destination=motion.to.header
     val authFrac=authOverlayProgress().coerceIn(0f,1f)
