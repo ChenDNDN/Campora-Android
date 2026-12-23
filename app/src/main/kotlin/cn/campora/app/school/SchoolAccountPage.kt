@@ -79,31 +79,61 @@ import cn.campora.app.feature.account.*
         }
 }
 
+private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.graphics.ImageBitmap>(8)
+
 /** Match the vector's 88/96 visible diameter inside the 82dp header.
- * The PNG is an alpha mask; crop only fully transparent outer padding. */
+ * The PNG is an alpha mask; crop only fully transparent outer padding off the main thread. */
 @Composable private fun MaskedIdentityEmblem(resource: Int, tint: Color, description:String?,diameter:androidx.compose.ui.unit.Dp=75.17.dp) {
-    val resources=LocalContext.current.resources
-    val emblem=remember(resources, resource) {
-        val bitmap=BitmapFactory.decodeResource(resources,resource,
-            BitmapFactory.Options().apply { inScaled=false })
-        val pixels=IntArray(bitmap.width*bitmap.height)
-        bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
-        var left=bitmap.width; var right=-1
-        var top=bitmap.height; var bottom=-1
-        for(y in 0 until bitmap.height) for(x in 0 until bitmap.width) {
-            if((pixels[y*bitmap.width+x] ushr 24)>16) {
-                left=minOf(left,x);right=maxOf(right,x)
-                top=minOf(top,y);bottom=maxOf(bottom,y)
+    val context = LocalContext.current.applicationContext
+    val emblem by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = emblemBitmapCache.get(resource),
+        key1 = resource
+    ) {
+        if (value != null) return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            emblemBitmapCache.get(resource)?.let { return@withContext it }
+            val bitmap = BitmapFactory.decodeResource(
+                context.resources,
+                resource,
+                BitmapFactory.Options().apply { inScaled = false }
+            ) ?: return@withContext null
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            var left = bitmap.width; var right = -1
+            var top = bitmap.height; var bottom = -1
+            for (y in 0 until bitmap.height) {
+                val rowOffset = y * bitmap.width
+                for (x in 0 until bitmap.width) {
+                    if ((pixels[rowOffset + x] ushr 24) > 16) {
+                        left = minOf(left, x); right = maxOf(right, x)
+                        top = minOf(top, y); bottom = maxOf(bottom, y)
+                    }
+                }
             }
+            val cropped = if (right >= left && bottom >= top) {
+                Bitmap.createBitmap(bitmap, left, top, right - left + 1, bottom - top + 1).also {
+                    if (it !== bitmap) bitmap.recycle()
+                }
+            } else bitmap
+            cropped.asImageBitmap().also { emblemBitmapCache.put(resource, it) }
         }
-        (if(right>=left && bottom>=top)
-            Bitmap.createBitmap(bitmap,left,top,right-left+1,bottom-top+1) else bitmap).asImageBitmap()
     }
-    Image(emblem,contentDescription=description,
-        colorFilter=ColorFilter.tint(tint),
-        modifier=Modifier.size(diameter).clip(CircleShape).drawBehind {
-            drawCircle(Color.White,radius=size.minDimension*(43.5f/44f)/2f)
-        },contentScale=ContentScale.Fit)
+    Box(
+        modifier = Modifier.size(diameter).clip(CircleShape).drawBehind {
+            drawCircle(Color.White, radius = size.minDimension * (43.5f / 44f) / 2f)
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        emblem?.let {
+            Image(
+                it,
+                contentDescription = description,
+                colorFilter = ColorFilter.tint(tint),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
 }
 
 @Composable internal fun SchoolIdentityPage(

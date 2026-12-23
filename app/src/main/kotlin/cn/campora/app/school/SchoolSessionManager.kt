@@ -49,6 +49,13 @@ internal class SchoolSessionManager(
         services[schoolId]?.academic?.takeIf { selectedSchool.value.id == schoolId }
     internal suspend fun renewPortal(): Boolean =
         !_schoolBusy.value && _schoolSavedPassword.value && currentServices?.renewPortal() == true
+    internal suspend fun renewTeachingCloudForWeb(): Boolean {
+        if (_schoolBusy.value) return false
+        val teaching = currentServices ?: return false
+        val refreshed = teaching.ensureFreshSession(forceRefresh = true, rejectedAccessToken = teaching.currentSession?.access)
+        return refreshed != null || (_schoolSavedPassword.value && teaching.renewPortal())
+    }
+    private val pendingSchoolCallback = MutableStateFlow<Uri?>(null)
 
     private val _challengePending=MutableStateFlow(false)
     internal val challengePending=_challengePending.asStateFlow()
@@ -103,6 +110,10 @@ internal class SchoolSessionManager(
                 // Assignment binding performs lazy renewal, without a second forced login.
             }
             schoolContextReady.value=true
+            pendingSchoolCallback.value?.let { uri ->
+                pendingSchoolCallback.value = null
+                acceptSchoolCallback(uri)
+            }
         }
     }
     internal fun submitSchoolLogin(username:String,password:String,rememberPassword:Boolean=false) {
@@ -384,6 +395,10 @@ internal class SchoolSessionManager(
         }
     }
     internal fun acceptSchoolCallback(uri:Uri) {
+        if (!schoolContextReady.value) {
+            pendingSchoolCallback.value = uri
+            return
+        }
         val teaching = currentServices ?: return
         if(selectedSchool.value.id!=teaching.schoolId || !teaching.matchesCallback(uri) || _schoolBusy.value) return
         val state=uri.getQueryParameters("state").singleOrNull()?:return

@@ -1,6 +1,7 @@
 package cn.campora.app.design
 
-import androidx.compose.material3.MaterialTheme
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -9,6 +10,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,10 +72,26 @@ internal fun DrawScope.drawCampusRings(rings:List<ShadowRing>,origin:Offset,exte
     level:CampusElevation,corner:Dp,strength:Float=1f
 ):Modifier {
     if(level==CampusElevation.Flat || strength<=0f) return this
-    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    val dark=LocalCampusDark.current
     return drawWithCache {
-        val r=corner.toPx()
-        val rings=campusShadowRings(level,dark,strength)
-        onDrawBehind { drawCampusRings(rings,Offset.Zero,size,r) }
+        val r=corner.toPx().coerceAtMost(minOf(size.width,size.height)/2f)
+        val lobes=CampusShadows.lobes(level).map { lobe ->
+            val sigma=(lobe.extent/2.5f).dp.toPx().coerceAtLeast(0.5f)
+            val alpha=(lobe.alpha*strength*(if(dark) .42f else 1f)).coerceIn(0f,1f)
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color=android.graphics.Color.argb((alpha*255f).toInt(),0,0,0)
+                maskFilter=BlurMaskFilter(sigma*1.6f,BlurMaskFilter.Blur.NORMAL)
+            }
+            Triple(paint,lobe.y.dp.toPx(),sigma)
+        }
+        onDrawBehind {
+            if(size.width<=0f || size.height<=0f) return@onDrawBehind
+            drawIntoCanvas { canvas ->
+                val native=canvas.nativeCanvas
+                lobes.forEach { (paint,yOff,_) ->
+                    native.drawRoundRect(0f,yOff,size.width,size.height+yOff,r,r,paint)
+                }
+            }
+        }
     }
 }

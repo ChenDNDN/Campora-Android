@@ -245,7 +245,7 @@ import cn.campora.app.school.*
                             "清除当前头像",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (busy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                            color = if (busy) CampusPalette.danger(dark).copy(alpha = .5f) else CampusPalette.danger(dark)
                         )
                     }
                 }
@@ -259,7 +259,7 @@ import cn.campora.app.school.*
         if (feedback.isNotBlank()) {
             Text(
                 feedback,
-                color = if (localError.isNotBlank()) CampusDanger else muted,
+                color = if (localError.isNotBlank()) CampusPalette.danger(dark) else muted,
                 fontSize = 13.5.sp,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -297,7 +297,7 @@ import cn.campora.app.school.*
             panel = panel,
             ink = ink,
             muted = muted,
-            confirmInk = CampusDanger,
+            confirmInk = CampusPalette.danger(dark),
             onDismiss = { confirmClearAvatar = false },
             onConfirm = {
                 confirmClearAvatar = false

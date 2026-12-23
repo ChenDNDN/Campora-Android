@@ -3,9 +3,6 @@ package cn.campora.app.motion
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import kotlinx.coroutines.flow.collect
 
 internal data class ScrollPosition(val index:Int=0,val offset:Int=0)
@@ -32,12 +29,4 @@ internal val LocalScrollScope=staticCompositionLocalOf { "" }
         onDispose { if(route.isNotEmpty()) memory?.put(route,state.firstVisibleItemIndex,state.firstVisibleItemScrollOffset) }
     }
     return state
-}
-internal fun NavGraphBuilder.campusPage(route:String,content:@Composable (NavBackStackEntry)->Unit) {
-    composable(route) { entry ->
-        val scope=LocalScrollScope.current
-        CompositionLocalProvider(LocalScrollRoute provides (if(scope.isBlank()) route else "$scope/$route")) {
-            LocalPageFrame.current(route) { content(entry) }
-        }
-    }
 }

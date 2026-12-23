@@ -175,7 +175,7 @@ internal object ReminderEngine {
                 else builder.setProgress(100,percent,false)
             }
             if(Build.VERSION.SDK_INT>=36 && opt.live) builder.extras.putBoolean("android.requestPromotedOngoing",true)
-            if(VivoReminder.supported) builder.addExtras(VivoReminder.extras(c,title,detail,phase,clock,
+            if(VivoReminder.supported && opt.live) builder.addExtras(VivoReminder.extras(c,title,detail,phase,clock,
                 ((left+999)/1000).toInt(),tap,if(previous==null) 0 else 1,opt.privateLock))
             runCatching { manager.notify(tag,courseId,builder.build()) }.onFailure {
                 manager.notify(tag,courseId,base(c,opt,tap).setContentTitle(title).setContentText(detail)

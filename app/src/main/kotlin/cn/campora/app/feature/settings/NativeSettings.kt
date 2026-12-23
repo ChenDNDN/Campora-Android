@@ -195,15 +195,20 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
     }
     LaunchedEffect(pendingStack,pendingInfoMenu,imeBottom,imeSource,imeTarget) {
-        if((pendingStack!=null || pendingInfoMenu) && imeBottom==0 && imeTarget==0) {
+        if(pendingStack==null && !pendingInfoMenu) return@LaunchedEffect
+        val ready = imeBottom==0 && imeTarget==0
+        if(!ready) {
+            // Avoid deadlocking navigation if a floating IME or OEM never reports imeBottom == 0.
+            kotlinx.coroutines.delay(450L)
+        } else {
             // Wait through a settled frame so the outgoing page is not resized mid-transition.
             withFrameNanos { }
-            if(searching) finishSearchClose()
-            pendingStack?.let { changeStack(it) }
-            pendingStack=null
-            if(pendingInfoMenu && infoEligible) infoMenu.state.targetState=true
-            pendingInfoMenu=false
         }
+        if(searching) finishSearchClose()
+        pendingStack?.let { changeStack(it) }
+        pendingStack=null
+        if(pendingInfoMenu && infoEligible) infoMenu.state.targetState=true
+        pendingInfoMenu=false
     }
     LaunchedEffect(section) {
         if(section.isNotEmpty() && searching) {

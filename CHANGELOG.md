@@ -1,3 +1,12 @@
+# 1.3.63 / 157（全面优化、作业排序与教学云内嵌入口）
+
+- **冷启动与页面转场**：合并单一 `startupReady` 首帧门控并改用事件驱动 `invalidate()`（700ms 超时兜底），启用原生 Android 12+ `windowSplashScreenBackground` 并修正浅色主题 `windowLightStatusBar`；使用 `rememberSaveable` 消除冷启动无条件重建全部主标签页，4 个主标签页改为首次访问时懒挂载并附带 200ms 轻量淡入 + 微上移过渡；统一根级有序 `BackHandler` 消除返回盲区与转场连按异常。
+- **动效与气泡**：`AuthStepMotionLayers` 统一为单一层循环并改为原子反向中断，`onboardingStep` 改用 `rememberSaveable`；下载与 AI 浮层纳入底层 `fadeDriver`；`CampusFixedHeader` 绑定稳态目标场景避免 1 帧闪烁；`spatialBlur` 忽略顶栏模式下无用的高度变化，`dailyEdgeBlur` 增加 Shader 缓存；气泡监听提升至步骤切换外层并在覆盖旧气泡时补调 `onClosed`。
+- **安全与网络并发**：新增统一 `KeyStoreAesGcmVault` 并为 4 套加密存储补齐密钥失效自愈与一次性失效提示；`CampusRepository` DataStore 增加 `ReplaceFileCorruptionHandler` 与全局 `.catch`；下载客户端改为有界手动重定向（≤5 跳，阻止 HTTPS 降级与跨主机敏感头泄漏）；`TeachingSessionCoordinator` 同步 `rejected` 集合并标记状态字段为 `@Volatile`；冷启动 CAS 回调暂存至学校上下文就绪后再消费。
+- **作业排序与教学云内嵌查看器**：待完成作业继续按自然日距离升序排列，已完成作业改为按截止时间降序排列（最晚在最上，最早在最下）；恢复教学云作业 App 内受控网页查看器入口（支持文件上传、过期后 `clearCloudLogin` 自动重登与顶部栏「浏览器 ↗」兜底），并为 `WebView` 补齐 `onRelease` 释放。
+- **渲染性能、小组件与依赖瘦身**：`MaskedIdentityEmblem` 迁至 `Dispatchers.IO` 并加 `LruCache`；`campusShadow` 改为原生 `BlurMaskFilter` 3 层绘制；深色模式高风险文字统一为 `CampusPalette.danger(dark)`；`NativeSettings` 为 IME 收起等待增加 450ms 超时兜底；小组件接收 `ACTION_TIME_SET` 与精确闹钟权限变更广播，`VivoReminder` 受 `opt.live` 控制；新增 `system_data_extraction_rules.xml`；移除 `retrofit`、`navigation-compose`、`glance-material3`，`glasmio-scaffold` 替换为 `glasmio-ui`，`metrics-performance` 改为 `debugImplementation`。
+- 实际测试与构建状态见下方 CI/本地验证；真机验证 — 未验证。
+
 # 1.3.62 / 156（教学云会话恢复）
 
 - 教学云会话到期或被拒绝后，清理教学云网页的登录数据，使用已保存的学号和密码重新认证。未保存密码时尝试单点登录。新会话通过账号核对与课程接口校验后才保存。

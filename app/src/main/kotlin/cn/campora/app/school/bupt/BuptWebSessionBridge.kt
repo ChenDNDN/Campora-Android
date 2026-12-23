@@ -249,7 +249,8 @@ internal object BuptWebSessionBridge {
                         if (settled) return
                         settled = true
                         completed = cont.isActive
-                        pollRunnable?.let(handler::removeCallbacks)
+                        handler.removeCallbacksAndMessages(null)
+                        pollRunnable = null
                         runCatching {
                             webView?.stopLoading()
                             webView?.destroy()

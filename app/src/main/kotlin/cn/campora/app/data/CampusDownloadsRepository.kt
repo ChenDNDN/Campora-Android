@@ -251,8 +251,8 @@ internal class CampusDownloadsRepository(
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     private val indexFile by lazy {
@@ -460,18 +460,48 @@ internal class CampusDownloadsRepository(
             var call: Call? = null
             var pendingUri: Uri? = null
             try {
-                val reqBuilder = Request.Builder().url(item.url)
-                if (cookie.isNotBlank()) reqBuilder.header("Cookie", cookie)
-                if (item.referer.isNotBlank()) reqBuilder.header("Referer", item.referer)
-                if (item.userAgent.isNotBlank()) reqBuilder.header("User-Agent", item.userAgent)
+                // Bounded manual redirects (max 5): forbid HTTPS->HTTP downgrade and strip Cookie/Referer cross-host.
+                var currentUrl = item.url
+                val initialHost = runCatching { android.net.Uri.parse(item.url).host?.lowercase() }.getOrNull()
+                var response: okhttp3.Response? = null
+                var hops = 0
+                while (true) {
+                    val parsed = runCatching { android.net.Uri.parse(currentUrl) }.getOrNull()
+                        ?: throw IllegalStateException("下载地址无效")
+                    val sameHost = parsed.host?.lowercase() == initialHost
+                    val reqBuilder = Request.Builder().url(currentUrl)
+                    if (sameHost && cookie.isNotBlank()) reqBuilder.header("Cookie", cookie)
+                    if (sameHost && item.referer.isNotBlank()) reqBuilder.header("Referer", item.referer)
+                    if (item.userAgent.isNotBlank()) reqBuilder.header("User-Agent", item.userAgent)
 
-                val request = client.newCall(reqBuilder.build())
-                call = request
-                synchronized(stateLock) {
+                    val request = client.newCall(reqBuilder.build())
+                    call = request
+                    synchronized(stateLock) {
+                        ensureActive()
+                        calls[item.id] = request
+                    }
+                    val resp = request.execute()
                     ensureActive()
-                    calls[item.id] = request
+                    if (resp.isRedirect) {
+                        if (++hops > 5) {
+                            resp.close()
+                            throw IllegalStateException("重定向次数过多")
+                        }
+                        val location = resp.header("Location")?.trim().orEmpty()
+                        val target = resp.request.url.resolve(location)
+                        val prevScheme = resp.request.url.scheme.lowercase()
+                        resp.close()
+                        if (target == null) throw IllegalStateException("重定向地址无效")
+                        if (prevScheme == "https" && target.scheme.lowercase() != "https") {
+                            throw IllegalStateException("已阻止不安全的协议降级重定向")
+                        }
+                        currentUrl = target.toString()
+                        continue
+                    }
+                    response = resp
+                    break
                 }
-                request.execute().use { response ->
+                response.use { response ->
                     ensureActive()
                     if (!response.isSuccessful) {
                         throw IllegalStateException("服务器返回 HTTP ${response.code}")

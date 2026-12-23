@@ -62,7 +62,6 @@ import cn.campora.app.design.CampusHintNote
 import cn.campora.app.design.*
 import cn.campora.app.design.LocalCampusDark
 import cn.campora.app.design.campusClickable
-import cn.campora.app.feature.account.CampusDanger
 import cn.campora.app.feature.home.CampusPillChip
 import cn.campora.app.feature.home.External
 import cn.campora.app.feature.home.LocalSchoolProvider
@@ -238,10 +237,10 @@ import cn.campora.app.motion.CampusMorphPair
                 Box(
                     Modifier.fillMaxWidth()
                         .clip(shape)
-                        .background(CampusDanger.copy(alpha = if (dark) .16f else .10f))
+                        .background(CampusPalette.danger(dark).copy(alpha = if (dark) .16f else .10f))
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Text(roomError, fontSize = 13.sp, lineHeight = 18.sp, color = CampusDanger)
+                    Text(roomError, fontSize = 13.sp, lineHeight = 18.sp, color = CampusPalette.danger(dark))
                 }
             }
         }

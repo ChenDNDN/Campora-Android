@@ -291,7 +291,7 @@ internal object AcademicExamsLogic {
                         }
                         val stripeColor = courseColor(exam.name)
                         val badgeColor = when (exam.phase) {
-                            ExamPhase.TODAY -> CampusDanger
+                            ExamPhase.TODAY -> CampusPalette.danger(dark)
                             ExamPhase.UPCOMING -> if ((exam.daysDelta ?: 99L) <= 3L) warn else success
                             ExamPhase.PAST, ExamPhase.UNDATED -> muted
                         }

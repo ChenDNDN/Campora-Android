@@ -60,6 +60,7 @@ internal class CampusToastController {
             old.isError == isError && old.actionLabel == actionLabel && onAction == null && old.onAction == null) return
         _current.value = CampusToastEvent(seq.getAndIncrement(), message, isError,
             actionLabel, onAction, pageKey, onClosed)
+        old?.onClosed?.invoke()
     }
 
     fun dismiss(id: Long? = null) {

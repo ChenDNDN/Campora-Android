@@ -4,6 +4,7 @@ import cn.campora.app.school.api.SchoolProviders
 
 import android.content.Context
 import androidx.datastore.core.DataMigration
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -36,6 +37,7 @@ internal object GlassSettingsMigration : DataMigration<Preferences> {
 
 private val Context.settings by preferencesDataStore(
     name = "campus_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
     produceMigrations = { listOf(GlassSettingsMigration) }
 )
 
@@ -44,8 +46,11 @@ fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until l
 fun JSONObject.text(key: String): String = optString(key, "").takeUnless { it == "null" }.orEmpty()
 
 class CampusRepository(private val context: Context) {
-    val theme = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
-    internal val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "none") }
+    private val safeSettings = context.settings.data.catch { e ->
+        if (e is java.io.IOException) emit(emptyPreferences()) else throw e
+    }
+    val theme = safeSettings.map { it[stringPreferencesKey("theme")] ?: "system" }
+    internal val school = safeSettings.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "none") }
 
     // Preserve old verified BUPT identities if they predate the explicit school preference.
     // Never overwrite an explicit "none" or any newly selected school.
@@ -62,12 +67,12 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")] = value }
     }
 
-    val campus = context.settings.data.map { settings ->
+    val campus = safeSettings.map { settings ->
         val provider = SchoolProviders.resolve(settings[stringPreferencesKey("school")].orEmpty())
         CampusSchools.selectedCampus(provider.school, settings[stringPreferencesKey(provider.campusKey)].orEmpty())
             .ifBlank { provider.defaultCampus }
     }
-    internal val designTheme = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
+    internal val designTheme = safeSettings.map {
         CampusDesignTheme.fromId(it[stringPreferencesKey("tab_bar_style")] ?: it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")])
     }
 
@@ -79,13 +84,13 @@ class CampusRepository(private val context: Context) {
         }
     }
 
-    val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
+    val haptics = safeSettings.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value: Boolean) {
         context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value }
     }
 
-    val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
-    internal val dailyChannels = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
+    val appIcon = safeSettings.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
+    internal val dailyChannels = safeSettings.map {
         val provider = SchoolProviders.resolve(it[stringPreferencesKey("school")].orEmpty())
         DailyChannelPolicy.forSchool(it[stringPreferencesKey(provider.channelKey)], provider)
     }
@@ -107,10 +112,10 @@ class CampusRepository(private val context: Context) {
         launchPrefs.getBoolean("account_onboarding_seen", false)
 
     internal fun markAccountOnboardingSeenSync() {
-        launchPrefs.edit().putBoolean("account_onboarding_seen", true).commit()
+        launchPrefs.edit().putBoolean("account_onboarding_seen", true).apply()
     }
 
-    internal val accountOnboardingSeen = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
+    internal val accountOnboardingSeen = safeSettings.map {
         val dsSeen = it[booleanPreferencesKey("account_onboarding_seen")] ?: false
         val syncSeen = isOnboardingSeenSync()
         if (dsSeen && !syncSeen) {

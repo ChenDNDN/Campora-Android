@@ -41,8 +41,23 @@ internal fun AcademicDestination(
                 open = open,
                 onSyncAssignments = schools::syncAssignments,
                 onLoadDetail = schools::loadAssignmentDetail,
-                onOpenLearningWeb = assignmentUrl?.let { url -> { browse(url("")) } },
-                onOpenAssignmentWeb = assignmentUrl?.let { url -> { id -> browse(url(id)) } },
+                onOpenLearningWeb = assignmentUrl?.let { url ->
+                    if ("school_web/ucloud" in business.provider.webRoutes) {
+                        { go("school_web/ucloud") }
+                    } else {
+                        { browse(url("")) }
+                    }
+                },
+                onOpenAssignmentWeb = assignmentUrl?.let { url ->
+                    if ("school_web/ucloud" in business.provider.webRoutes) {
+                        { id ->
+                            val encoded = android.net.Uri.encode(id)
+                            go(if (encoded.isBlank()) "school_web/ucloud" else "school_web/ucloud/$encoded")
+                        }
+                    } else {
+                        { id -> browse(url(id)) }
+                    }
+                },
                 onDownloadAttachment = download
             )
         }

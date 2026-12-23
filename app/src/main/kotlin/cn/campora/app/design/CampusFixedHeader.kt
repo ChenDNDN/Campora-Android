@@ -210,7 +210,7 @@ internal object CampusHeaderGeometry {
         CampusPalette.cardBorder(dark),
         authFrac
     )
-    val discElevated=!dark && (!(scene==CampusHeaderScene.Scanner && cameraVisible) || authFrac>0.5f)
+    val discElevated=!dark && (!(destination==CampusHeaderScene.Scanner && cameraVisible) || authFrac>0.5f)
     val ink=androidx.compose.ui.graphics.lerp(
         androidx.compose.ui.graphics.lerp(inkFor(source),inkFor(destination),motion.fraction),
         scheme.onSurface,
@@ -232,12 +232,12 @@ internal object CampusHeaderGeometry {
     }
     // Popup lifetime is bound to a settled screen visit. Close before dispatch,
     // then discard the complete visit state when navigating away.
-    val menuEligible=scene==CampusHeaderScene.Root && !drawerVisible && !motion.busy
+    val menuEligible=destination==CampusHeaderScene.Root && scene==CampusHeaderScene.Root && !drawerVisible && !motion.busy && motion.settled.header==destination
     val quickMenu=remember(menuEligible) { CampusOverflowSelection() }
     val quickReveal=campusOverflowReveal(quickMenu.state)
     if(menuEligible) CampusOverflowSelectionEffect(quickMenu)
     val settingsMenu=settings?.menu
-    val settingsEligible=right==HeaderRight.Info && settingsMenu!=null && !motion.busy
+    val settingsEligible=destination.right==HeaderRight.Info && right==HeaderRight.Info && settingsMenu!=null && !motion.busy && motion.settled.header==destination
     if(settingsEligible && settingsMenu!=null) CampusOverflowSelectionEffect(settingsMenu)
     val downloadsMenu=remember(inDownloadsSlot) { CampusOverflowSelection() }
     if(inDownloadsSlot && downloadsHasItems) CampusOverflowSelectionEffect(downloadsMenu)

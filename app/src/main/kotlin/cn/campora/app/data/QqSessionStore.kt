@@ -256,13 +256,21 @@ internal class QqSessionStore(
     }
 
     private fun saveLocked(session: QqSession): Boolean {
-        return try {
+        val payload = session.json().toByteArray(Charsets.UTF_8)
+        fun attempt(): Boolean {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key())
             cipher.updateAAD(aad)
-            val encrypted = cipher.doFinal(session.json().toByteArray(Charsets.UTF_8))
+            val encrypted = cipher.doFinal(payload)
             check(cipher.iv.size == 12)
-            prefs.edit().putString("session", Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).commit()
+            return prefs.edit().putString("session", Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).commit()
+        }
+        return try {
+            attempt()
+        } catch (e: java.security.GeneralSecurityException) {
+            // Self-heal invalidated Keystore key once so login never gets permanently stuck.
+            runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+            runCatching { attempt() }.getOrDefault(false)
         } catch (_: Exception) {
             false
         }

@@ -26,21 +26,35 @@ internal object AcademicAssignmentsLogic {
         rows.filter { row ->
             AcademicLogic.assignmentMatches(row.text("status"), statusFilter) &&
                 (selectedCourse.isBlank() || row.text("course") == selectedCourse)
-        }.sortedWith(
-            compareBy<JSONObject>(
-                { row ->
-                    if (statusFilter == "all" && !AcademicLogic.assignmentMatches(row.text("status"), "pending")) 1
-                    else 0
-                },
-                { row ->
-                    val due = parseDueDateTime(row.text("due"))
-                    if (due == null) Long.MAX_VALUE
-                    else kotlin.math.abs(ChronoUnit.DAYS.between(now.toLocalDate(), due.toLocalDate()))
-                },
-                { row -> row.text("due").ifBlank { "9999" } },
-                { row -> row.text("title") }
-            )
-        )
+        }.sortedWith { a, b ->
+            val aPending = AcademicLogic.assignmentMatches(a.text("status"), "pending")
+            val bPending = AcademicLogic.assignmentMatches(b.text("status"), "pending")
+            // In "all", pending rows always stay above completed rows.
+            if (statusFilter == "all" && aPending != bPending) {
+                return@sortedWith if (aPending) -1 else 1
+            }
+            val aDue = parseDueDateTime(a.text("due"))
+            val bDue = parseDueDateTime(b.text("due"))
+            val dueCmp = if (aPending && bPending) {
+                // Pending: calendar-day distance from today ascending (closest on top, undated last).
+                val aDist = aDue?.let { kotlin.math.abs(ChronoUnit.DAYS.between(now.toLocalDate(), it.toLocalDate())) } ?: Long.MAX_VALUE
+                val bDist = bDue?.let { kotlin.math.abs(ChronoUnit.DAYS.between(now.toLocalDate(), it.toLocalDate())) } ?: Long.MAX_VALUE
+                aDist.compareTo(bDist)
+            } else {
+                // Completed: natural due-time descending (latest on top, earliest on bottom, undated last).
+                when {
+                    aDue == null && bDue == null -> 0
+                    aDue == null -> 1
+                    bDue == null -> -1
+                    else -> bDue.compareTo(aDue)
+                }
+            }
+            if (dueCmp != 0) dueCmp
+            else {
+                val rawCmp = a.text("due").ifBlank { "9999" }.compareTo(b.text("due").ifBlank { "9999" })
+                if (rawCmp != 0) rawCmp else a.text("title").compareTo(b.text("title"))
+            }
+        }
 
     fun statusMeta(rawStatus: String): Pair<String, Boolean> = when (rawStatus.trim()) {
         "99", "" -> "未提交" to true

@@ -73,7 +73,6 @@ import cn.campora.app.design.SettingsGlyphs
 import cn.campora.app.design.campusClickable
 import cn.campora.app.design.rememberCampusMinuteClock
 import cn.campora.app.design.rememberCampusPressSource
-import cn.campora.app.feature.account.CampusDanger
 import cn.campora.app.feature.home.Page
 import cn.campora.app.motion.CampusAnimatedMorphIcon
 import cn.campora.app.motion.CampusMorphPair
@@ -267,7 +266,7 @@ import cn.campora.app.motion.CampusMorphPair
             item(key = "assignments-status") {
                 val shape = RoundedCornerShape(18.dp)
                 val isError = status.contains("失败") || status.contains("过期") || status.contains("不可用")
-                val tint = if (isError) CampusDanger else muted
+                val tint = if (isError) CampusPalette.danger(dark) else muted
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(shape)
@@ -370,7 +369,7 @@ import cn.campora.app.motion.CampusMorphPair
                         val rawStatus = row.text("status")
                         val (statusLabel, isPending) = AcademicAssignmentsLogic.statusMeta(rawStatus)
                         val badgeColor = when (rawStatus.trim()) {
-                            "99", "", "2" -> CampusDanger
+                            "99", "", "2" -> CampusPalette.danger(dark)
                             "0", "1" -> success
                             else -> muted
                         }

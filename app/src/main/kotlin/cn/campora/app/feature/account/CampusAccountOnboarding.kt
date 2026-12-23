@@ -309,6 +309,7 @@ internal fun CampusAccountOnboardingScreen(
     }
 
     fun handleBack() {
+        if (qqSucceeded || emailSucceeded) return
         authAttemptGen++
         localError = ""
         focus.clearFocus()
@@ -703,19 +704,27 @@ internal fun CampusAccountOnboardingScreen(
                         }
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
-                    val toast = LocalCampusToast.current
-                    LaunchedEffect(active, step, statusMessage, statusIsError) {
-                        if (active && statusMessage.isNotBlank()) {
-                            toast?.show(statusMessage, isError = statusIsError, onClosed = { localError = "" })
-                        }
-                    }
-                    DisposableEffect(step, active) {
-                        val origin = toast?.currentPageKey
-                        onDispose {
-                            if (origin == toast?.currentPageKey) toast?.dismissPage()
-                        }
-                    }
                 }
+            }
+        }
+
+        val hoistedToast = LocalCampusToast.current
+        val toastMessage = localError.ifBlank { state.message }
+        val toastIsError = localError.isNotBlank() || (
+            state.message.isNotBlank() &&
+                !state.message.contains("正在") &&
+                !state.message.contains("成功") &&
+                !state.message.contains("已发送")
+            )
+        LaunchedEffect(active, step, toastMessage, toastIsError) {
+            if (active && step != AuthFlowStep.WELCOME && toastMessage.isNotBlank()) {
+                hoistedToast?.show(toastMessage, isError = toastIsError, onClosed = { localError = "" })
+            }
+        }
+        DisposableEffect(active) {
+            val origin = hoistedToast?.currentPageKey
+            onDispose {
+                if (origin == hoistedToast?.currentPageKey) hoistedToast?.dismissPage()
             }
         }
 

@@ -32,6 +32,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import cn.campora.app.data.KeyStoreAesGcmVault
 import cn.campora.app.school.*
 
 
@@ -149,18 +150,19 @@ internal class TeachingSessionCoordinator(
         }
     }
 
+    private val rejectedLock = Any()
     private val rejected = linkedSetOf<String>()
-    fun isRejected(access: String) = access in rejected
-    private var blocked = false
-    private var retryAt = 0L
-    private var failures = 0
+    fun isRejected(access: String) = synchronized(rejectedLock) { access in rejected }
+    @Volatile private var blocked = false
+    @Volatile private var retryAt = 0L
+    @Volatile private var failures = 0
     fun resetRetry() { retryAt = 0; failures = 0 }
     fun retryDue() = failures > 0 && nowMs() >= retryAt
     fun allowNetworkRetry() { if (failures > 0) retryAt = 0 }
     fun awaitingNetwork() = failures > 0
     fun requiresInteraction() = blocked
 
-    private fun reject(access: String) {
+    private fun reject(access: String) = synchronized(rejectedLock) {
         if (rejected.size >= 8) rejected.remove(rejected.first())
         rejected.add(access)
     }
@@ -327,24 +329,9 @@ private class BuptUcloudEncryptedCache(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : BuptUcloudCacheStore {
-    private val prefs = context.getSharedPreferences("bupt_ucloud_cache_private_v1", Context.MODE_PRIVATE)
+    private val vault = KeyStoreAesGcmVault(context, "bupt_ucloud_cache_private_v1", "campus_bupt_ucloud_cache_v1")
+    private val prefs by lazy { context.getSharedPreferences("bupt_ucloud_cache_private_v1", Context.MODE_PRIVATE) }
     private val mutex = Mutex()
-    private val alias = "campus_bupt_ucloud_cache_v1"
-
-    private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(
-                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build()
-            )
-            generateKey()
-        }
-    }
 
     override suspend fun save(account: String, fetchedAt: String, courses: List<LearningCourse>, assignments: List<LearningAssignment>) =
         withContext(ioDispatcher) {
@@ -354,13 +341,8 @@ private class BuptUcloudEncryptedCache(
                     .put("fetchedAt", fetchedAt)
                     .put("courses", JSONArray().apply { courses.forEach { put(it.toJson()) } })
                     .put("assignments", JSONArray().apply { assignments.forEach { put(it.toSnapshotItem()) } })
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.ENCRYPT_MODE, key())
-                val encrypted = cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
-                prefs.edit()
-                    .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-                    .putString("data", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-                    .commit()
+                vault.writeString("payload", payload.toString())
+                prefs.edit().remove("iv").remove("data").apply()
                 Unit
             }
         }
@@ -368,13 +350,19 @@ private class BuptUcloudEncryptedCache(
     override suspend fun read(expectedAccount: String): Triple<String, List<LearningCourse>, List<LearningAssignment>>? =
         withContext(ioDispatcher) {
             mutex.withLock {
-                val raw = prefs.getString("data", null) ?: return@withLock null
-                val iv = prefs.getString("iv", null) ?: return@withLock null
-                val json = runCatching {
-                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                    cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
-                    JSONObject(String(cipher.doFinal(Base64.decode(raw, Base64.NO_WRAP)), Charsets.UTF_8))
-                }.getOrNull() ?: return@withLock null
+                val rawPayload = vault.readString("payload")
+                val json = if (rawPayload != null) {
+                    runCatching { JSONObject(rawPayload) }.getOrNull()
+                } else {
+                    // One-time read of legacy separate iv/data format.
+                    val legacyRaw = prefs.getString("data", null) ?: return@withLock null
+                    val legacyIv = prefs.getString("iv", null) ?: return@withLock null
+                    vault.decryptOrClear("$legacyIv:$legacyRaw")?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        ?: run {
+                            prefs.edit().remove("iv").remove("data").apply()
+                            return@withLock null
+                        }
+                } ?: return@withLock null
                 if (json.optString("account") != expectedAccount) return@withLock null
                 val fetchedAt = json.optString("fetchedAt").trim()
                 val cArr = json.optJSONArray("courses")
@@ -392,7 +380,7 @@ private class BuptUcloudEncryptedCache(
     override suspend fun clear() {
         withContext(ioDispatcher) {
             mutex.withLock {
-                prefs.edit().clear().commit()
+                vault.clearAll()
                 Unit
             }
         }

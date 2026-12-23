@@ -38,12 +38,9 @@ internal fun AuthStepMotionLayers(
     LaunchedEffect(targetStep) {
         val currentLeg = activeLeg
         if (currentLeg != null && targetStep == currentLeg.first) {
-            // Reversing mid-flight: preserve exact visual position instead of snapping back to 0.
-            val remaining = (1f - progress.value).coerceIn(0f, 1f)
-            activeLeg = currentLeg.second to currentLeg.first
-            progress.snapTo(remaining)
+            // Reversing mid-flight: keep activeLeg unchanged and animate progress back to 0f atomically.
             progress.animateTo(
-                targetValue = 1f,
+                targetValue = 0f,
                 animationSpec = PageMotion.scalar()
             )
             settledStep = targetStep
@@ -84,61 +81,33 @@ internal fun AuthStepMotionLayers(
     SideEffect { onWelcomeFormProgress?.invoke(liveWelcomeFormProgress) }
 
     // Always keep an opaque backdrop behind all auth steps so 50/50 crossfade (including WELCOME <-> EMAIL) never leaks Home.
-    val outerMod = Modifier.fillMaxSize().clipToBounds().background(bg)
-
-    val showWelcomeLayer = settledStep == AuthFlowStep.WELCOME || (moving && (from == AuthFlowStep.WELCOME || to == AuthFlowStep.WELCOME))
-    Box(outerMod) {
-        // Keep WELCOME in one stable Compose group so starting/ending a transition never disposes or resets it.
-        // WELCOME behaves as an A-class root: stationary fade-out/in while form step B slides 5% + fades.
-        if (showWelcomeLayer) {
-            val welcomeAlpha = if (!welcomeTransition) {
-                1f
-            } else if (forward) {
-                PageMotion.outgoingAlpha(p)
-            } else {
-                PageMotion.incomingAlpha(p)
-            }
-            key(AuthFlowStep.WELCOME) {
+    // Unified single layer loop: active steps keep the exact same Compose slot across transition start and end.
+    val layers = remember(settledStep, from, to, moving) {
+        if (!moving || from == to) listOf(settledStep) else listOf(from, to)
+    }
+    Box(Modifier.fillMaxSize().clipToBounds().background(bg)) {
+        layers.forEach { layer ->
+            key(layer) {
+                val isTo = layer == to
+                val isWelcome = layer == AuthFlowStep.WELCOME
+                val upper = if (welcomeTransition) !isWelcome else if (forward) isTo else !isTo
                 Box(
                     Modifier.fillMaxSize()
-                        .zIndex(0f)
-                        .graphicsLayer { alpha = welcomeAlpha }
-                ) {
-                    content(AuthFlowStep.WELCOME)
-                }
-            }
-            if (welcomeTransition) {
-                val otherStep = if (to == AuthFlowStep.WELCOME) from else to
-                val otherAlpha = if (forward) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
-                val otherOffset = if (forward) 1f - p else p
-                key(otherStep) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .zIndex(1f)
-                            .graphicsLayer {
-                                translationX = size.width * PageMotion.distance * otherOffset
-                                alpha = otherAlpha
-                            }
-                            .background(bg)
-                    ) {
-                        content(otherStep)
-                    }
-                }
-            }
-        } else if (!moving || from == to) {
-            key(settledStep) {
-                Box(Modifier.fillMaxSize()) { content(settledStep) }
-            }
-        } else {
-            // Unified CampusMotion (PageMotion) 5% horizontal slide + 50/50 fade-through.
-            listOf(from, to).forEach { layer ->
-                key(layer) {
-                    val isTo = layer == to
-                    val upper = if (forward) isTo else !isTo
-                    Box(
-                        Modifier.fillMaxSize()
-                            .zIndex(if (upper) 1f else 0f)
-                            .graphicsLayer {
+                        .zIndex(if (upper) 1f else 0f)
+                        .graphicsLayer {
+                            if (!moving || from == to) {
+                                translationX = 0f
+                                alpha = 1f
+                            } else if (welcomeTransition) {
+                                if (isWelcome) {
+                                    translationX = 0f
+                                    alpha = if (forward) PageMotion.outgoingAlpha(p) else PageMotion.incomingAlpha(p)
+                                } else {
+                                    val otherOffset = if (forward) 1f - p else p
+                                    translationX = size.width * PageMotion.distance * otherOffset
+                                    alpha = if (forward) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
+                                }
+                            } else {
                                 val offsetFraction = if (upper) {
                                     if (forward) 1f - p else p
                                 } else {
@@ -147,10 +116,10 @@ internal fun AuthStepMotionLayers(
                                 translationX = size.width * PageMotion.distance * offsetFraction
                                 alpha = if (isTo) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
                             }
-                            .background(bg)
-                    ) {
-                        content(layer)
-                    }
+                        }
+                        .background(bg)
+                ) {
+                    content(layer)
                 }
             }
         }

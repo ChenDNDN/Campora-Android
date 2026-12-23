@@ -139,8 +139,9 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         graphicsLayer {
             if(size.width>1f && size.height>1f) {
                 val density=1.dp.toPx()
-                val key=SpatialEffectKey(size.width,size.height,progress,density,top,
-                    topHeight.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
+                val key=SpatialEffectKey(size.width,if(bottomEnabled) size.height else 0f,progress,density,top,
+                    topHeight.toPx(),if(bottomEnabled) bottomHeight.toPx() else 0f,
+                    if(bottomEnabled) bottomSolid.toPx() else 0f,bottomEnabled)
                 if(cache.key!=key) {
                     val r=(if(top) 15.dp else 34.dp).toPx()*progress
                     val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
@@ -362,21 +363,46 @@ half4 main(float2 p) {
     return image.eval(p)*half(0.65*clamp(max(l,r),0.0,1.0));
 }
 """
+private data class DailyEdgeKey(
+    val width: Float,
+    val height: Float,
+    val edge: Float,
+    val leftOffset: Float,
+    val left: Boolean,
+    val right: Boolean,
+    val radius: Float
+)
+private class DailyEdgeCache {
+    var key: DailyEdgeKey? = null
+    var effect: androidx.compose.ui.graphics.RenderEffect? = null
+}
 internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean,leftOffsetPx:Float=0f):Modifier {
     if(Build.VERSION.SDK_INT<33 || (!left && !right)) return this
-    return graphicsLayer {
-        clip=true
-        if(size.width>1f && size.height>1f) renderEffect=runCatching {
-            val mask=RuntimeShader(dailyEdgeMask)
-            mask.setFloatUniform("extent",size.width,size.height)
-            mask.setFloatUniform("edge",26.dp.toPx())
-            mask.setFloatUniform("leftOffset",leftOffsetPx.coerceAtLeast(0f))
-            mask.setFloatUniform("leftEnabled",if(left) 1f else 0f)
-            mask.setFloatUniform("rightEnabled",if(right) 1f else 0f)
-            val radius=3.dp.toPx()
-            val blurred=NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP)
-            val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),blurred)
-            NativeEffect.createBlendModeEffect(NativeEffect.createOffsetEffect(0f,0f),masked,BlendMode.SRC_OVER).asComposeRenderEffect()
-        }.getOrNull()
+    return composed {
+        val cache = remember { DailyEdgeCache() }
+        graphicsLayer {
+            clip=true
+            if(size.width>1f && size.height>1f) {
+                val edge = 26.dp.toPx()
+                val offset = leftOffsetPx.coerceAtLeast(0f)
+                val radius = 3.dp.toPx()
+                val key = DailyEdgeKey(size.width, size.height, edge, offset, left, right, radius)
+                if (cache.key != key) {
+                    cache.effect = runCatching {
+                        val mask=RuntimeShader(dailyEdgeMask)
+                        mask.setFloatUniform("extent",size.width,size.height)
+                        mask.setFloatUniform("edge",edge)
+                        mask.setFloatUniform("leftOffset",offset)
+                        mask.setFloatUniform("leftEnabled",if(left) 1f else 0f)
+                        mask.setFloatUniform("rightEnabled",if(right) 1f else 0f)
+                        val blurred=NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP)
+                        val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),blurred)
+                        NativeEffect.createBlendModeEffect(NativeEffect.createOffsetEffect(0f,0f),masked,BlendMode.SRC_OVER).asComposeRenderEffect()
+                    }.getOrNull()
+                    cache.key = key
+                }
+                renderEffect = cache.effect
+            } else renderEffect = null
+        }
     }
 }
