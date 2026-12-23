@@ -16,7 +16,7 @@
 ## 核心模块与职责
 
 - **应用入口与导航动效**：`MainActivity`、`BusinessNavigation`（四独立返回栈主标签：`主页 / 日常 / 功能 / 我的`）、`CampusMotionController`（Campus Motion 2.1 单控制器镜像转场）、`PushDrawerMotion`（左上角 80% 宽侧推面板）、`PageScrollMemory`。
-- **设计系统与双主题**：`CampusDesignTheme`（Classic 与 Liquid Glass 双主题）、`CampusPalette`（浅色 `#F2F2F7` + 无边框纯白卡；深色 OLED 纯黑 `#000000` + `#1C1C1E` 6% 白高光细边）、`CampusElevation`、`CampusFixedHeader`、`CampusMorph`、`BottomNavigation`、`GlassNavigation`、`BottomBlurPolicy`、`CampusHaptics`。
+- **设计系统与导航**：浅色和深色外观共用设计规范。底部标签栏可选择经典或 Liquid Glass 样式，玻璃效果仅作用于标签栏。详见 [Liquid Glass](LIQUID_GLASS.md)。
 - **设置、法务与系统能力**：`NativeSettings`（独立全屏设置覆盖层、IME 联动搜索与顶部溢出菜单）、`LegalWebPage`（内置法务文档原生 Compose 阅读器）、`AppIcon`（`.LauncherDark` / `.LauncherLight` 桌面图标别名延迟切换）、`CampusScanner`（原生相机 + 相册选图 ZXing 扫码）。
 - **云端账户与多高校业务**：
   - `CamporaCloudApi`：对接 `https://api.campora.cn` 的统一 Campora ID（邮箱/密码 + QQ 登录、资料与头像同步、设备会话管理、版本检查与首页公告）。
