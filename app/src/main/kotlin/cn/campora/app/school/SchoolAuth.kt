@@ -88,13 +88,32 @@ internal class SchoolIdentityStore(context: Context) {
         }
     }
 
+    private fun deleteKeyEntry() {
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+    }
+
+    private fun isKeyInvalidation(error: Throwable): Boolean =
+        error is android.security.keystore.KeyPermanentlyInvalidatedException ||
+            error is java.security.UnrecoverableKeyException ||
+            error is javax.crypto.AEADBadTagException ||
+            error is java.security.GeneralSecurityException
+
     private fun encryptAndStore(valueKey: String, ivKey: String, payload: JSONObject) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
+        val rawBytes = payload.toString().toByteArray(Charsets.UTF_8)
+        val (iv, encrypted) = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            cipher.iv to cipher.doFinal(rawBytes)
+        } catch (e: Throwable) {
+            if (!isKeyInvalidation(e)) throw e
+            deleteKeyEntry()
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            cipher.iv to cipher.doFinal(rawBytes)
+        }
         check(
             prefs.edit()
-                .putString(ivKey, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .putString(ivKey, Base64.encodeToString(iv, Base64.NO_WRAP))
                 .putString(valueKey, Base64.encodeToString(encrypted, Base64.NO_WRAP))
                 .commit()
         )
@@ -103,9 +122,18 @@ internal class SchoolIdentityStore(context: Context) {
     private fun decryptJson(valueKey: String, ivKey: String): JSONObject? {
         val value = prefs.getString(valueKey, null) ?: return null
         val iv = prefs.getString(ivKey, null) ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
-        return JSONObject(String(cipher.doFinal(Base64.decode(value, Base64.NO_WRAP)), Charsets.UTF_8))
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+            JSONObject(String(cipher.doFinal(Base64.decode(value, Base64.NO_WRAP)), Charsets.UTF_8))
+        } catch (e: Throwable) {
+            if (isKeyInvalidation(e)) {
+                deleteKeyEntry()
+                cn.campora.app.data.KeyStoreAesGcmVault.recordVaultClearedNotice()
+            }
+            prefs.edit().remove(valueKey).remove(ivKey).apply()
+            null
+        }
     }
 
     /** A late refresh must never recreate a cleared identity or replace a different account. */
@@ -233,6 +261,7 @@ internal class SchoolIdentityStore(context: Context) {
     fun clear() {
         synchronized(lock) {
             check(prefs.edit().clear().commit())
+            deleteKeyEntry()
         }
     }
 }

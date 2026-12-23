@@ -56,7 +56,11 @@ class CourseWidgetProvider : GlanceAppWidgetReceiver() {
 }
 
 internal fun ownsWidgetBroadcast(action: String?): Boolean = when (action) {
-    courseWidgetTickAction, Intent.ACTION_BOOT_COMPLETED,
-    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED -> true
+    courseWidgetTickAction,
+    Intent.ACTION_BOOT_COMPLETED,
+    Intent.ACTION_TIME_CHANGED,
+    Intent.ACTION_TIMEZONE_CHANGED,
+    Intent.ACTION_MY_PACKAGE_REPLACED,
+    android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> true
     else -> false
 }

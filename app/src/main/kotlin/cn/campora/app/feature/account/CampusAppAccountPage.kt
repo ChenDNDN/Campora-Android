@@ -221,7 +221,7 @@ import cn.campora.app.school.*
                             is CloudSessionsState.SessionExpired -> "会话已失效"
                         },
                         valueColor = when (sessionsState) {
-                            is CloudSessionsState.Failed, is CloudSessionsState.SessionExpired -> CampusDanger
+                            is CloudSessionsState.Failed, is CloudSessionsState.SessionExpired -> CampusPalette.danger(dark)
                             else -> muted
                         },
                         ink = ink,
@@ -267,7 +267,7 @@ import cn.campora.app.school.*
                             "退出登录",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                            color = if (actionBusy) CampusPalette.danger(dark).copy(alpha = .5f) else CampusPalette.danger(dark)
                         )
                     }
                 }
@@ -285,7 +285,7 @@ import cn.campora.app.school.*
                         "注销账户",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                        color = if (actionBusy) CampusPalette.danger(dark).copy(alpha = .5f) else CampusPalette.danger(dark)
                     )
                 }
             }
@@ -386,7 +386,7 @@ import cn.campora.app.school.*
             panel = panel,
             ink = ink,
             muted = muted,
-            confirmInk = CampusDanger,
+            confirmInk = CampusPalette.danger(dark),
             onDismiss = { confirmation = "" },
             onConfirm = {
                 confirmation = ""

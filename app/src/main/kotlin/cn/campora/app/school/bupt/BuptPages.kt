@@ -19,8 +19,32 @@ internal object BuptPages : SchoolPages {
         session: SchoolSessionManager, open: (String) -> Unit,
         webDownloadHandler: (String) -> SchoolDownload, close: () -> Unit
     ) {
-        when (route) {
-            "school_web/notices" -> BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,open,onRenewPortal=session::renewPortal,onDownload=webDownloadHandler("校园通知")) { close() }
+        when {
+            route == "school_web/notices" -> BuptWebViewerPage(
+                title = "北邮校园通知",
+                initialUrl = BuptWebSessionBridge.OFFICIAL_NOTICES_URL,
+                ssoCookies = schoolSsoCookies,
+                onOpenExternal = open,
+                onDownload = webDownloadHandler("校园通知"),
+                onRenewPortal = session::renewPortal,
+                onClose = close
+            )
+            route == "school_web/ucloud" || route.startsWith("school_web/ucloud/") -> {
+                val assignmentId = route.removePrefix("school_web/ucloud").removePrefix("/")
+                    .let { android.net.Uri.decode(it) }
+                BuptWebViewerPage(
+                    title = if (assignmentId.isBlank()) "教学云" else "教学云作业",
+                    initialUrl = BuptWebSessionBridge.assignmentWebUrl(assignmentId),
+                    ssoCookies = schoolSsoCookies,
+                    onOpenExternal = open,
+                    onDownload = webDownloadHandler("教学云"),
+                    onRenewPortal = {
+                        session.renewTeachingCloudForWeb()
+                    },
+                    allowUcloudInApp = true,
+                    onClose = close
+                )
+            }
         }
     }
 }

@@ -44,7 +44,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
-    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
+    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.Eagerly,AppIconOption.DARK)
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
     internal fun setDailyChannels(channels:List<DailyDestination>) = run { repo.setDailyChannels(selectedSchool.value.id, channels) }
     internal val accountOnboardingSeen:StateFlow<Boolean?> = repo.accountOnboardingSeen.stateIn(
@@ -52,6 +52,15 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         SharingStarted.Eagerly,
         if(repo.isOnboardingSeenSync()) true else null
     )
+    internal val startupReady: StateFlow<Boolean> = combine(
+        theme,
+        designTheme,
+        businessContext.map { it.ready }.distinctUntilChanged(),
+        qqAccount.state.map { it.ready }.distinctUntilChanged(),
+        accountOnboardingSeen
+    ) { savedTheme, savedDesign, bizReady, qqReady, seen ->
+        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun markAccountOnboardingSeen() {
         repo.markAccountOnboardingSeenSync()
         run { repo.markAccountOnboardingSeen() }

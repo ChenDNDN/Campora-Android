@@ -26,7 +26,7 @@ import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
-    private var frameMonitor:androidx.metrics.performance.JankStats?=null
+    private var frameMonitor:FrameMonitor?=null
     private fun handleSchoolLink(value:Intent?) {
         value?.data?.let { campusVm.schools.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
@@ -47,48 +47,50 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Local debug-only aggregate; no frame telemetry or user data leaves the device.
         if(BuildConfig.DEBUG) {
-            var frames=0
-            var janky=0
-            var maxUiNanos=0L
-            frameMonitor=androidx.metrics.performance.JankStats.createAndTrack(window) { frame ->
-                frames++
-                if(frame.isJank) janky++
-                maxUiNanos=maxOf(maxUiNanos,frame.frameDurationUiNanos)
-                if(frames==120) {
-                    android.util.Log.d("CampusMotion","frames=$frames janky=$janky maxUiMs="+(maxUiNanos/1_000_000.0))
-                    frames=0;janky=0;maxUiNanos=0L
-                }
-            }
+            frameMonitor=FrameMonitor(window)
         }
         handleSchoolLink(intent)
-        // Hold the first real frame until the saved theme and initial system insets
-        // have both arrived. Do not draw a transient default theme/layout.
+        // Hold the first real frame until theme, design, business context, QQ state,
+        // onboarding flag, and initial insets arrive (bounded by a single 700ms timeout).
         val decor=window.decorView
-        var themeReady=false
-        var localReady=false
+        var gateReady=false
+        var gateReleased=false
         var insetsPass=false
         val started=android.os.SystemClock.uptimeMillis()
-        decor.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener {
+        val preDrawListener=object:ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw():Boolean {
                 val insets=ViewCompat.getRootWindowInsets(decor)
-                val timedOut=android.os.SystemClock.uptimeMillis()-started>1500L
-                if(!themeReady || (insets==null && !timedOut) ||
-                    holdCampusFrame(localReady, android.os.SystemClock.uptimeMillis() - started)) {
-                    decor.postInvalidateOnAnimation()
+                val elapsed=android.os.SystemClock.uptimeMillis()-started
+                val readyNow=gateReady && insets!=null
+                if(holdCampusFrame(readyNow, elapsed)) {
                     return false
                 }
-                if(!insetsPass) {
+                if(!insetsPass && elapsed<700L) {
                     insetsPass=true
                     decor.postInvalidateOnAnimation()
                     return false
                 }
+                gateReleased=true
                 if(decor.viewTreeObserver.isAlive) decor.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
-        })
+        }
+        decor.viewTreeObserver.addOnPreDrawListener(preDrawListener)
+        // Event-driven wakeups: invalidate once when startupReady flips or timeout elapses.
+        lifecycleScope.launch {
+            campusVm.startupReady.collect { ready ->
+                if(ready && !gateReleased) {
+                    gateReady=true
+                    decor.invalidate()
+                }
+            }
+        }
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(720L)
+            if(!gateReleased) decor.invalidate()
+        }
         setContent {
             val vm=campusVm
-            val startupReady by remember(vm) { vm.businessContext.map { it.ready }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = false)
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
             val mode=savedMode
@@ -97,8 +99,6 @@ class MainActivity : ComponentActivity() {
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
                     window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
-                    localReady=startupReady
-                    themeReady=true
                 }
                 LaunchedEffect(mode) {
                     val manager = getSystemService(UiModeManager::class.java)
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        frameMonitor?.isTrackingEnabled=true
+        frameMonitor?.setEnabled(true)
         campusVm.schools.schoolForeground(true)
         campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         campusVm.qqAccount.onActivityResult(requestCode,resultCode,data)
     }
     override fun onPause() {
-        frameMonitor?.isTrackingEnabled=false
+        frameMonitor?.setEnabled(false)
         campusVm.schools.schoolForeground(false)
         super.onPause()
     }
@@ -139,4 +139,4 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal fun holdCampusFrame(ready: Boolean, elapsedMs: Long): Boolean = !ready && elapsedMs < 400L
+internal fun holdCampusFrame(ready: Boolean, elapsedMs: Long): Boolean = !ready && elapsedMs < 700L

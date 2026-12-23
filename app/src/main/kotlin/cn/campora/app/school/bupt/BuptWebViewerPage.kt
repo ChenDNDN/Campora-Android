@@ -64,6 +64,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
     onOpenExternal: (String) -> Unit,
     onDownload: ((url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, cookieHeader: String, referer: String) -> Unit)? = null,
     onRenewPortal: (suspend () -> Boolean)? = null,
+    allowUcloudInApp: Boolean = false,
     onClose: () -> Unit
 ) {
     var renewRequested by remember(initialUrl) { mutableStateOf(false) }
@@ -113,7 +114,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
         val renewed = try { onRenewPortal() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { false }
-        if (renewed && view === webViewRef && isPortalLogin(view.url)) view.loadUrl(initialUrl)
+        if (renewed && view === webViewRef && (isPortalLogin(view.url) || allowUcloudInApp)) view.loadUrl(initialUrl)
     }
 
     DisposableEffect(Unit) {
@@ -335,7 +336,7 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val target = request?.url?.toString().orEmpty()
                             if (target.isBlank()) return false
-                            if (BuptWebSessionBridge.isUcloudUrl(target)) {
+                            if (!allowUcloudInApp && BuptWebSessionBridge.isUcloudUrl(target)) {
                                 view?.context?.let { cn.campora.app.navigation.openInBrowser(it, BuptWebSessionBridge.UCLOUD_HOME_URL) }
                                 return true
                             }
@@ -346,6 +347,13 @@ internal fun isPortalLogin(url: String?): Boolean = runCatching {
                     webViewRef = this
                     loadUrl(initialUrl)
                 }
+            },
+            onRelease = { view ->
+                view.setDownloadListener(null)
+                view.stopLoading()
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                view.destroy()
+                if (webViewRef === view) webViewRef = null
             }
         )
         }

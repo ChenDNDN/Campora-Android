@@ -264,9 +264,11 @@ import cn.campora.app.school.*
             }
             else toast.show("当前学校不支持该服务", isError = true)
         } else {
-            val target=if(key=="notices" && business.identity!=null && "school_web/notices" in business.provider.webRoutes) {
-                "school_web/notices"
-            } else CampusNavigationPolicy.detailRoute(key)
+            val target=when {
+                key == "notices" && business.identity!=null && "school_web/notices" in business.provider.webRoutes -> "school_web/notices"
+                key.startsWith("school_web/ucloud") && "school_web/ucloud" in business.provider.webRoutes -> key
+                else -> CampusNavigationPolicy.detailRoute(key)
+            }
             if(CampusNavigationPolicy.shouldPush(route,target)) {
                 focusManager.clearFocus(force=true)
                 keyboard?.hide()
@@ -307,20 +309,30 @@ import cn.campora.app.school.*
         settleDrawer(false)
         exitSettings()
     }
-    var previousScope by remember { mutableStateOf<Pair<String,String?>?>(null) }
+    var savedScopeSchool by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedScopeStudent by rememberSaveable { mutableStateOf<String?>(null) }
+    var scopeInitialized by remember { mutableStateOf(false) }
+    val previousScope: Pair<String,String?>? = savedScopeSchool?.let { it to savedScopeStudent }
     LaunchedEffect(business.ready,business.scopeKey) {
         if(!business.ready) return@LaunchedEffect
         val next=business.scopeKey
-        val previous=previousScope
-        previousScope=next
-        if(previous==null) {
-            // A new process must never restore a detail stack from a different prior account.
-            resetBusinessStacks()
+        val previous=savedScopeSchool?.let { it to savedScopeStudent }
+        savedScopeSchool=next.first
+        savedScopeStudent=next.second
+        if(!scopeInitialized) {
+            scopeInitialized=true
+            // Only reset on a genuine scope mismatch or non-root restored stack; clean cold starts keep initial trees intact.
+            val hasNonRoot = homeNav.previous!=null || scheduleNav.previous!=null || moreNav.previous!=null || myNav.previous!=null
+            if(previous!=null && CampusNavigationPolicy.requiresReset(previous,next)) {
+                resetBusinessStacks()
+            } else if(previous==null && hasNonRoot) {
+                resetBusinessStacks()
+            }
             if(business.school.id=="none") activeTab="home"
         } else if(previous!=next) {
-            if(CampusNavigationPolicy.requiresReset(previous,next)) resetBusinessStacks()
+            if(previous!=null && CampusNavigationPolicy.requiresReset(previous,next)) resetBusinessStacks()
             else { vm.pageScrollMemory.clear();scopeGeneration++ }
-            if(previous.first!="none" && business.school.id=="none") {
+            if(previous!=null && previous.first!="none" && business.school.id=="none") {
                 activeTab="home"
                 exitSettings()
             }
@@ -342,6 +354,11 @@ import cn.campora.app.school.*
         goLatest(destination)
     }
     val downloadNotice by vm.downloads.notice.collectAsStateWithLifecycle()
+    LaunchedEffect(business.ready, activePageKey) {
+        if (business.ready && KeyStoreAesGcmVault.consumeVaultClearedNotice()) {
+            toast.show("本地登录凭据已失效，请重新登录", isError = true)
+        }
+    }
     LaunchedEffect(message) {
         if (message != null) {
             val (origin, text) = message ?: return@LaunchedEffect
@@ -405,7 +422,9 @@ import cn.campora.app.school.*
         }
         val aiVisible by remember { derivedStateOf { aiAnim.value > 0.001f } }
         val aiActive = aiOpen || aiVisible
-        var onboardingStep by remember { mutableStateOf(AuthFlowStep.WELCOME) }
+        var onboardingStepName by rememberSaveable { mutableStateOf(AuthFlowStep.WELCOME.name) }
+        val onboardingStep = runCatching { AuthFlowStep.valueOf(onboardingStepName) }.getOrDefault(AuthFlowStep.WELCOME)
+        fun setOnboardingStep(next: AuthFlowStep) { onboardingStepName = next.name }
         var onboardingBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
         var onboardingFormProgress by remember { mutableFloatStateOf(0f) }
         var onboardingExitFromWelcome by remember { mutableStateOf(true) }
@@ -430,10 +449,10 @@ import cn.campora.app.school.*
                         PageMotion.scalar()
                     }
                 )
-                onboardingStep = AuthFlowStep.WELCOME
+                setOnboardingStep(AuthFlowStep.WELCOME)
                 onboardingFormProgress = 0f
             } else {
-                onboardingStep = AuthFlowStep.WELCOME
+                setOnboardingStep(AuthFlowStep.WELCOME)
                 onboardingFormProgress = 0f
             }
         }
@@ -491,17 +510,30 @@ import cn.campora.app.school.*
                     val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
                     val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
-                // All tab hosts stay measured. Place the new root in the same frame, without alpha layers.
+                // Lazy-mount main tabs on first visit; newly mounted non-home tabs play a light 200ms fade + 10dp slide-up.
+                val mountedTabs = remember { mutableStateListOf(activeTab) }
+                LaunchedEffect(activeTab) {
+                    if (activeTab !in mountedTabs) mountedTabs.add(activeTab)
+                }
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
+                val visibleTabs=tabs.filter { (tab,_) -> tab in mountedTabs || tab==activeTab }
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding().graphicsLayer {
-                        val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
-                        val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                        val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
+                        val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                         alpha=motion.planeAlpha(CampusPagePlane.Main)*overlayFade
                     }.background(MaterialTheme.colorScheme.background),
                     content={
-                        tabs.forEach { (tab,controller) ->
+                        visibleTabs.forEach { (tab,controller) ->
                             key(tab,scopeGeneration) {
+                                val firstMountAnim = remember(tab) {
+                                    Animatable(if (tab == "home") 1f else 0f)
+                                }
+                                LaunchedEffect(tab) {
+                                    if (firstMountAnim.value < 1f) {
+                                        firstMountAnim.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+                                    }
+                                }
                                 val frame:PageFrame={ destination,body ->
                                     if(destination.startsWith("school_web/")) {
                                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { body() }
@@ -559,6 +591,11 @@ import cn.campora.app.school.*
                                     }
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
+                                    Box(Modifier.fillMaxSize().graphicsLayer {
+                                        val m = firstMountAnim.value.coerceIn(0f, 1f)
+                                        alpha = m
+                                        translationY = (1f - m) * 10.dp.toPx()
+                                    }) {
                                     CampusRouteHost(tab,controller,motion) {
                     campusPage("home") {
                         CampusHome(
@@ -589,9 +626,15 @@ import cn.campora.app.school.*
                                         vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                         }
                     }
-                    business.provider.webRoutes.keys.forEach { webRoute ->
+                    val dynamicWebRoute = route.takeIf { it.startsWith("school_web/ucloud/") && "school_web/ucloud" in business.provider.webRoutes }
+                    val registeredWebRoutes = buildList {
+                        addAll(business.provider.webRoutes.keys)
+                        if (dynamicWebRoute != null && dynamicWebRoute !in business.provider.webRoutes.keys) add(dynamicWebRoute)
+                    }
+                    registeredWebRoutes.forEach { webRoute ->
                         campusPage(webRoute) {
-                            GatedBusiness(business,webRoute,{goLatest(it)}) {
+                            val gateRoute = if (webRoute.startsWith("school_web/ucloud/")) "school_web/ucloud" else webRoute
+                            GatedBusiness(business,gateRoute,{goLatest(it)}) {
                                 business.provider.pages?.WebPage(
                                     webRoute, schoolSsoCookies, vm.schools, ::open,
                                     downloadHandler::webDownloadHandler
@@ -613,13 +656,14 @@ import cn.campora.app.school.*
                         }
                     }
                                     }
+                                    }
                                 }
                             }
                         }
                     }
                 ) { measurables,constraints ->
                     val pages=measurables.map { it.measure(constraints) }
-                    val selected=tabs.indexOfFirst { it.first==activeTab }.coerceAtLeast(0)
+                    val selected=visibleTabs.indexOfFirst { it.first==activeTab }.coerceAtLeast(0)
                     layout(constraints.maxWidth,constraints.maxHeight) {
                         pages[selected].placeRelative(0,0)
                     }
@@ -629,8 +673,8 @@ import cn.campora.app.school.*
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(bottomShowing) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
-                            val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
-                            val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                            val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
+                            val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                             alpha=motion.contentVisibility { it.bottom }*overlayFade
                             translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
@@ -652,7 +696,7 @@ import cn.campora.app.school.*
                                 }
                             }
                         }
-                        if(design==CampusDesignTheme.CLASSIC && activeTab=="home" && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayActive && !showOnboarding) {
+                        if(design==CampusDesignTheme.CLASSIC && activeTab=="home" && !settingsOpen && !scannerOpen && !authOverlayActive && !showOnboarding) {
                             val classicBottomPad = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + MainChromeMetrics.classicTabSlotDp.dp + 16.dp
                             CampusClassicAiFab(
                                 onClick = {
@@ -664,8 +708,8 @@ import cn.campora.app.school.*
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 16.dp, bottom = classicBottomPad)
                                     .graphicsLayer {
-                                        val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
-                                        val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                                        val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
+                                        val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                                         alpha=motion.contentVisibility { it.bottom }*overlayFade
                                         translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                                     }
@@ -712,11 +756,18 @@ import cn.campora.app.school.*
                     else -> CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
                 }
             }
-            BackHandler(enabled=!drawerVisible) { commitBack() }
-            BackHandler(enabled=drawerVisible && !settingsOpen && !scannerOpen) { settleDrawer(false) }
+            // Single ordered BackHandler: eliminates drawerVisible && scannerOpen dead zone and double-Back during transitions.
+            BackHandler(enabled=true) {
+                when {
+                    motion.busy || motion.settled != scene -> Unit
+                    drawerVisible && !scannerOpen && !settingsOpen && !aiOpen && !downloadsOpen -> settleDrawer(false)
+                    else -> commitBack()
+                }
+            }
             if(settingsShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                    val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value)
+                    val overlayFade=if(authOverlayActive || downloadsActive || aiActive) PageMotion.outgoingAlpha(fadeDriver) else 1f
                     alpha=motion.planeAlpha(CampusPagePlane.Settings)*overlayFade
                     translationX=size.width*motion.planeOffset(CampusPagePlane.Settings)
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
@@ -801,7 +852,7 @@ import cn.campora.app.school.*
                     showTopBackButton=false,
                     active=showOnboarding,
                     onRegisterBackHandler={ onboardingBackAction = it },
-                    onStepChange={ onboardingStep = it },
+                    onStepChange={ setOnboardingStep(it) },
                     onWelcomeFormProgress={ onboardingFormProgress = it },
                     onHoldForSuccess={ onboardingQqSuccessHold = it },
                     onSkip={ onboardingDismissed = true; vm.markAccountOnboardingSeen() },

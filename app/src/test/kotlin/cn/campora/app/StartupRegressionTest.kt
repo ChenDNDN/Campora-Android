@@ -20,8 +20,8 @@ class StartupRegressionTest {
     }
 
     @Test fun localWaitIsBounded() {
-        assertTrue(holdCampusFrame(false, 399))
-        assertFalse(holdCampusFrame(false, 400))
+        assertTrue(holdCampusFrame(false, 699))
+        assertFalse(holdCampusFrame(false, 700))
         assertFalse(holdCampusFrame(true, 0))
     }
 
