@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -42,12 +43,13 @@ internal val destinations = listOf(
 @Composable internal fun CampusBottomNav(
     route:String,
     style:CampusDesignTheme,
+    aiButtonSide:String="right",
     onGlassBounds:(Rect)->Unit={},
     onOpenAi:()->Unit={},
     onSelect:(String)->Unit
 ) {
     if(style==CampusDesignTheme.LIQUID_GLASS) {
-        CampusGlasmioBottomBar(route,onGlassBounds,onOpenAi,onSelect)
+        CampusGlasmioBottomBar(route,aiButtonSide,onGlassBounds,onOpenAi,onSelect)
         return
     }
     val selected=route
@@ -68,7 +70,22 @@ internal val destinations = listOf(
             .selectableGroup(),
         verticalAlignment=Alignment.CenterVertically
     ) {
-        destinations.forEach { item ->
+        destinations.forEachIndexed { index, item ->
+            if(index==2) {
+                // Highlighted solid circular AI assistant button centered between Daily and Services.
+                val aiFill=CampusPalette.accent(dark)
+                val aiInk=CampusPalette.onAccent(dark)
+                Box(
+                    Modifier.padding(horizontal=6.dp).size(44.dp)
+                        .clip(CircleShape)
+                        .background(aiFill)
+                        .campusClickable(role=Role.Button,onClick=onOpenAi)
+                        .semantics { contentDescription="AI 助手" },
+                    contentAlignment=Alignment.Center
+                ) {
+                    AiSparkleIcon(color=aiInk,modifier=Modifier.size(22.dp))
+                }
+            }
             val active = selected==item.route
             val interaction=rememberCampusPressSource()
             // Highlight pill reaches full brightness on the exact same frame as the icon color/fill switch.

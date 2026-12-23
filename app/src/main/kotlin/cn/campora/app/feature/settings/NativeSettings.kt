@@ -318,7 +318,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
-            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("个性化")},
+            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置 应用图标 桌面图标 App Icon"){openSection("个性化")},
             SettingEntry("桌面组件",SettingsGlyphs.classroom,keywords="桌面 小组件 Widget 课程动态 倒计时 透明度 预览"){openSection("桌面组件")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -573,7 +573,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     GeneralSettings(hapticsEnabled, dailyChannels.size, vm, panel, outline, ink, muted, ::openSection)
                 }
                 "个性化" -> item(key = "personalization-group") {
-                    AppearanceSettings(mode, design, appIcon, vm, panel, outline, ink, muted, ::openSection)
+                    val aiButtonSide by vm.aiButtonSide.collectAsStateWithLifecycle()
+                    AppearanceSettings(mode, design, aiButtonSide, appIcon, vm, panel, outline, ink, muted, ::openSection)
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
                     if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)

@@ -157,6 +157,7 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlasmioBottomBar(
     route: String,
+    aiButtonSide: String = "right",
     onBounds: (Rect) -> Unit,
     onOpenAi: () -> Unit,
     onSelect: (String) -> Unit
@@ -218,6 +219,20 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
                 backdrop = LocalGlassBackdrop.current,
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
             ) {
+                val aiBtn: @Composable () -> Unit = {
+                    GlasmioIconButton(
+                        onClick = { feedback(); onOpenAi() },
+                        size = NavigationBarSurfaceHeight,
+                        nativeNavigationFlex = true,
+                        modifier = Modifier.semantics { contentDescription = "AI 助手" }
+                    ) {
+                        AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp))
+                    }
+                }
+                if (aiButtonSide == "left") {
+                    aiBtn()
+                    Spacer(Modifier.width(8.dp))
+                }
                 GlasmioIconProvider(resolver = resolver) {
                     GlasmioNavigationBar(
                         items = items,
@@ -231,14 +246,9 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
                             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                GlasmioIconButton(
-                    onClick = { feedback(); onOpenAi() },
-                    size = NavigationBarSurfaceHeight,
-                    nativeNavigationFlex = true,
-                    modifier = Modifier.semantics { contentDescription = "AI 助手" }
-                ) {
-                    AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp))
+                if (aiButtonSide != "left") {
+                    Spacer(Modifier.width(8.dp))
+                    aiBtn()
                 }
             }
         }

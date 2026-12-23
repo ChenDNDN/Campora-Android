@@ -142,6 +142,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     context: CampusBusinessContext,
     go: (String) -> Unit,
     cloudNotices: List<CamporaCloudNotice> = emptyList(),
+    homeShortcuts: List<String> = listOf("grades", "rooms", "map", "bus"),
     onDismissNotice: (String) -> Unit = {},
     onRefreshNotices: () -> Unit = {}
 ) {
@@ -161,6 +162,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
                 context = context,
                 go = go,
                 cloudNotices = cloudNotices,
+                homeShortcuts = homeShortcuts,
                 onDismissNotice = onDismissNotice
             )
         }
@@ -173,6 +175,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
     context: CampusBusinessContext,
     go: (String) -> Unit,
     cloudNotices: List<CamporaCloudNotice>,
+    homeShortcuts: List<String>,
     onDismissNotice: (String) -> Unit
 ) {
     val school = context.school
@@ -349,41 +352,33 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
             Column(Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HomeSection("校园服务", "全部") { go("services") }
                 HomeSurface {
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
-                        val columns = if (maxWidth < 56.dp + with(LocalDensity.current) { CampusTypography.badge.fontSize.toDp() * 16 }) 2 else 4
-                        FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns) {
-                            listOf(
-                                Triple(SettingsGlyphs.identity, "成绩查询", "grades"),
-                                Triple(SettingsGlyphs.classroom, "空教室", "rooms"),
-                                Triple(SettingsGlyphs.map, "校园地图", "map"),
-                                Triple(SettingsGlyphs.bus, "班车", "bus")
-                            ).filter { context.provider.capabilities.containsKey(it.third) }.forEach { (icon, label, route) ->
-                                Column(
-                                    Modifier.weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .campusClickable(role = Role.Button) { go(route) }
-                                        .padding(horizontal = 3.dp, vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    HomeGlyph(icon)
-                                    Text(label, style = CampusTypography.badge, textAlign = TextAlign.Center)
-                                }
-                            }
-                        }
+                    val availableShortcuts: List<cn.campora.app.navigation.BusinessDestination> = remember(context.provider, homeShortcuts) {
+                        val allEntries = cn.campora.app.navigation.BusinessNavigation.entries
+                            .filter { context.provider.capabilities.containsKey(it.route) }
+                            .associateBy { it.route }
+                        homeShortcuts.mapNotNull { allEntries[it] }.take(8)
                     }
-                }
-            }
-        }
-        if (context.provider.capabilities["notices"] == ServiceKind.PUBLIC && reference.optJSONArray("notices").objects().isNotEmpty()) item(key = "home-notices") {
-            Column(Modifier.animateItem(placementSpec = placementSpec), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HomeSection("校园通知", "全部") { go("notices") }
-                HomeSurface(onClick = { go("notices") }) {
-                    Column(Modifier.padding(CampusSpacing.cardInner), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeSource("非实时通知")
-                        reference.optJSONArray("notices").objects().take(2).forEachIndexed { index, notice ->
-                            if (index > 0) CampusDivider(0.dp, 0.dp)
-                            Text(notice.text("title"), style = CampusTypography.secondaryBody.copy(fontWeight = FontWeight.Medium))
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        availableShortcuts.chunked(4).forEach { rowItems ->
+                            Row(Modifier.fillMaxWidth()) {
+                                rowItems.forEach { entry ->
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .campusClickable(role = Role.Button) { go(entry.route) }
+                                            .padding(horizontal = 3.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        HomeGlyph(destinationGlyph(entry.route))
+                                        Text(entry.title, style = CampusTypography.badge, textAlign = TextAlign.Center, maxLines = 1)
+                                    }
+                                }
+                                repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }

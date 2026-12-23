@@ -8,8 +8,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,15 +45,27 @@ import cn.campora.app.school.CampusSchools
     val success = CampusPalette.success(dark)
     val muted = scheme.onSurfaceVariant
 
-    // Decode avatar at exact display pixel size; keep memory cache keyed by URL, no persistent disk cache.
+    // Prefer persisted local avatar file on Frame 0 so cold starts never wait on the network.
     val avatarSizePx = with(density) { 64.dp.roundToPx() }.coerceAtLeast(64)
-    val avatarModel = remember(context, profile?.avatar, avatarSizePx) {
-        profile?.avatar?.takeIf { it.isNotBlank() }?.let { url ->
+    val avatarUrl = profile?.avatar?.takeIf { it.isNotBlank() }
+    var localAvatarFile by remember(context, avatarUrl) {
+        mutableStateOf(cn.campora.app.data.AvatarLocalCache.cachedFileFor(context, avatarUrl))
+    }
+    LaunchedEffect(context, avatarUrl) {
+        if (avatarUrl != null && !cn.campora.app.data.AvatarLocalCache.isCurrent(context, avatarUrl)) {
+            cn.campora.app.data.AvatarLocalCache.refreshIfNeeded(context, avatarUrl)?.let {
+                localAvatarFile = it
+            }
+        }
+    }
+    val avatarData: Any? = localAvatarFile ?: avatarUrl
+    val avatarModel = remember(context, avatarData, avatarSizePx) {
+        avatarData?.let { data ->
             ImageRequest.Builder(context)
-                .data(url)
+                .data(data)
                 .size(avatarSizePx, avatarSizePx)
-                .memoryCacheKey("campora-avatar:$url@$avatarSizePx")
-                .diskCachePolicy(CachePolicy.DISABLED)
+                .memoryCacheKey("campora-avatar:${avatarUrl ?: data}@$avatarSizePx")
+                .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .build()
         }

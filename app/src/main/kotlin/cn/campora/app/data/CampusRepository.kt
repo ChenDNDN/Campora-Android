@@ -147,5 +147,28 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id }
     }
 
+    val aiButtonSide = safeSettings.map {
+        if (it[stringPreferencesKey("ai_button_side")] == "left") "left" else "right"
+    }
+    suspend fun setAiButtonSide(side: String) {
+        val clean = if (side == "left") "left" else "right"
+        context.settings.edit { it[stringPreferencesKey("ai_button_side")] = clean }
+    }
+
+    val defaultHomeShortcuts = listOf("grades", "rooms", "map", "bus")
+    val homeShortcuts = safeSettings.map { settings ->
+        val schoolId = settings[stringPreferencesKey("school")].orEmpty().ifBlank { "none" }
+        val key = stringPreferencesKey("home_shortcuts_$schoolId")
+        val raw = settings[key]?.trim().orEmpty()
+        if (raw.isBlank()) defaultHomeShortcuts
+        else raw.split(',').map { it.trim() }.filter { it.isNotBlank() }.distinct().take(8)
+            .ifEmpty { defaultHomeShortcuts }
+    }
+    suspend fun setHomeShortcuts(schoolId: String, routes: List<String>) {
+        val clean = routes.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(8)
+        require(clean.size in 4..8) { "首页快捷图标需保留 4 至 8 个" }
+        context.settings.edit { it[stringPreferencesKey("home_shortcuts_${schoolId.ifBlank { "none" }}")] = clean.joinToString(",") }
+    }
+
     suspend fun reference(asset: String): JSONObject = withContext(Dispatchers.IO) { context.assets.open(asset).bufferedReader().use { JSONObject(it.readText()) } }
 }
