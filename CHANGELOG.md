@@ -1,3 +1,9 @@
+# 1.3.60 / 154（仓库迁移）
+
+- 反馈、帮助中心、隐私政策与使用条款中的 GitHub 链接已更新至 `campora-team/campora-android`。
+- 更新克隆命令、标签栏说明、教学云功能说明和真机回归清单。
+- 已静态核对链接和版本号。构建结果见关联 PR 检查，真机验证 — 未验证。
+
 # 1.3.59 / 153（登录排版与页面交互）
 
 - 调整邮箱登录、注册和验证步骤的留白，表单可滚动，底部使用条款与隐私政策不随键盘上移。
@@ -287,7 +293,7 @@
 
 # 1.3.34 / 128 · 自动缓存与学校服务隔离
 
-基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/ChenDNDN/Campora-Android/issues/108)、[PR #109](https://github.com/ChenDNDN/Campora-Android/pull/109) 和 [构建及测试](https://github.com/ChenDNDN/Campora-Android/pull/109/checks)。
+基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/campora-team/campora-android/issues/108)、[PR #109](https://github.com/campora-team/campora-android/pull/109) 和 [构建及测试](https://github.com/campora-team/campora-android/pull/109/checks)。
 
 - 删除手动导入导出、归档浏览、历史天气、失物与二手、任务、资料、预约、收藏字段和课程隐藏规则。旧文件不会并入新缓存，用户自行导出的文件保留。
 - 北邮移动教务恢复同校同学号的加密查询结果，保留教学云同步和独立缓存。退出学校身份、切校或断开教务时清除相应数据。升级后停止旧归档提醒。
@@ -296,7 +302,7 @@
 
 # 1.3.33 / 127 · 多高校隔离
 
-基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/ChenDNDN/Campora-Android/issues/106)、[PR #107](https://github.com/ChenDNDN/Campora-Android/pull/107) 和 [持续集成记录](https://github.com/ChenDNDN/Campora-Android/pull/107/checks)。
+基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/campora-team/campora-android/issues/106)、[PR #107](https://github.com/campora-team/campora-android/pull/107) 和 [持续集成记录](https://github.com/campora-team/campora-android/pull/107/checks)。
 
 - 学校配置、教务模型、认证会话和页面分发分别经 `SchoolRegistry`、`school/api`、`SchoolSessionManager`、`AcademicDestination` 管理。新增学校需显式注册，未接入的服务默认不可用。
 - 旧北邮频道与两校校区偏好沿用原键。实时导出仅使用当前账号数据。需再次导出已导入的文件时，先主动进入离线备份。备份格式仍为 v1，仅支持原有北邮数据源。
@@ -453,7 +459,7 @@
 - 新增 Micro QR、矩形 rMQR、MicroPDF417 与端正单码图的 MaxiCode 识别。相机和相册均在设备上处理，微信小程序菊花码、抖音圆码等专有码暂不支持。
 - 相机启用连续对焦，复用灰度缓冲，轮换快速与增强识别。同帧多码优先显示靠近中心的结果，保留最多 12 个不同内容。
 - 相册支持透明底图片，减少整图旋转和重复解码。保留原有解码器作为回退。
-- 自动检查见 [Actions](https://github.com/ChenDNDN/Campora-Android/actions/workflows/build-apk.yml)。真机识别率、耗时与覆盖安装未验证。
+- 自动检查见 [Actions](https://github.com/campora-team/campora-android/actions/workflows/build-apk.yml)。真机识别率、耗时与覆盖安装未验证。
 
 ---
 
@@ -930,7 +936,7 @@
 
 - 恢复 1.2.29 的 Liquid Glass 玻璃材质、背景采样、选中透镜和交互，保留蓝色选中图文与原有深浅配色。
 - 移除 1.2.30 的光学补丁和构建副本，重新直接构建固定的 Glasmio 0.1.6 子模块。
-- 签名配置与数据格式不变。提交、测试与构建结果见 [#57](https://github.com/ChenDNDN/campora/issues/57)。覆盖安装与视觉对照尚待真机验证。
+- 签名配置与数据格式不变。提交、测试与构建结果见 [#57](https://github.com/campora-team/campora-android/issues/57)。覆盖安装与视觉对照尚待真机验证。
 
 ---
 
@@ -938,14 +944,14 @@
 
 - 底栏显式选择 Clear 材质，关闭主模糊和填充模糊。背景采样改为原分辨率。选中透镜不再额外柔化，保留选中底色、蓝色图文、边缘高光与横拖回弹。
 - 构建时在 Glasmio 0.1.6 的独立副本上应用局部补丁。经典模式和未启用选项的控件不变。
-- 新增光学参数测试。提交与实际构建结果见 [#55](https://github.com/ChenDNDN/campora/issues/55)。iQOO 13 上的视觉、帧时间和覆盖安装待验收。
+- 新增光学参数测试。提交与实际构建结果见 [#55](https://github.com/campora-team/campora-android/issues/55)。iQOO 13 上的视觉、帧时间和覆盖安装待验收。
 
 ---
 
 # 1.2.29 / 86（Liquid Glass Clear）
 
 - 浅色和深色标签栏的扩散量由 0.20 和 0.50 统一调至 Clear（0.00）。保留页面采样、按压和拖动透镜、选中底色与蓝色前景。经典模式不变。
-- 更新扩散量回归测试。提交和构建结果见 [#53](https://github.com/ChenDNDN/campora/issues/53)。真机观感待验证。
+- 更新扩散量回归测试。提交和构建结果见 [#53](https://github.com/campora-team/campora-android/issues/53)。真机观感待验证。
 
 ---
 
@@ -954,7 +960,7 @@
 - 按参考图移除底部渐进模糊和旧系统渐隐遮罩，保留胶囊内部的背景采样、折射和拖动透镜。
 - 两种模式均用蓝色标记选中项。浅色采用更通透的玻璃和黑色未选内容，深色采用深灰玻璃和白色未选内容。滚动不再改变标签配色。
 - 侧边间距由 16dp 调至 12dp。经典标签栏、日常页顶部标签、全局配色和四个入口不变。
-- 更新材质与配色单测。实际提交及构建结果见 [#51](https://github.com/ChenDNDN/campora/issues/51)，真机对照待验收。
+- 更新材质与配色单测。实际提交及构建结果见 [#51](https://github.com/campora-team/campora-android/issues/51)，真机对照待验收。
 
 ---
 
@@ -963,7 +969,7 @@
 - 删除“减少透明度”开关、搜索词及应用状态。首次读取设置时移除旧键，保留标签栏样式和其他偏好。
 - 玻璃、图标与文字共享背景明暗变化。减轻表面填充，滚动到标签栏下方的内容逐渐柔化。横屏与宽屏限制胶囊宽度，避让挖孔。
 - 保留经典标签栏、四个页面栈与全局动画设置。新增迁移与中性颜色测试。
-- [任务 #49](https://github.com/ChenDNDN/campora/issues/49) 跟踪提交及构建结果。iQOO 13 真机效果与覆盖安装待验证。
+- [任务 #49](https://github.com/campora-team/campora-android/issues/49) 跟踪提交及构建结果。iQOO 13 真机效果与覆盖安装待验证。
 
 ---
 
@@ -1006,27 +1012,27 @@
 # 1.2.23 (versionCode 80)
 
 - OriginOS 真机的状态栏和通知中心都显示彩色图标。应用级普通及圆形图标直接使用原始深色矢量，SuperX 根据当前桌面样式使用深浅色原图。桌面别名保留自适应图层，标准小图标保留透明底同路径轮廓。系统应用信息等读取包图标的位置也可能变化。
-- 两份彩色矢量只调整固有尺寸为 48dp，保持 512 × 512 画布、路径和留白。新增资源绑定和固有尺寸断言。提交、CI、真机复测见 [#42](https://github.com/ChenDNDN/campora/issues/42)。
+- 两份彩色矢量只调整固有尺寸为 48dp，保持 512 × 512 画布、路径和留白。新增资源绑定和固有尺寸断言。提交、CI、真机复测见 [#42](https://github.com/campora-team/campora-android/issues/42)。
 
 # 1.2.22 (versionCode 79)
 
 - 按深浅色桌面图标统一标志比例。APK 和圆形入口复用现有桌面图标，通知、菜单、关于页与主题图标共用单色矢量。应用图标资源由 19 个文件精简为 8 个。
-- 已静态核对资源引用。AppIconTest 覆盖图案路径、内缩与入口复用。构建及签名结果见 [#42](https://github.com/ChenDNDN/campora/issues/42)。OriginOS 显示和覆盖安装待真机确认。
+- 已静态核对资源引用。AppIconTest 覆盖图案路径、内缩与入口复用。构建及签名结果见 [#42](https://github.com/campora-team/campora-android/issues/42)。OriginOS 显示和覆盖安装待真机确认。
 
 # 1.2.21 (versionCode 78)
 
 - 通知标题与状态栏的单色标志居中缩至 1.2.20 的 80%。应用级彩色图标另用独立资源，按相同比例缩小标志，系统应用信息等位置也可能使用它。桌面两个别名、设置预览与 SuperX 保持原样。
-- AppIconTest 校验图案路径、留白、填色以及应用级和桌面图标的分离。构建和签名结果见 [#42](https://github.com/ChenDNDN/campora/issues/42)。OriginOS 取图方式、外框和实机显示待确认。
+- AppIconTest 校验图案路径、留白、填色以及应用级和桌面图标的分离。构建和签名结果见 [#42](https://github.com/campora-team/campora-android/issues/42)。OriginOS 取图方式、外框和实机显示待确认。
 
 # 1.2.20 (versionCode 77)
 
 - 通知中心与状态栏使用透明底 Campora 单色标志，复用深浅色品牌图的两条路径，去掉旧学士帽。vivo / iQOO SuperX 在生成课程通知时读取已启用的深浅色桌面图标。升级时刷新仍在通知栏的有效提醒，保留已划掉提醒的去重记录。
-- 新增通知轮廓与深浅色映射测试。构建及签名结果见 [#41](https://github.com/ChenDNDN/campora/issues/41)。iQOO 13 实机效果、原子通知准入与覆盖安装待验证。
+- 新增通知轮廓与深浅色映射测试。构建及签名结果见 [#41](https://github.com/campora-team/campora-android/issues/41)。iQOO 13 实机效果、原子通知准入与覆盖安装待验证。
 
 # 1.2.19 (versionCode 76)
 
 - 深色、浅色桌面图标沿用 Campus Assistant 1.2.15（`2c33ce7`）的 `16.6667%` 四边内缩，复用 Campora 原有矢量预览图。普通与圆形入口共用对应前景。系统主题单色图标恢复原版 mdpi 至 xxxhdpi 五档资源。设置预览、包名与签名配置不变。
-- 已比对 1.2.13 和 1.2.15 的图标引用与前景资源。构建与签名结果见 [#40](https://github.com/ChenDNDN/campora/issues/40)，iQOO 13 桌面显示与覆盖安装待真机验证。
+- 已比对 1.2.13 和 1.2.15 的图标引用与前景资源。构建与签名结果见 [#40](https://github.com/campora-team/campora-android/issues/40)，iQOO 13 桌面显示与覆盖安装待真机验证。
 
 # 1.2.18 (versionCode 75)
 
@@ -1046,69 +1052,69 @@
 
 - 普通页面恢复严格镜像的进退转场：保留 5% 位移、400/1.0 弹簧轨迹与统一 CampusMotionController；进入在 42% 内容交接，退出在 58% 交接，正常完整退出按同一时间曲线反向采样。预测返回与按钮返回使用相同位移和透明度规则，取消或中断仍使用原弹簧续接。
 - 扫一扫恢复 220ms 原地覆盖式淡入淡出，不移动、不缩放、不使用正文依序淡化；过渡期间实际底页保持静止且不透明，底栏与底页同步保留。手势返回沿用相同覆盖曲线。
-- 保留首页、设置右上角卡片先完整收回再导航的机制、固定顶栏及两种主题；新增 101 个进度采样点的双向镜像、扫码底页不透明与零位移回归。签名、应用 ID 不变。CI 与实机验收见 [Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)。
+- 保留首页、设置右上角卡片先完整收回再导航的机制、固定顶栏及两种主题；新增 101 个进度采样点的双向镜像、扫码底页不透明与零位移回归。签名、应用 ID 不变。CI 与实机验收见 [Issue #33](https://github.com/campora-team/campora-android/issues/33)。
 
 # 1.2.14 (versionCode 71)
 
 - Campus Motion 2.1（方案 B）：普通页面位移 5%，全局唯一 CampusMotionController 保留 400/1.0 弹簧；42% 进度交接的 fade-through 令新旧内容透明度互斥，背景及顶部按钮稳定。设置覆盖层和扫码也按共享进度依序淡化，扫码普通进退保留 220ms、无横向位移。真实预测返回为不透明双页，当前页跟手滑离、取消复位，避免透出重叠文字。
 - 首页快捷卡片和设置应用菜单共用 CampusOverflowSelection；选中项目后播放完整收回动画，实际关闭且经过一帧后仅执行一次目标导航或外部链接；返回创建闭合菜单状态，失效访问丢弃待执行动作。首页加减号共用卡片收回进度；普通点外部关闭不触发导航。
-- 新增全进度透明度互斥、不透明预测返回、关闭后单次导航及陈旧动作取消测试。固定包名、签名、两种主题、模糊缓存及独立主标签栈保留。最新 CI、签名及真机结果以 [Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31) 为准。
+- 新增全进度透明度互斥、不透明预测返回、关闭后单次导航及陈旧动作取消测试。固定包名、签名、两种主题、模糊缓存及独立主标签栈保留。最新 CI、签名及真机结果以 [Issue #31](https://github.com/campora-team/campora-android/issues/31) 为准。
 
 # 1.2.13 (versionCode 70)
 
 - Campus Motion 2.0：全局 CampusMotionController 以单个 Animatable 驱动正文双页、固定顶栏形变/透明度、底栏显隐及设置/扫码覆盖层。10% 位移、刚度 400、阻尼 1.0；四个主标签保留独立栈并直接切换，扫码普通进出仍为淡入淡出。
 - 快捷卡片点击扫一扫/设置时立即销毁旧的过渡状态及图标动画，回首页不继续旧收起动画。
 - 缓存空间模糊 RenderEffect；详情、设置层级及扫码使用真实上一目的页的双层预览；手势进度 0–1，松开继承估计速度并提交导航，取消同步复位。加入本地 debug JankStats 与可选 Macrobenchmark/Perfetto 真机测量配置。
-- CI、正式签名与实机动画/性能结果见 [Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)。尚无真机性能数据。
+- CI、正式签名与实机动画/性能结果见 [Issue #29](https://github.com/campora-team/campora-android/issues/29)。尚无真机性能数据。
 
 # 1.2.12 (versionCode 69)
 
 - 顶部左右按钮独立于正文转场，固定屏幕位置；共同槽位图标采用原生连续 Bézier 形变，同图标不变，新增/消失按钮分别淡入/淡出，失效按钮不拦截触控。
 - 覆盖主页、业务详情、设置及其子页、扫码；正文保持 15% 位移与 130/190ms 时序，侧推栏仍按原手势移动。保留 Glasmio 与深浅色配色。
-- 新增槽位映射与几何拓扑回归测试。CI、签名、真机验收见 [Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27)。
+- 新增槽位映射与几何拓扑回归测试。CI、签名、真机验收见 [Issue #27](https://github.com/campora-team/campora-android/issues/27)。
 
 # 1.2.11 (versionCode 68)
 
 - 新增 Campus Morph 原生固定配对形变：侧栏菜单与关闭、快捷加减号、设置搜索关闭、选项展开/折叠。基于同拓扑三次 Bézier 插值及 Compose 弹簧；手势/IME 共用原进度。未引入 Morphicons JS 或修改 Glasmio 底栏透镜。
 
 - 深色 Liquid Glass 底栏透镜 accent 提亮为 #FFFFFF，未选中仍为 #A8A8A8；浅色、经典及日常子标签保持原色。保留透镜采样与动画。
-- 新增配色隔离回归测试。CI、正式签名与真机验收见 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25)。
+- 新增配色隔离回归测试。CI、正式签名与真机验收见 [Issue #25](https://github.com/campora-team/campora-android/issues/25)。
 
 # 1.2.10 (versionCode 67)
 
 - 按所有者批准的方案 A 统一石墨灰深色主题，页面 #181818、卡片 #242424、悬浮控件 #303030、选中 #3A3A3A、浮层 #2C2C2C。
 - 同步设置、首页、课程详情、系统窗口、法律文档及文字与分隔线；深色侧栏遮罩从 20% 降为 12%，保留布局、动效、触控及 Glasmio 采样。
-- 浅色页面配色不变，启动窗口预览背景与浅色页面一致。CI 和真机结果见 [Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23)。
+- 浅色页面配色不变，启动窗口预览背景与浅色页面一致。CI 和真机结果见 [Issue #23](https://github.com/campora-team/campora-android/issues/23)。
 
 # 1.2.9 (versionCode 66)
 
 - 课程表、首页课程和通知共用 30% 窗口高度的底部详情。保留当前页面，按课程颜色标识，展示上课时间、地点、教师、节次、周次与来源。长内容可滚动。
 - 设置中的通知排在权限管理前。「更多」标签及关联标题、备份提示改为「功能」，保持原导航标识。
-- 新增周次压缩、节次和标签回归测试。提交、实际验证、CI 与签名交付记录见 [#21 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/21)。
+- 新增周次压缩、节次和标签回归测试。提交、实际验证、CI 与签名交付记录见 [#21 关联 PR](https://github.com/campora-team/campora-android/issues/21)。
 
 # 1.2.8 (versionCode 65)
 
-根据 1.2.7 实机反馈将普通页面和设置页的横向位移修正为屏宽的 15%，保留先淡出后淡入、主标签直接切换和独立扫码过渡。通知页复用设置页的分组、开关、时间选择菜单和深浅色样式。提交、CI、签名与覆盖验证见 [PR #20](https://github.com/ChenDNDN/campus-assistant/pull/20)。
+根据 1.2.7 实机反馈将普通页面和设置页的横向位移修正为屏宽的 15%，保留先淡出后淡入、主标签直接切换和独立扫码过渡。通知页复用设置页的分组、开关、时间选择菜单和深浅色样式。提交、CI、签名与覆盖验证见 [PR #20](https://github.com/campora-team/campora-android/pull/20)。
 
 # 1.2.7 (versionCode 64)
 
 - 进入详情时原页向左偏移屏宽的 85% 并淡出，新页从右侧 85% 处淡入。返回方向相反。主标签直接切换，保留各栈测量结果。日常页课程表标签滑出后可一键把标签栏滚回起点。
 - 断开移动教务、退出认证沿用退出登录按钮，统一警告红和 QQ 蓝。扫码支持多结果、反色及多种二维和一维码，本机识别，手动选择操作。
 - 设置新增「通知」。课程支持课前倒计时、上课进度、短课间切换与结束撤回。优先向 vivo / iQOO 请求原子通知，保留系统通知。考试、作业、班车可单独开启。
-- [Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。实现 `7e07e9c` 的[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过单测、Lint、Debug 构建。追加课间重载、夜间调度及反色测试。[第二轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49091230328) 发现低对比度反色样例漏读，后续增加灰度拉伸与反色全局阈值路径。最终签名构建与模拟器记录见 PR。OriginOS 真机未验证。
+- [Issue #17](https://github.com/campora-team/campora-android/issues/17) · [PR #18](https://github.com/campora-team/campora-android/pull/18)。实现 `7e07e9c` 的[首轮 CI](https://github.com/campora-team/campora-android/actions/runs/49090510850)通过单测、Lint、Debug 构建。追加课间重载、夜间调度及反色测试。[第二轮 CI](https://github.com/campora-team/campora-android/actions/runs/49091230328) 发现低对比度反色样例漏读，后续增加灰度拉伸与反色全局阈值路径。最终签名构建与模拟器记录见 PR。OriginOS 真机未验证。
 
 # 1.2.6 (versionCode 63)
 
 - 底部标签栏切换只淡出、淡入正文，左右按钮留在原位。详情和设置保留滑动转场。顶部圆形控件和扫码返回共用 48 dp 裁剪和按压范围。
 - 课表参考归档 BUPTAssistant 的 14 节网格，固定节次与起止时间，当前时钟显示在当天红线上方，周切换与日视图开关合为一行。字母索引改为带尖端的圆形气泡。
 - 按[后勤部原通知](https://hq.bupt.edu.cn/info/1010/1541.htm)显示两个时段、两个方向的七天班次矩阵。默认显示 9 月 7 日起常规表。数据为离线通知，临时调度以学校公告为准。
-- 实现提交 `62011dd`，本地 SFCompose 扫描通过。新增班次全表与节次指针测试，CI 和验收见 [Issue #15 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/15)。真机未测试。
+- 实现提交 `62011dd`，本地 SFCompose 扫描通过。新增班次全表与节次指针测试，CI 和验收见 [Issue #15 关联 PR](https://github.com/campora-team/campora-android/issues/15)。真机未测试。
 
 # 1.2.5 (versionCode 62)
 
 - 修复扫码预览持续低于约 9 帧/秒时黑色遮罩可能一直不消失的问题。普通相机仍可在 6 个不同帧且至少 150 ms 后开始显示。低帧率时检查至少 6 帧、跨度至少 500 ms、间隔不超过 500 ms。仅在预览和纹理持续可用且一直没有有效时间戳时，1.5 秒后交由相机直接显示。
-- [1.2.4 正式构建 #121](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067892283) 签名、校验通过。API 37 模拟器从 1.2.3 升级后保留学校与校区，已验证菜单开合、地图原图双击缩放和平移、周五与周日班车、设置返回，复现扫码低帧率黑屏。
-- 修复提交 `5e82fe2`，新增四项回归测试。1.2.5 结果跟踪 [Issue #13](https://github.com/ChenDNDN/campus-assistant/issues/13) 与 [Actions](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml)。未进行真机测试。
+- [1.2.4 正式构建 #121](https://github.com/campora-team/campora-android/actions/runs/49067892283) 签名、校验通过。API 37 模拟器从 1.2.3 升级后保留学校与校区，已验证菜单开合、地图原图双击缩放和平移、周五与周日班车、设置返回，复现扫码低帧率黑屏。
+- 修复提交 `5e82fe2`，新增四项回归测试。1.2.5 结果跟踪 [Issue #13](https://github.com/campora-team/campora-android/issues/13) 与 [Actions](https://github.com/campora-team/campora-android/actions/workflows/build-apk.yml)。未进行真机测试。
 
 # 1.2.4 (versionCode 61)
 
@@ -1117,7 +1123,7 @@
 - 课表每分钟高度由 1.08 dp 调整为 0.84 dp，红线限定在当天列。日常标签边缘用透明蒙版和较柔和的模糊过渡。
 - 对照后勤部原通知整理两校区班车的时刻、车数、发车地点及假期提醒。地图缩略图不接管缩放，灯箱支持原图区域解码、双击、捏合和平移。
 - 相机预览门槛由 12 帧且至少 330 ms 调整为 6 帧且至少 150 ms，帧间隔超过 110 ms 会重新计数。遮罩淡出由 300 ms 调整为 150 ms。
-- 代码 `6702cf2` 的 [PR 构建 #119](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067041876) 已通过单元测试、Lint、Debug 编译和资源检查。后续大图分块调整及正式签名结果见 [PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 和 [main 构建](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml?query=branch%3Amain)。相机耗时、帧率、交互及覆盖安装未实测。
+- 代码 `6702cf2` 的 [PR 构建 #119](https://github.com/campora-team/campora-android/actions/runs/49067041876) 已通过单元测试、Lint、Debug 编译和资源检查。后续大图分块调整及正式签名结果见 [PR #12](https://github.com/campora-team/campora-android/pull/12) 和 [main 构建](https://github.com/campora-team/campora-android/actions/workflows/build-apk.yml?query=branch%3Amain)。相机耗时、帧率、交互及覆盖安装未实测。
 
 # 1.2.3 (versionCode 60)
 
@@ -1444,7 +1450,7 @@
 - 本地重放历史脚本：成功（未做 Android 编译；本机无 Android SDK）
 - Kotlin 编译、单元测试、Debug APK 构建及产物验证：通过；Lint：失败（Scaffold padding 未使用，历史 CI 非阻断）。
 - 真机测试、升级测试：**未测试**
-- GitHub Commit：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`；[Actions 48246103170](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170)。尚无正式签名发布或真机测试证明。
+- GitHub Commit：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`；[Actions 48246103170](https://github.com/campora-team/campora-android/actions/runs/48246103170)。尚无正式签名发布或真机测试证明。
 
 ### 后续维护（未发布）
 - 修正 Scaffold padding、CI 质量门禁、共享交接规则；新提交测试结果以对应 PR / Actions 为准。

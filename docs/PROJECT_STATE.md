@@ -1,6 +1,22 @@
+# Campora Android 项目状态
+
+## 1.3.60 / 154
+
+官方仓库已迁至 [campora-team/campora-android](https://github.com/campora-team/campora-android)。应用内反馈与帮助链接已同步更新。已有本地副本可按 [README](../README.md#已有本地仓库) 更新远端。
+
+### 1.3.59 / 153 功能基线
+
+[主线快照](https://github.com/campora-team/campora-android/commit/4cdd5d8e84ca1690386e49e4142913fcd34d3d30) · [更新日志](../CHANGELOG.md) · [待验证项目](KNOWN_ISSUES.md)
+
+- 登录和注册表单可滚动，使用条款与隐私政策固定在页面底部。日常频道快速切换时以最后一次选择为准。
+- 教学云网页由系统浏览器打开。客户端保留作业同步、评语和附件下载，已移除作业得分展示。
+- 本机教务缓存按学校与账号隔离。新增学校通过 `SchoolRegistry` 注册。
+
+以下为历史快照，完整版本变化见更新日志。
+
 ## 1.3.34 / 128 · 自动缓存与学校服务隔离
 
-基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/ChenDNDN/Campora-Android/issues/108)、[PR #109](https://github.com/ChenDNDN/Campora-Android/pull/109) 和 [构建及测试](https://github.com/ChenDNDN/Campora-Android/pull/109/checks)。
+基于 `eb1721a`，分支 `refactor/automatic-campus-cache`，关联 [#108](https://github.com/campora-team/campora-android/issues/108)、[PR #109](https://github.com/campora-team/campora-android/pull/109) 和 [构建及测试](https://github.com/campora-team/campora-android/pull/109/checks)。
 
 - 删除手动导入导出、归档浏览、历史天气、失物与二手、任务、资料、预约、收藏字段和课程隐藏规则。旧文件不会并入新缓存，用户自行导出的文件保留。
 - 北邮移动教务恢复同校同学号的加密查询结果，保留教学云同步和独立缓存。退出学校身份、切校或断开教务时清除相应数据。升级后停止旧归档提醒。
@@ -9,7 +25,7 @@
 
 ## 1.3.33 / 127 · 多高校隔离
 
-基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/ChenDNDN/Campora-Android/issues/106)、[PR #107](https://github.com/ChenDNDN/Campora-Android/pull/107) 和 [持续集成记录](https://github.com/ChenDNDN/Campora-Android/pull/107/checks)。
+基于 `66a95fa`，分支 `refactor/school-boundaries-and-session-scope`，关联 [#106](https://github.com/campora-team/campora-android/issues/106)、[PR #107](https://github.com/campora-team/campora-android/pull/107) 和 [持续集成记录](https://github.com/campora-team/campora-android/pull/107/checks)。
 
 - 学校配置、教务模型、认证会话和页面分发分别经 `SchoolRegistry`、`school/api`、`SchoolSessionManager`、`AcademicDestination` 管理。新增学校需显式注册，未接入的服务默认不可用。
 - 旧北邮频道与两校校区偏好沿用原键。实时导出仅使用当前账号数据。需再次导出已导入的文件时，先主动进入离线备份。备份格式仍为 v1，仅支持原有北邮数据源。
@@ -18,13 +34,13 @@
 
 ## 1.3.27 / 121
 
-基于 `main`（`1.3.26` / `abfc755`），经 [PR #99](https://github.com/ChenDNDN/Campora-Android/pull/99)（合并提交 `9a1b914`）发布 [v1.3.27](https://github.com/ChenDNDN/Campora-Android/releases/tag/v1.3.27)。完成全局设计系统统一、核心逻辑与交互修复及大文件拆分：
+基于 `main`（`1.3.26` / `abfc755`），经 [PR #99](https://github.com/campora-team/campora-android/pull/99)（合并提交 `9a1b914`）发布 [v1.3.27](https://github.com/campora-team/campora-android/releases/tag/v1.3.27)。完成全局设计系统统一、核心逻辑与交互修复及大文件拆分：
 
 - **统一设计系统与公共组件**：扩展 `CampusPalette` 语义色（`success` / `warning` / `danger` / `link` / `disabled` / `pressed` / `selectedState`）与品牌专用色（浅色欢迎页副标题提深为 `#20765E`），清理全仓分散的 `#187449` / `#7DD7A0` 硬编码；新增 `CampusDesignTokens.kt`、`CampusComponents.kt`（含 `CampusVectorIcons`）与生命周期感知时钟 `CampusClock.kt`；移除 `settingsCapsule` 无效 `outline` 参数，重命名 `schoolAuthButtonSize()` → `campusPrimaryButtonSize()`。
 - **欢迎页、认证流程与转场修复**：修复欢迎页与登录层触摸穿透（底层兄弟 `blockChromeTouches()`）；对齐非欢迎页 `authOverlay` 转场（底层原地淡出/淡入、登录层 5% 侧滑，保留欢迎页原地仅淡入淡出例外）；移除「正在打开 QQ 授权（绑定）」提示行，拆分 `qqBusy`/`emailBusy` 仅在满饱和 QQ 蓝按钮播转圈；欢迎页移除逐字震动、遵循系统动画开关、后台暂停动画、修正非实时文案；修复密码框 IME Next、密码显隐按步骤重置、密码切验证码返回路径、异步回调 `authAttemptGen` 守卫与密码规则文案。
 - **首页、日常、功能、我的、设置与扫一扫**：首页公告去除阴影/渐变/彩边并支持普通公告内联折叠（「还有 X 条公告」），取消课程闪烁圆点与正常态「最近同步」；日常各频道统一 `CampusSegmentedControl` 与 `CampusRefreshButton`，修复作业 `nearestPending` 日期排序与重复计数、考试跨天更新与待考口径/明确结束时间判断、空教室 `countUniqueRooms` 去重与历史快照日期门控；重建功能页为 27dp 原生分组列表，统一展示名与内外箭头；我的页接入统一列表组件；权限管理从 `CampusScanner.kt` 迁出至 `PermissionSettingsPage.kt`；扫一扫结果卡去除多余阴影与重复复制按钮；头像按展示像素解码并禁用持久磁盘缓存。
 - **大文件拆分**：拆分出 `AuthFormComponents.kt`、`AuthStepMotion.kt`、`WelcomeAnimatedScreen.kt`、`HomeNotices.kt`、`HomeCards.kt`、`BusAndMapPages.kt`、`MyPage.kt`、`PermissionSettingsPage.kt`。
-- **自动化验证与发布**：本地及 CI 通过 `:app:testDebugUnitTest`（46 files / 180 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与构建（[Actions Run 50442055629](https://github.com/ChenDNDN/Campora-Android/actions/runs/50442055629)）；iQOO 13 真机交互与视觉验收尚未实测（**未验证**）。
+- **自动化验证与发布**：本地及 CI 通过 `:app:testDebugUnitTest`（46 files / 180 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与构建（[Actions Run 50442055629](https://github.com/campora-team/campora-android/actions/runs/50442055629)）；iQOO 13 真机交互与视觉验收尚未实测（**未验证**）。
 
 ---
 
@@ -279,31 +295,31 @@ Liquid Glass 标签栏按胶囊实际覆盖范围显示经典选中态图标，�
 
 ## 1.2.31 / 88
 
-Liquid Glass 回到 1.2.29 的效果，直接引用未修改的 Glasmio 0.1.6。版本与交付记录见 [#57](https://github.com/ChenDNDN/campora/issues/57)。
+Liquid Glass 回到 1.2.29 的效果，直接引用未修改的 Glasmio 0.1.6。版本与交付记录见 [#57](https://github.com/campora-team/campora-android/issues/57)。
 
 ---
 
 ## 1.2.30 / 87
 
-基于 e691722。底栏使用显式 Clear 材质和原分辨率背景，移除透镜额外柔化。构建补丁见 [Liquid Glass](LIQUID_GLASS.md)，验证记录见 [#55](https://github.com/ChenDNDN/campora/issues/55)。
+基于 e691722。底栏使用显式 Clear 材质和原分辨率背景，移除透镜额外柔化。构建补丁见 [Liquid Glass](LIQUID_GLASS.md)，验证记录见 [#55](https://github.com/campora-team/campora-android/issues/55)。
 
 ---
 
 ## 1.2.29 / 86
 
-基于 main 0a99db9，Liquid Glass 两种外观共用 Clear 扩散量。构建与测试见 [#53](https://github.com/ChenDNDN/campora/issues/53)。
+基于 main 0a99db9，Liquid Glass 两种外观共用 Clear 扩散量。构建与测试见 [#53](https://github.com/campora-team/campora-android/issues/53)。
 
 ---
 
 ## 1.2.28 / 85
 
-基于 main 831e3af。按用户参考图取消玻璃底栏的全宽渐进模糊，使用分模式的固定前景色、蓝色选中项和两档玻璃扩散量。保留四个标签和经典模式。[#51](https://github.com/ChenDNDN/campora/issues/51) 跟踪验证。
+基于 main 831e3af。按用户参考图取消玻璃底栏的全宽渐进模糊，使用分模式的固定前景色、蓝色选中项和两档玻璃扩散量。保留四个标签和经典模式。[#51](https://github.com/campora-team/campora-android/issues/51) 跟踪验证。
 
 ---
 
 ## 1.2.27 / 84
 
-基于 main 7ef4ac9。删除减少透明度及旧偏好，更新玻璃标签栏的背景明暗适配、底部滚动过渡和宽屏边距。经典模式不变。构建与真机状态见 [#49](https://github.com/ChenDNDN/campora/issues/49)。
+基于 main 7ef4ac9。删除减少透明度及旧偏好，更新玻璃标签栏的背景明暗适配、底部滚动过渡和宽屏边距。经典模式不变。构建与真机状态见 [#49](https://github.com/campora-team/campora-android/issues/49)。
 
 ---
 
@@ -329,77 +345,77 @@ Liquid Glass 回到 1.2.29 的效果，直接引用未修改的 Glasmio 0.1.6。
 
 # 1.2.23 / 80 通知图标
 
-[#42](https://github.com/ChenDNDN/campora/issues/42) 跟踪 OriginOS 系统图标与原子通知改用原始矢量，桌面样式和单色标志不变。系统负责图标外框及遮罩，需对照真实通知验收。
+[#42](https://github.com/campora-team/campora-android/issues/42) 跟踪 OriginOS 系统图标与原子通知改用原始矢量，桌面样式和单色标志不变。系统负责图标外框及遮罩，需对照真实通知验收。
 
 # 1.2.22 / 79 统一应用图标
 
 按深浅色桌面图标统一标志比例。APK 和圆形入口复用现有桌面图标，通知、菜单、关于页与主题图标共用单色矢量。应用图标资源由 19 个文件精简为 8 个。
 
-已静态核对资源引用。AppIconTest 覆盖图案路径、内缩与入口复用。构建及签名结果见 [#42](https://github.com/ChenDNDN/campora/issues/42)。OriginOS 显示和覆盖安装待真机确认。
+已静态核对资源引用。AppIconTest 覆盖图案路径、内缩与入口复用。构建及签名结果见 [#42](https://github.com/campora-team/campora-android/issues/42)。OriginOS 显示和覆盖安装待真机确认。
 
 # 1.2.21 / 78 通知图标尺寸
 
 通知标题与状态栏的单色标志居中缩至 1.2.20 的 80%。应用级彩色图标另用独立资源，按相同比例缩小标志，系统应用信息等位置也可能使用它。桌面两个别名、设置预览与 SuperX 保持原样。
 
-AppIconTest 校验图案路径、留白、填色以及应用级和桌面图标的分离。构建和签名结果见 [#42](https://github.com/ChenDNDN/campora/issues/42)。OriginOS 取图方式、外框和实机显示待确认。
+AppIconTest 校验图案路径、留白、填色以及应用级和桌面图标的分离。构建和签名结果见 [#42](https://github.com/campora-team/campora-android/issues/42)。OriginOS 取图方式、外框和实机显示待确认。
 
 # 1.2.20 / 77 通知图标
 
 通知中心与状态栏使用透明底 Campora 单色标志，复用深浅色品牌图的两条路径，去掉旧学士帽。vivo / iQOO SuperX 在生成课程通知时读取已启用的深浅色桌面图标。升级时刷新仍在通知栏的有效提醒，保留已划掉提醒的去重记录。
 
-新增通知轮廓与深浅色映射测试。构建及签名结果见 [#41](https://github.com/ChenDNDN/campora/issues/41)。iQOO 13 实机效果、原子通知准入与覆盖安装待验证。
+新增通知轮廓与深浅色映射测试。构建及签名结果见 [#41](https://github.com/campora-team/campora-android/issues/41)。iQOO 13 实机效果、原子通知准入与覆盖安装待验证。
 
 # 1.2.19 / 76 桌面图标
 
 深色、浅色桌面图标沿用 Campus Assistant 1.2.15（`2c33ce7`）的 `16.6667%` 四边内缩，复用 Campora 原有矢量预览图。普通与圆形入口共用对应前景。系统主题单色图标恢复原版 mdpi 至 xxxhdpi 五档资源。设置预览、包名与签名配置不变。
 
-已比对 1.2.13 和 1.2.15 的图标引用与前景资源。构建与签名结果见 [#40](https://github.com/ChenDNDN/campora/issues/40)，iQOO 13 桌面显示与覆盖安装待真机验证。
+已比对 1.2.13 和 1.2.15 的图标引用与前景资源。构建与签名结果见 [#40](https://github.com/campora-team/campora-android/issues/40)，iQOO 13 桌面显示与覆盖安装待真机验证。
 
 # 1.2.16 / 73（Campora 品牌与 Android 全量身份迁移）
 
-[Issue #35](https://github.com/ChenDNDN/campora/issues/35) / [PR #36](https://github.com/ChenDNDN/campora/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace、全部 Kotlin 源码与测试包已统一迁移为 `cn.campora.app`。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。完整 Kotlin / 测试 / Macrobenchmark 包迁移已提交：58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部完成。新 JKS 已由所有者生成，Alias 小写 `campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导入与导出均严格限定 `cn.campora.app`，拒绝其他应用标识，不提供旧版备份迁移。后续所有者已完成六项签名 Secrets 与 QQ 互联控制台更新，PR #36 已合并入 `main`（`5215391`）并自 1.2.16 起通过固定签名 Release CI。
+[Issue #35](https://github.com/campora-team/campora-android/issues/35) / [PR #36](https://github.com/campora-team/campora-android/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace、全部 Kotlin 源码与测试包已统一迁移为 `cn.campora.app`。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。完整 Kotlin / 测试 / Macrobenchmark 包迁移已提交：58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部完成。新 JKS 已由所有者生成，Alias 小写 `campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导入与导出均严格限定 `cn.campora.app`，拒绝其他应用标识，不提供旧版备份迁移。后续所有者已完成六项签名 Secrets 与 QQ 互联控制台更新，PR #36 已合并入 `main`（`5215391`）并自 1.2.16 起通过固定签名 Release CI。
 
 # 1.2.15 / 72
 
-[Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)：普通页退出严格逆向采样进入曲线，42%/58% 内容交接；预测返回共用视觉规则；扫一扫恢复 220ms 原地覆盖淡入淡出。单一控制器、卡片关闭后导航保留。上版 1.2.14 main #146 已完成正式签名构建。新版 CI、签名及实机验收待确认。所有者已启用 GitHub Auto-merge，满足 CI 保护要求后自动合并。
+[Issue #33](https://github.com/campora-team/campora-android/issues/33)：普通页退出严格逆向采样进入曲线，42%/58% 内容交接；预测返回共用视觉规则；扫一扫恢复 220ms 原地覆盖淡入淡出。单一控制器、卡片关闭后导航保留。上版 1.2.14 main #146 已完成正式签名构建。新版 CI、签名及实机验收待确认。所有者已启用 GitHub Auto-merge，满足 CI 保护要求后自动合并。
 
 # 1.2.14 / 71
 
-[Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31)：所有者选择 Campus Motion 2.1 方案 B，保持全局单控制器，普通页面 5% 位移与 42% fade-through 交接，不透明预测返回；主页、设置右上角卡片先收回后跳转，访问作用域隔离。上版 1.2.13 main #144 已完成正式签名构建。新版 CI、签名、真机验收待确认。
+[Issue #31](https://github.com/campora-team/campora-android/issues/31)：所有者选择 Campus Motion 2.1 方案 B，保持全局单控制器，普通页面 5% 位移与 42% fade-through 交接，不透明预测返回；主页、设置右上角卡片先收回后跳转，访问作用域隔离。上版 1.2.13 main #144 已完成正式签名构建。新版 CI、签名、真机验收待确认。
 
 # 1.2.13 / 70
 
-[Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)：Campus Motion 2.0 和快捷卡片生命周期修复。上版 1.2.12 main CI #141 成功。首轮 CI #142 通过。同一 PR #30 追加全局 CampusMotionController、真实前页预测返回、共享固定顶/底栏进度；替换普通 NavHost/设置 AnimatedContent 的页面级独立时钟，保留业务作用域和各标签独立栈。追加提交的 CI、正式签名、设备验收待确认。
+[Issue #29](https://github.com/campora-team/campora-android/issues/29)：Campus Motion 2.0 和快捷卡片生命周期修复。上版 1.2.12 main CI #141 成功。首轮 CI #142 通过。同一 PR #30 追加全局 CampusMotionController、真实前页预测返回、共享固定顶/底栏进度；替换普通 NavHost/设置 AnimatedContent 的页面级独立时钟，保留业务作用域和各标签独立栈。追加提交的 CI、正式签名、设备验收待确认。
 
 # 1.2.12 / 69
 
-[Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27) 跟踪固定顶部按钮和跨页面 Campus Morph。CI、正式签名和真机验收待确认。上版 1.2.11 main 构建 #139 已通过。
+[Issue #27](https://github.com/campora-team/campora-android/issues/27) 跟踪固定顶部按钮和跨页面 Campus Morph。CI、正式签名和真机验收待确认。上版 1.2.11 main 构建 #139 已通过。
 
 # 1.2.11 / 68
 
 PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真机通过。
 
-[Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25) 跟踪深色 Liquid Glass 底栏 accent 提亮。CI、签名及真机验收待确认。
+[Issue #25](https://github.com/campora-team/campora-android/issues/25) 跟踪深色 Liquid Glass 底栏 accent 提亮。CI、签名及真机验收待确认。
 
 # 1.2.10 / 67
 
-[Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23) 跟踪方案 A 石墨灰深色主题。CI、正式签名及真机覆盖验证待确认；课表网格优化仍待选择。
+[Issue #23](https://github.com/campora-team/campora-android/issues/23) 跟踪方案 A 石墨灰深色主题。CI、正式签名及真机覆盖验证待确认；课表网格优化仍待选择。
 
 # 1.2.9 / 66
 
-[Issue #21](https://github.com/ChenDNDN/campus-assistant/issues/21) 跟踪课程详情底部面板、功能标签、通知与权限管理顺序。课表网格优化方案待选择。
+[Issue #21](https://github.com/campora-team/campora-android/issues/21) 跟踪课程详情底部面板、功能标签、通知与权限管理顺序。课表网格优化方案待选择。
 
 # 1.2.8 / 65
 
-[Issue #19](https://github.com/ChenDNDN/campus-assistant/issues/19) 修正页面位移为 15%。1.2.7 已合并并完成签名和模拟器覆盖验收。
+[Issue #19](https://github.com/campora-team/campora-android/issues/19) 修正页面位移为 15%。1.2.7 已合并并完成签名和模拟器覆盖验收。
 
 # 1.2.7 / 64
 
-[Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。本地课程动态通知、可选考试/作业/班车提醒、扫码和页面交互已实现。[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过。主线发布记录与设备实测见关联 PR。原子通知待厂商准入与真机确认。
+[Issue #17](https://github.com/campora-team/campora-android/issues/17) · [PR #18](https://github.com/campora-team/campora-android/pull/18)。本地课程动态通知、可选考试/作业/班车提醒、扫码和页面交互已实现。[首轮 CI](https://github.com/campora-team/campora-android/actions/runs/49090510850)通过。主线发布记录与设备实测见关联 PR。原子通知待厂商准入与真机确认。
 
 # 1.2.4 / 61 候选
 
-[PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与当前备份协议不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。
+[PR #12](https://github.com/campora-team/campora-android/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与当前备份协议不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。
 
 # 1.0.33 Glasmio theme migration candidate
 
@@ -413,8 +429,8 @@ PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真�
 # 项目状态
 
 当前基准：Campora 1.2.16 / VersionCode 73，包名与 namespace `cn.campora.app`。
-历史验证基准：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`，[Actions 48246103170](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170)。
-- 单元测试通过；Debug APK 构建、签名、包名和版本、ZIP 完整性验证通过；[Artifact](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170/artifacts/16256004717)。
+历史验证基准：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`，[Actions 48246103170](https://github.com/campora-team/campora-android/actions/runs/48246103170)。
+- 单元测试通过；Debug APK 构建、签名、包名和版本、ZIP 完整性验证通过；[Artifact](https://github.com/campora-team/campora-android/actions/runs/48246103170/artifacts/16256004717)。
 - 实际 Lint 失败：MainActivity.kt 的 Scaffold content padding 未使用。历史 workflow 设置非阻断，故总体绿色不等于全部检查通过。
 - 本次拟修复 Scaffold padding，改用 Wrapper、PR CI、阻断 Lint。以本 PR 对应 Actions 的实际结果为准，不能提前认定修复已验证。
 - 真机、覆盖升级、上传 APK 与 CI 产物一致性仍待验证。Debug 临时签名不保证跨 runner 安装升级；稳定发布签名需所有者安全配置。

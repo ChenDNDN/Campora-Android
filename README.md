@@ -10,7 +10,7 @@
   <img alt="Kotlin & Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20Material%203-1C1C1E.svg">
 </p>
 
-Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原生 Android 校园客户端，提供 **Classic（经典）** 与 **Liquid Glass（液态玻璃）** 双主题视觉体验、多高校业务解耦架构，以及课程表、教务查询、本地动态提醒、校园服务与安全缓存等能力。
+Campora 是一款原生 Android 校园应用。学生可以查看课表和考试安排、查询空教室、同步作业，并为课程和班车设置本地提醒。各校支持的功能见[高校支持矩阵](#高校支持矩阵)。
 
 > **仓库边界说明**：本公开仓库仅包含 **Campora Android 客户端** 源码与客户端侧文档；Campora 云端后端服务与官网源码由独立私有仓库维护。
 
@@ -18,7 +18,7 @@ Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原�
 
 ## 核心特性
 
-- **双视觉主题与流畅动效**：内置 Classic 与基于 `third_party/glasmio`（`v0.1.6`）的 Liquid Glass 双主题；支持浅色无边框卡片与深色 OLED 纯黑层级；由全局 `CampusMotionController`（Campus Motion 2.1）驱动镜像转场。
+- **外观与标签栏**：界面支持浅色和深色模式。底部标签栏可单独选择经典或液态玻璃（Liquid Glass）样式，其他页面沿用统一的设计系统。
 - **四独立返回栈导航**：主页、日常、功能、我的四个主标签各自维护独立返回栈，搭配固定顶栏矢量形变与 80% 宽侧推面板。Liquid Glass 标签栏在胶囊内显示经典实心图标，外部保留镂空轮廓。
 - **Campora ID 与多端账户体系**：支持邮箱/密码与 QQ 一键登录、双向绑定与安全解绑、设备会话管理及个人资料/头像同步；同时支持本机优先使用与加密本地存储。
 - **本地动态提醒**：基于本机课表、考试、待交作业与常用校区班车计划的离线调度提醒，支持 Android 16 实时更新与 vivo / iQOO OriginOS SuperX 适配。
@@ -33,27 +33,21 @@ Campora 通过 `CampusSchools`、`SchoolProviders` 与 `CampusBusinessPolicy` �
 | 高校 | 标识 | 认证与会话 | 教务与教学云 | 校园服务与离线资料 | 当前状态 |
 |---|---|---|---|---|---|
 | 未选择学校 | `none` | Campora ID / QQ | — | 通用工具、提醒设置 | 已实现 |
-| 北京邮电大学（BUPT） | `bupt` | 实验性原生统一认证（CAS + 加密持久化） | 实验性移动教务查询、实验性教学云课程与作业同步 | 校际班车周表与倒计时、离线校区地图、参考通知、受控免密校内网页直达 | 实验性 / 持续真机验证中 |
+| 北京邮电大学（BUPT） | `bupt` | 实验性原生统一认证（CAS + 加密持久化） | 实验性移动教务查询、教学云作业同步、评语与附件下载（网页由系统浏览器打开） | 校际班车周表与倒计时、离线校区地图、参考通知、受控免密校内网页直达 | 实验性 / 持续真机验证中 |
 | 天津科技大学（TUST） | `tust` | 实验性原生 CAS + 二次认证 | 未接入 | 滨海 / 河西校区选择 | 部分实现 |
 
 > 详细接口边界与实验性限制见 [业务接口契约](docs/API.md)、[高校认证说明](docs/SCHOOL_AUTH.md) 与 [已知问题](docs/KNOWN_ISSUES.md)。
 
 ---
 
-## 界面预览
-
-> 🚧 真机截图展示区已预留（待补充最新 `1.3.x` Classic / Liquid Glass 深浅色实机截图）。
-
----
-
 ## 项目结构
 
 ```text
-Campora/
+campora-android/
 ├── app/                     # Android 主应用模块（applicationId: cn.campora.app）
 │   └── src/main/
 │       ├── kotlin/cn/campora/app/
-│       │   ├── design/      # 设计系统、双主题、色板、阴影、顶/底栏与触觉
+│       │   ├── design/      # 设计系统、标签栏样式、色板、阴影、顶/底栏与触觉
 │       │   ├── motion/      # Campus Motion 2.1 转场、形变、抽屉与动效
 │       │   ├── navigation/  # 四主标签与个人/业务导航
 │       │   ├── data/        # DataStore、校园偏好、云端 API 与 QQ 账户仓库
@@ -85,8 +79,8 @@ Campora/
 ### 克隆与编译
 
 ```bash
-git clone --recursive https://github.com/ChenDNDN/Campora-Android.git
-cd Campora-Android
+git clone --recursive https://github.com/campora-team/campora-android.git
+cd campora-android
 
 # 如已普通克隆，请先拉取固定版本的 Glasmio 子模块
 git submodule update --init --recursive
@@ -97,6 +91,15 @@ python3 scripts/prepare_sfcompose_sources.py
 
 # 运行单元测试、Lint 与 Debug 构建
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+
+### 已有本地仓库
+
+如果 `origin` 指向迁移前的官方仓库，可在项目目录中更新远端地址。使用个人 fork 的开发者请保留自己的 `origin`，只更新指向官方仓库的远端。
+
+```bash
+git remote -v
+git remote set-url origin https://github.com/campora-team/campora-android.git
 ```
 
 ### 正式签名构建
@@ -111,7 +114,7 @@ python3 scripts/prepare_sfcompose_sources.py
 
 - [开发协作指令（AGENTS.md）](AGENTS.md) — 工程红线、分支/提交规范与版本递增规则
 - [架构总览](docs/ARCHITECTURE.md) — 模块边界、核心组件与包结构规划
-- [设计系统](docs/DESIGN_SYSTEM.md) / [Liquid Glass](docs/LIQUID_GLASS.md) — 双主题、色彩与动效规范
+- [设计系统](docs/DESIGN_SYSTEM.md) / [Liquid Glass](docs/LIQUID_GLASS.md) — 标签栏样式、色彩与动效规范
 - [资源目录规范](docs/RESOURCES.md) — `app/src/main/res/` 职责域划分与命名约束
 - [身份与数据规则](docs/MIGRATION.md) — 包名一致性与本机缓存规则
 - [实时状态](docs/PROJECT_STATE.md) / [更新日志](CHANGELOG.md) / [已知问题](docs/KNOWN_ISSUES.md)

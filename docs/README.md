@@ -13,7 +13,7 @@
 
 ## 设计系统与资源
 
-- [设计系统规范](DESIGN_SYSTEM.md) — 双主题（Classic / Liquid Glass）、色彩与组件层级
+- [设计系统规范](DESIGN_SYSTEM.md) — 底部标签栏样式（经典 / 液态玻璃）、色彩与组件层级
 - [Liquid Glass 规范](LIQUID_GLASS.md) — 基于 `third_party/glasmio` v0.1.7 的液态玻璃实现与材质约束
 - [阴影与层级](ELEVATION.md) — 光影近似、卡片描边与悬浮控件规范
 - [品牌视觉规范](BRAND_IDENTITY.md) — Campora 品牌图标与浅/深色配色规范
