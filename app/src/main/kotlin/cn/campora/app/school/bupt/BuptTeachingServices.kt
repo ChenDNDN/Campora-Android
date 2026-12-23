@@ -32,7 +32,8 @@ internal class BuptTeachingServices(
     private val assignments = BuptUcloudRepository(app, scope)
     override val state = assignments.state
     private val schoolFlow=SchoolLoginFlow()
-    private val teachingCoordinator=TeachingSessionCoordinator(
+    private fun rejected(access: String): Boolean = teachingCoordinator.isRejected(access)
+    private val teachingCoordinator: TeachingSessionCoordinator = TeachingSessionCoordinator(
         configured={ true },
         currentIdentity={ _schoolIdentity.value },
         currentGeneration=generation,
@@ -40,30 +41,36 @@ internal class BuptTeachingServices(
         refreshWithSession={ existing ->
             if(TeachingCloud.configured && existing.refresh.isNotBlank()) TeachingCloud.refresh(existing) else null
         },
-        mintFromCookies={ cookies ->
+        mintFromCookies= mint@{ cookies ->
+            val owner = generation()
             val oauth = try {
                 if (TeachingCloud.configured) SchoolLoginFlow().mintFromSavedCookies(cookies) else null
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: java.io.IOException) { throw e }
             catch (_: Exception) { null }
+            if (generation() != owner) return@mint null
             if(oauth!=null) {
                 TeachingAuthOutcome(oauth.identity,oauth.session,oauth.ssoCookies)
             } else {
                 val id=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" }
-                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies,true) { record(RecoveryEvent.TIMEOUT) } else null
+                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies, ::rejected) { throw TeachingWebTimeout() } else null
                 if(id!=null && bridged!=null) TeachingAuthOutcome(id,bridged,cookies) else null
             }
         },
         readSavedPassword={ studentId -> withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",studentId) } },
-        loginWithPassword={ studentId,pwd ->
+        loginWithPassword= login@{ studentId,pwd ->
+            val owner = generation()
             val flow = SchoolLoginFlow()
             flow.prepare()
+            if (generation() != owner) return@login null
             val outcome = flow.login(studentId,pwd)
+            if (generation() != owner || outcome.identity.schoolId != schoolId ||
+                outcome.identity.studentId != studentId) return@login null
             val resolvedSession = outcome.session ?: BuptWebSessionBridge.mintUcloudSessionViaWebView(
                 app,
                 outcome.identity,
                 outcome.ssoCookies,
-                forceRefresh = true, onTimeout = { record(RecoveryEvent.TIMEOUT) }
+                rejected = ::rejected, onTimeout = { throw TeachingWebTimeout() }
             )
             TeachingAuthOutcome(outcome.identity, resolvedSession, outcome.ssoCookies)
         },
@@ -83,7 +90,12 @@ internal class BuptTeachingServices(
 
             label?.let { _schoolSessionState.value=it }
         },
-        onBeforeForcedRecovery={ BuptWebSessionBridge.clearUcloudCookies() },
+        clearCloudLogin = { BuptWebSessionBridge.clearCloudLogin(app) },
+        online = {
+            val network = app.getSystemService(android.net.ConnectivityManager::class.java)
+            network?.let { it.getNetworkCapabilities(it.activeNetwork) }
+                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        },
         verify = assignments::validateSession,
         report = ::record
     )

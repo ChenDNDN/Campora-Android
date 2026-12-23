@@ -11,6 +11,7 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -108,11 +109,24 @@ internal object BuptWebSessionBridge {
         return token to uuid
     }
 
-    fun extractUcloudCookies(): Pair<String, String>? = runCatching {
-        val manager = CookieManager.getInstance()
-        parseUcloudCookiePair(manager.getCookie(UCLOUD_HOME_URL))
-            ?: parseUcloudCookiePair(manager.getCookie(UCLOUD_ASSIGNMENTS_URL))
-    }.getOrNull()
+    // A stale root cookie must not hide a newer course cookie or delayed DOM storage write.
+    internal fun usableSession(
+        identity: SchoolIdentity,
+        candidates: Sequence<Pair<String, String>>,
+        rejected: (String) -> Boolean,
+        now: Long = System.currentTimeMillis()
+    ): TeachingSession? = candidates.mapNotNull { (token, uid) ->
+        sessionFromUcloudCookies(identity, token, uid, now)
+    }.firstOrNull { !shouldRefreshTeachingSession(it.expiresAt, now) && !rejected(it.access) }
+
+    internal fun storageCandidates(raw: String?): Sequence<Pair<String, String>> {
+        val obj = runCatching {
+            JSONObject(org.json.JSONTokener(raw.orEmpty()).nextValue() as String)
+        }.getOrNull() ?: return emptySequence()
+        return sequenceOf("primary", "alternate").map {
+            obj.optString(it, "").trim() to obj.optString("uid", "").trim()
+        }
+    }
 
     fun decodeJwtMeta(token: String, defaultNowMs: Long = System.currentTimeMillis()): Pair<Long, String> {
         val fallbackExp = defaultNowMs + 3_600_000L
@@ -161,23 +175,47 @@ internal object BuptWebSessionBridge {
         )
     }
 
-    fun prepareWebLogin(view: WebView) {
-        clearUcloudCookies()
-        view.loadDataWithBaseURL(UCLOUD_HOME_URL,
-            "<script>try{['iClass-token','saber-access-token','iClass-uuid'].forEach(k=>localStorage.removeItem(k))}catch(e){}</script>",
-            "text/html", "UTF-8", null)
-    }
-
-    fun clearUcloudCookies() {
-        runCatching {
-            val manager = CookieManager.getInstance()
-            listOf("iClass-token", "iClass-uuid", "iClass-site-id").forEach { name ->
-                manager.setCookie(
-                    UCLOUD_HOME_URL,
-                    "$name=; Domain=ucloud.bupt.edu.cn; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
-                )
+    // A local page targets only the teaching-cloud origin, leaving shared CAS data intact.
+    @SuppressLint("SetJavaScriptEnabled")
+    suspend fun clearCloudLogin(context: Context) = withContext(Dispatchers.Main) {
+        val manager = CookieManager.getInstance()
+        val keys = listOf("iClass-token", "saber-access-token", "iClass-uuid", "iClass-site-id")
+        for (key in keys) {
+            for (path in listOf("/", "/uclass", "/uclass/")) {
+                manager.setCookie(UCLOUD_HOME_URL, "$key=; Path=$path; Max-Age=0; Secure")
+                manager.setCookie(UCLOUD_HOME_URL, "$key=; Domain=ucloud.bupt.edu.cn; Path=$path; Max-Age=0; Secure")
             }
-            manager.flush()
+        }
+        manager.flush()
+        val view = WebView(context.applicationContext)
+        try {
+            view.settings.javaScriptEnabled = true
+            view.settings.domStorageEnabled = true
+            view.settings.blockNetworkLoads = true
+            val cleared = withTimeoutOrNull(5_000L) {
+                suspendCancellableCoroutine<Boolean> { cont ->
+                    view.webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(page: WebView, url: String?) {
+                            if (!cont.isActive) return
+                            if (!isUcloudUrl(url)) {
+                                cont.resume(false)
+                                return
+                            }
+                            page.evaluateJavascript(
+                                """(function(){try{
+                                    const keys = ${org.json.JSONArray(keys)};
+                                    keys.forEach(k => localStorage.removeItem(k));
+                                    return keys.every(k => localStorage.getItem(k) === null);
+                                }catch(e){return false;}})()"""
+                            ) { value -> if (cont.isActive) cont.resume(value == "true") }
+                        }
+                    }
+                    view.loadDataWithBaseURL(UCLOUD_HOME_URL, "<html></html>", "text/html", "UTF-8", UCLOUD_HOME_URL)
+                }
+            }
+            if (cleared != true) throw TeachingWebTimeout()
+        } finally {
+            view.destroy()
         }
     }
 
@@ -186,20 +224,16 @@ internal object BuptWebSessionBridge {
         context: Context,
         identity: SchoolIdentity,
         ssoCookies: List<PersistedSsoCookie>,
-        forceRefresh: Boolean = false,
+        rejected: (String) -> Boolean,
         onTimeout: () -> Unit = {}
     ): TeachingSession? {
         if (identity.schoolId != "bupt" || ssoCookies.isEmpty()) return null
-        if (!forceRefresh) {
-            extractUcloudCookies()?.let { (tok, uid) ->
-                val session = sessionFromUcloudCookies(identity, tok, uid)
-                if (session != null && !shouldRefreshTeachingSession(session.expiresAt, System.currentTimeMillis())) {
-                    return session
-                }
-            }
-        } else {
-            clearUcloudCookies()
-        }
+        fun cookieSession(): TeachingSession? = runCatching {
+            val manager = CookieManager.getInstance()
+            val pairs = sequenceOf(UCLOUD_HOME_URL, UCLOUD_ASSIGNMENTS_URL)
+                .mapNotNull { parseUcloudCookiePair(manager.getCookie(it)) }
+            usableSession(identity, pairs, rejected)
+        }.getOrNull()
 
         var completed = false
         val result = withTimeoutOrNull<TeachingSession?>(15_000L) {
@@ -208,7 +242,6 @@ internal object BuptWebSessionBridge {
                     syncCookies(ssoCookies)
                     val handler = Handler(Looper.getMainLooper())
                     var webView: WebView? = null
-                    var clearing = forceRefresh
                     var settled = false
                     var pollRunnable: Runnable? = null
 
@@ -223,6 +256,29 @@ internal object BuptWebSessionBridge {
                         }
                         webView = null
                         if (cont.isActive) cont.resume(result)
+                    }
+
+                    var readingStorage = false
+                    fun checkSession(view: WebView) {
+                        if (settled || !cont.isActive) return
+                        cookieSession()?.let { finish(it); return }
+                        if (readingStorage || !isUcloudUrl(view.url)) return
+                        readingStorage = true
+                        view.evaluateJavascript(
+                            """(function(){
+                                if(location.origin !== 'https://ucloud.bupt.edu.cn') return '';
+                                try { return JSON.stringify({
+                                    primary:localStorage.getItem('iClass-token') || '',
+                                    alternate:localStorage.getItem('saber-access-token') || '',
+                                    uid:localStorage.getItem('iClass-uuid') || ''
+                                }); } catch(e) { return ''; }
+                            })()""".trimIndent()
+                        ) { raw ->
+                            readingStorage = false
+                            if (!settled && cont.isActive && isUcloudUrl(view.url)) {
+                                usableSession(identity, storageCandidates(raw), rejected)?.let(::finish)
+                            }
+                        }
                     }
 
                     val created = runCatching {
@@ -245,48 +301,26 @@ internal object BuptWebSessionBridge {
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     if (settled) return
-                                    if (clearing) {
-                                        clearing = false
-                                        view?.loadUrl(UCLOUD_SSO_ENTRY_URL)
-                                        pollRunnable?.let { handler.postDelayed(it, 350L) }
-                                        return
-                                    }
-                                    val pair = extractUcloudCookies()
-                                    if (pair != null) {
-                                        val session = sessionFromUcloudCookies(identity, pair.first, pair.second)
-                                        if (session != null) {
-                                            finish(session)
-                                            return
-                                        }
-                                    }
+
+                                    if (view == null) return
+                                    checkSession(view)
+                                    if (settled) return
                                     val host = runCatching { Uri.parse(url).host?.lowercase(Locale.ROOT) }.getOrNull()
                                     if (host == "auth.bupt.edu.cn") {
                                         handler.postDelayed({
-                                            if (settled || extractUcloudCookies() != null) return@postDelayed
+                                            if (settled || !cont.isActive) return@postDelayed
+                                            cookieSession()?.let { finish(it); return@postDelayed }
                                             val currentHost = runCatching { Uri.parse(webView?.url).host?.lowercase(Locale.ROOT) }.getOrNull()
                                             if (currentHost == "auth.bupt.edu.cn") {
-                                                view?.evaluateJavascript(
+                                                view.evaluateJavascript(
                                                     "(function(){return !!document.querySelector('input[name=\"password\"],input[type=\"password\"]');})()"
                                                 ) { raw ->
-                                                    if (raw == "true" && !settled) finish(null)
+                                                    if (raw == "true" && !settled && cont.isActive &&
+                                                        view.url.orEmpty().toUri().host.equals("auth.bupt.edu.cn", ignoreCase = true)
+                                                    ) finish(cookieSession())
                                                 }
                                             }
                                         }, 2_800L)
-                                    } else if (host == "ucloud.bupt.edu.cn") {
-                                        view?.evaluateJavascript(
-                                            "(function(){try{return JSON.stringify({t:localStorage.getItem('iClass-token')||localStorage.getItem('saber-access-token')||'',u:localStorage.getItem('iClass-uuid')||''});}catch(e){return '';}})()"
-                                        ) { raw ->
-                                            if (settled) return@evaluateJavascript
-                                            val cleanJson = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull().orEmpty()
-                                            if (cleanJson.startsWith("{")) {
-                                                val obj = runCatching { JSONObject(cleanJson) }.getOrNull()
-                                                val tok = obj?.optString("t").orEmpty().trim()
-                                                val uid = obj?.optString("u").orEmpty().trim()
-                                                if (tok.isNotBlank()) {
-                                                    sessionFromUcloudCookies(identity, tok, uid)?.let { finish(it) }
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -303,25 +337,13 @@ internal object BuptWebSessionBridge {
                     val checker = object : Runnable {
                         override fun run() {
                             if (settled) return
-                            val pair = extractUcloudCookies()
-                            if (pair != null) {
-                                val session = sessionFromUcloudCookies(identity, pair.first, pair.second)
-                                if (session != null) {
-                                    finish(session)
-                                    return
-                                }
-                            }
-                            handler.postDelayed(this, 250L)
+                            checkSession(created)
+                            if (!settled && cont.isActive) handler.postDelayed(this, 350L)
                         }
                     }
                     pollRunnable = checker
-                    if (forceRefresh) {
-                        // Only touch teaching-cloud keys on a local document with the exact origin.
-                        prepareWebLogin(created)
-                    } else {
-                        created.loadUrl(UCLOUD_SSO_ENTRY_URL)
-                        handler.postDelayed(checker, 350L)
-                    }
+                    created.loadUrl(UCLOUD_SSO_ENTRY_URL)
+                    handler.postDelayed(checker, 350L)
                 }
             }
         }

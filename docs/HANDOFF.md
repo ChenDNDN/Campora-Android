@@ -1,3 +1,9 @@
+## 1.3.62 / 156 · 教学云会话恢复
+
+分支 `fix/ucloud-session-recovery`，基于 `7fdf2f6`。会话到期或接口明确拒绝后，清理教学云网页登录数据，再使用保存的账号密码认证。无保存密码时尝试单点登录。离线时暂停，密码错误或需要人工验证时停止自动重试。
+
+本地调试构建和 229 项单元测试通过。真机验证 — 未验证。请按 [测试清单](TESTING.md) 复测自然到期后作业、详情和其他校园服务。远端构建结果见[分支工作流](https://github.com/campora-team/campora-android/actions?query=branch%3Afix%2Fucloud-session-recovery)。
+
 ## 1.3.60 / 154 · 组织仓库迁移
 
 分支 `docs/organization-migration`，基于 `4cdd5d8`。已检查客户端链接替换和版本号。构建与真机验证尚未执行。请复测反馈与帮助入口，以及两份离线协议中的问题链接。

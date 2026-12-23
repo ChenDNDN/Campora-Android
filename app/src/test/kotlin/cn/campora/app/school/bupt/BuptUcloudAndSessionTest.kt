@@ -18,6 +18,38 @@ import cn.campora.app.feature.academic.AcademicAssignmentsLogic
 import cn.campora.app.school.*
 
 class BuptUcloudAndSessionTest {
+    @Test fun lateStorageWriteCanReplaceDeniedPrimaryOnOfficialOrigin() {
+        val bridge = BuptWebSessionBridge
+        val id = SchoolIdentity("2023123456", "测试", 1000L, "bupt")
+        fun sample(raw: String) = bridge.usableSession(
+            id, bridge.storageCandidates(raw), { it == "denied" }, 1000L
+        )
+        assertNull(sample("null"))
+        assertNull(sample(JSONObject.quote("{}")))
+        val raw = JSONObject().put("primary", "denied").put("alternate", "fresh").put("uid", "u")
+        assertEquals("fresh", sample(JSONObject.quote(raw.toString()))?.access)
+        assertTrue(bridge.isUcloudUrl("https://ucloud.bupt.edu.cn/"))
+        assertFalse(bridge.isUcloudUrl("https://ucloud.bupt.edu.cn.example.org/"))
+        assertFalse(bridge.isUcloudUrl("http://ucloud.bupt.edu.cn/"))
+    }
+
+    @Test fun renewalIgnoresRejectedExpiredAndWrongAccountUntilFreshSessionArrives() {
+        val id = SchoolIdentity("2023123456", "测试", 1000L, "bupt")
+        fun token(account: String, expiry: Long): String {
+            val data = JSONObject().put("user_name", account).put("exp", expiry).put("user_id", "u")
+            return "test." + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(data.toString().toByteArray()) + ".test"
+        }
+        val stale = listOf("rejected", token(id.studentId, 1), token(id.studentId, 100),
+            token("2023999999", 4000))
+        fun read(values: List<String>) = BuptWebSessionBridge.usableSession(
+            id, values.asSequence().map { it to "u" }, { it == "rejected" }, 1000L
+        )
+        assertNull(read(stale))
+        val fresh = token(id.studentId, 4000)
+        assertEquals(fresh, read(stale + fresh)?.access)
+    }
+
     @Test fun webSessionBridgeAllowsOnlyBuptHostsAndFormatsCookies() {
         assertTrue(BuptWebSessionBridge.isAllowedHost("bupt.edu.cn"))
         assertTrue(BuptWebSessionBridge.isAllowedHost("auth.bupt.edu.cn"))
