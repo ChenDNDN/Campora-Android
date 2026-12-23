@@ -1,3 +1,8 @@
+# 1.3.61 / 155（补全仓库迁移剩余链接）
+
+- 将备用 Release 下载地址（`CamporaCloudModels.kt` / `CamporaCloudApiTest.kt`）、《开源许可》（`licenses.html`）与 `docs/TASKS.md` 中遗留的旧仓库链接统一更新至 `campora-team/campora-android`。
+- 本地通过 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 与 `:app:assembleRelease`；真机验证 — **未验证**。
+
 # 1.3.60 / 154（仓库迁移）
 
 - 反馈、帮助中心、隐私政策与使用条款中的 GitHub 链接已更新至 `campora-team/campora-android`。
