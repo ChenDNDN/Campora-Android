@@ -173,12 +173,16 @@ internal class SchoolSessionManager(
         _schoolStatus.value=""
         viewModelScope.launch {
             try {
+                val beforeLogin = schoolGeneration
                 val outcome=teaching.login(current.studentId,password)
+                if (beforeLogin != schoolGeneration) return@launch
                 check(outcome.identity.schoolId == current.schoolId && outcome.identity.studentId == current.studentId)
+                val gen = ++schoolGeneration
                 withContext(Dispatchers.IO) {
                     schoolStore.save(outcome.identity,outcome.session,outcome.ssoCookies)
                     schoolStore.saveAuthPassword(teaching.schoolId,outcome.identity.studentId,password)
                 }
+                if (gen != schoolGeneration) return@launch
                 teaching.setSession(outcome.session)
                 _schoolSsoCookies.value=outcome.ssoCookies
                 _schoolSavedPassword.value=true
@@ -323,13 +327,14 @@ internal class SchoolSessionManager(
         _schoolBusy.value=true
         viewModelScope.launch {
             try {
+                teaching.allowNetworkRetry()
                 if (session == null) {
                     val recovered = teaching.ensureFreshSession(forceRefresh = true, rejectedAccessToken = null)
                     if (gen == schoolGeneration && _schoolIdentity.value?.studentId == studentId) {
                         if (recovered != null) {
                             _schoolStatus.value = "学校会话刷新成功。"
-                        } else if (!_schoolSavedPassword.value) {
-                            _schoolStatus.value = "请重新登录。"
+                        } else {
+                            _schoolStatus.value = _schoolSessionState.value.ifBlank { "请重新登录。" }
                         }
                     }
                     return@launch
@@ -339,6 +344,11 @@ internal class SchoolSessionManager(
                     is RefreshSchoolSessionOutcome.Recovered -> {
                         if(gen==schoolGeneration && _schoolIdentity.value?.studentId==studentId) {
                             _schoolStatus.value="学校会话刷新成功。"
+                        }
+                    }
+                    RefreshSchoolSessionOutcome.Retained -> {
+                        if (gen == schoolGeneration && _schoolIdentity.value?.studentId == studentId) {
+                            _schoolStatus.value = "刷新未成功，已保留原会话。"
                         }
                     }
                     RefreshSchoolSessionOutcome.Expired -> {

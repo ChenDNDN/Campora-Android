@@ -13,6 +13,7 @@ internal data class TeachingAuthOutcome(
 internal sealed interface RefreshSchoolSessionOutcome {
     data class Refreshed(val session: TeachingSession) : RefreshSchoolSessionOutcome
     data class Recovered(val session: TeachingSession) : RefreshSchoolSessionOutcome
+    data object Retained : RefreshSchoolSessionOutcome
     data object Expired : RefreshSchoolSessionOutcome
     data object NetworkError : RefreshSchoolSessionOutcome
     data object Ignored : RefreshSchoolSessionOutcome
