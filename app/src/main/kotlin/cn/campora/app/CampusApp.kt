@@ -20,6 +20,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -102,6 +104,12 @@ import cn.campora.app.school.*
     var dailyChannelSheetOpen by rememberSaveable { mutableStateOf(false) }
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
+    val cosmetics by vm.qqAccount.cosmetics.collectAsStateWithLifecycle()
+    LaunchedEffect(qqState.ready, qqState.profile?.accountUid) {
+        if (qqState.ready && qqState.profile != null) {
+            vm.qqAccount.refreshCosmetics()
+        }
+    }
     val avatarCacheContext = LocalContext.current.applicationContext
     LaunchedEffect(qqState.ready, qqState.profile == null) {
         if (qqState.ready && qqState.profile == null) {
@@ -154,20 +162,42 @@ import cn.campora.app.school.*
     val settingsShowing=motion.from.settings!=null || motion.to.settings!=null
     val scannerShowing=motion.from.scanner || motion.to.scanner
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
-    fun settleDrawer(open:Boolean) {
-        if(!open && !drawerOpen && drawerProgress==0f) return
+    var drawerHapticFired by remember { mutableStateOf(false) }
+    val drawerToast = remember { CampusToastController() }
+    fun settleDrawer(open:Boolean, onSettled: (() -> Unit)? = null) {
+        if(!open && !drawerOpen && drawerProgress==0f) { onSettled?.invoke(); return }
         drawerAnimation?.cancel()
+        val wasFullyOpen = drawerProgress >= 0.99f
         drawerOpen=open
-        if(open) { focusManager.clearFocus(); keyboard?.hide() }
+        if(open) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            drawerToast.dismissPage()
+        } else {
+            drawerHapticFired = false
+        }
+        val duration = if(open) PushDrawerMotion.expandDurationMs else PushDrawerMotion.collapseDurationMs
         drawerAnimation=scope.launch {
-            animate(initialValue=drawerProgress,targetValue=if(open) 1f else 0f,
-                animationSpec=tween(270,easing=FastOutSlowInEasing)) { value,_ ->
+            animate(
+                initialValue=drawerProgress,
+                targetValue=if(open) 1f else 0f,
+                animationSpec=tween(duration,easing=FastOutSlowInEasing)
+            ) { value,_ ->
                 drawerProgress=value.coerceIn(0f,1f)
             }
             drawerProgress=if(open) 1f else 0f
+            if(open && !wasFullyOpen && !drawerHapticFired) {
+                drawerHapticFired = true
+                if(hapticsEnabled) {
+                    runCatching {
+                        activity?.window?.decorView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                }
+            }
+            onSettled?.invoke()
         }
     }
-    val toast = remember { CampusToastController() }
+    val toast = drawerToast
     val currentToast by toast.current.collectAsStateWithLifecycle()
     val pageName = when {
         showOnboarding -> "onboarding"
@@ -497,24 +527,66 @@ import cn.campora.app.school.*
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
             }) {
-            // The panel enters from the left at exactly the same speed as the page.
-            if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
-                .graphicsLayer { translationX=-size.width*(1f-menuProgress) }
-                .background(MaterialTheme.colorScheme.surface)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal=24.dp),contentAlignment=Alignment.Center) {
-                Column(horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text("恭喜，找到一间空闲侧栏。",fontSize=21.sp,lineHeight=30.sp,
-                        fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
-                    Text("本侧栏正在认真摸鱼。",fontSize=14.sp,lineHeight=21.sp,
-                        color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
-                    Text("别等了，左滑回去上课吧。",fontSize=13.sp,lineHeight=19.sp,
-                        color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
-                }
+            // Parallax push drawer panel: moves -20% -> 0 while staying razor-sharp (no blur/scrim).
+            if(drawerVisible) {
+                val drawerDark = LocalCampusDark.current
+                val drawerCorner = PushDrawerMotion.mainCornerDpFor(menuProgress)
+                PushDrawerPanel(
+                    profile = qqState.profile,
+                    business = business,
+                    dark = drawerDark,
+                    themeMode = mode,
+                    onOpenProfile = {
+                        settleDrawer(false) {
+                            if (qqState.profile != null) goLatest("my/profile")
+                            else authOverlayOpen = true
+                        }
+                    },
+                    onOpenScanner = { settleDrawer(false) { goLatest("scanner") } },
+                    onOpenPersonalization = { settleDrawer(false) { goLatest("settings/personalization") } },
+                    onOpenHelpFeedback = { settleDrawer(false) { goLatest("settings/about") } },
+                    onOpenSettings = { settleDrawer(false) { goLatest("settings") } },
+                    onToggleTheme = { vm.theme(if (drawerDark) "light" else "dark") },
+                    onResetThemeSystem = {
+                        vm.theme("system")
+                        toast.show("已恢复跟随系统主题")
+                    },
+                    ringOverlay = cosmetics.activeRing?.let { ring ->
+                        { cn.campora.app.feature.account.AvatarRingOverlay(ring, dark = drawerDark, strokeWidth = 2.5.dp) }
+                    },
+                    nameplateSlot = cosmetics.activeNameplate?.let { plate ->
+                        { cn.campora.app.feature.account.NameplateChip(plate, dark = drawerDark) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth(PushDrawerMotion.fraction)
+                        .graphicsLayer {
+                            translationX = size.width * PushDrawerMotion.drawerOffsetFraction(menuProgress)
+                        }
+                )
             }
-            Box(Modifier.fillMaxSize().graphicsLayer { translationX=size.width*PushDrawerMotion.fraction*menuProgress }
-                .then(if(drawerVisible) Modifier.clearAndSetSemantics { } else Modifier)) {
+            val mainCornerDp = PushDrawerMotion.mainCornerDpFor(menuProgress)
+            val mainBlurDp = PushDrawerMotion.blurRadiusDpFor(menuProgress)
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                translationX = size.width * PushDrawerMotion.mainOffsetFraction(menuProgress)
+                val s = PushDrawerMotion.mainScaleFor(menuProgress)
+                scaleX = s
+                scaleY = s
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                if (mainCornerDp > 0.1f) {
+                    val r = mainCornerDp.dp
+                    shape = RoundedCornerShape(topStart = r, bottomStart = r)
+                    clip = true
+                } else {
+                    clip = false
+                }
+                if (mainBlurDp > 0.25f && android.os.Build.VERSION.SDK_INT >= 31) {
+                    val px = mainBlurDp.dp.toPx()
+                    renderEffect = android.graphics.RenderEffect.createBlurEffect(px, px, android.graphics.Shader.TileMode.CLAMP)
+                        .asComposeRenderEffect()
+                } else {
+                    renderEffect = null
+                }
+            }.then(if(drawerVisible) Modifier.clearAndSetSemantics { } else Modifier)) {
             Scaffold(
                 modifier=Modifier.fillMaxSize(),
                 containerColor=MaterialTheme.colorScheme.background,
@@ -665,9 +737,9 @@ import cn.campora.app.school.*
                         }
                     }
 
-                    campusPage("services") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
+                    campusPage("services") { FunctionsHubPage(business) { goLatest(it) } }
                     campusPage("services/detail") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
-                    campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) }) }
+                    campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) },cosmetics) }
                     campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},"school_web/notices" in business.provider.webRoutes && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) {
@@ -722,7 +794,7 @@ import cn.campora.app.school.*
                     }
                     })
                 })
-                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha(LocalCampusDark.current)*menuProgress)))
+                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha(menuProgress))))
             }
             // No pointer observer exists when closed: course-table swipes and system gestures
             // never open this drawer. While visible, this overlay owns input instead of the page.
@@ -735,14 +807,25 @@ import cn.campora.app.school.*
                         }
                     }
                 }
-                .pointerInput(drawerOpen) {
-                    if(drawerOpen) detectHorizontalDragGestures(
-                        onDragStart={ drawerAnimation?.cancel() },
-                        onDragCancel={ settleLatest(true) },
-                        onDragEnd={ settleLatest(!PushDrawerMotion.shouldClose(drawerProgress)) },
-                        onHorizontalDrag={ change,delta ->
+                .pointerInput(Unit) {
+                    val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            drawerAnimation?.cancel()
+                            velocityTracker.resetTracking()
+                        },
+                        onDragCancel = {
+                            val vx = velocityTracker.calculateVelocity().x
+                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
+                        },
+                        onDragEnd = {
+                            val vx = velocityTracker.calculateVelocity().x
+                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
+                        },
+                        onHorizontalDrag = { change, delta ->
                             change.consume()
-                            drawerProgress=PushDrawerMotion.drag(drawerProgress,delta,size.width.toFloat())
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            drawerProgress = PushDrawerMotion.drag(drawerProgress, delta, size.width.toFloat())
                         }
                     )
                 }.clearAndSetSemantics {

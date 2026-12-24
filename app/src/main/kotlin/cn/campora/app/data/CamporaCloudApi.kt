@@ -63,6 +63,10 @@ internal interface CamporaCloudGateway {
     suspend fun fetchSessions(token: String): Result<Pair<Int, Int>>
     suspend fun revokeOtherSessions(token: String): Result<Int>
     suspend fun fetchMe(token: String): Result<CamporaCloudUser>
+    suspend fun fetchCosmetics(token: String): Result<UserCosmeticsState> =
+        Result.failure(UnsupportedOperationException("cosmetics_unsupported"))
+    suspend fun updateCosmetics(token: String, ringId: String?, nameplateId: String?): Result<UserCosmeticsState> =
+        Result.failure(UnsupportedOperationException("cosmetics_unsupported"))
     suspend fun logoutCloud(token: String): Boolean
     suspend fun deleteCloudAccount(token: String): Result<Unit>
     suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo>
@@ -399,6 +403,33 @@ internal class CamporaCloudClient(
                 .get()
                 .build()
             CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    override suspend fun fetchCosmetics(token: String): Result<UserCosmeticsState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/cosmetics"))
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+            CosmeticsCodec.parse(executeJson(req))
+        }
+    }
+
+    override suspend fun updateCosmetics(
+        token: String,
+        ringId: String?,
+        nameplateId: String?
+    ): Result<UserCosmeticsState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val payload = CosmeticsCodec.encodeEquip(ringId, nameplateId)
+            val req = Request.Builder()
+                .url(url("/v1/me/cosmetics"))
+                .header("Authorization", "Bearer $token")
+                .put(payload.toRequestBody(jsonMedia))
+                .build()
+            CosmeticsCodec.parse(executeJson(req))
         }
     }
 

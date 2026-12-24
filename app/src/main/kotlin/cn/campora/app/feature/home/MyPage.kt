@@ -29,7 +29,8 @@ import cn.campora.app.school.CampusSchools
 @Composable internal fun MyPage(
     profile: QqProfile?,
     business: CampusBusinessContext,
-    go: (String) -> Unit
+    go: (String) -> Unit,
+    cosmetics: cn.campora.app.data.UserCosmeticsState = cn.campora.app.data.UserCosmeticsState()
 ) {
     val school = business.school
     val identity = business.identity
@@ -79,29 +80,39 @@ import cn.campora.app.school.CampusSchools
                     .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    Modifier.size(64.dp)
-                        .clip(CircleShape)
-                        .background(CampusPalette.control(dark)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(SettingsGlyphs.account, null, Modifier.size(32.dp), tint = muted)
-                    if (avatarModel != null) AsyncImage(
-                        model = avatarModel,
-                        contentDescription = "账户头像",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .clip(CircleShape)
+                            .background(CampusPalette.control(dark)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(SettingsGlyphs.account, null, Modifier.size(32.dp), tint = muted)
+                        if (avatarModel != null) AsyncImage(
+                            model = avatarModel,
+                            contentDescription = "账户头像",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    cn.campora.app.feature.account.AvatarRingOverlay(cosmetics.activeRing, dark = dark, strokeWidth = 2.5.dp)
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        profile?.nickname?.ifBlank { "Campora 用户" } ?: "登录 / 注册账户",
-                        style = CampusTypography.pageTitle.copy(fontSize = CampusTypography.coreValue.fontSize.times(1.09f), fontWeight = FontWeight.SemiBold),
-                        color = scheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            profile?.nickname?.ifBlank { "Campora 用户" } ?: "登录 / 注册账户",
+                            style = CampusTypography.pageTitle.copy(fontSize = CampusTypography.coreValue.fontSize.times(1.09f), fontWeight = FontWeight.SemiBold),
+                            color = scheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        cn.campora.app.feature.account.NameplateChip(cosmetics.activeNameplate, dark = dark)
+                    }
                     Text(
                         when {
                             profile == null -> "使用邮箱或 QQ 生成 Campora ID"

@@ -359,28 +359,101 @@ import cn.campora.app.school.*
         )
     }
 
-    if (confirmation.isNotEmpty()) {
+    if (confirmation == "delete_cloud") {
+        var confirmText by remember { mutableStateOf("") }
+        val expected = "我确认注销账户"
+        val matched = confirmText.trim() == expected
+        val deleteBusy = state.busy || state.cloudBusy
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { confirmation = "" },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(panel)
+                    .then(
+                        CampusPalette.cardBorder(dark).let { stroke ->
+                            if (stroke.alpha > 0f) Modifier.border(.5.dp, stroke, RoundedCornerShape(28.dp)) else Modifier
+                        }
+                    )
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("注销 Campora 账户？", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                Text(
+                    "注销后你的 Campora 账户、头像和资料将被永久删除且无法恢复，学校认证与本地课表不受影响。请输入「$expected」以确认。",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = muted
+                )
+                AccountInputField(
+                    value = confirmText,
+                    onChange = { confirmText = it },
+                    label = "确认文字",
+                    placeholder = expected,
+                    enabled = !deleteBusy,
+                    password = false,
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                    fill = if (dark) CampusPalette.darkControl else Color.White,
+                    outline = outline,
+                    ink = ink,
+                    muted = muted,
+                    onAction = {
+                        if (matched && !deleteBusy) {
+                            confirmation = ""
+                            repo.deleteCloudAccount()
+                        }
+                    }
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                            .background(CampusPalette.control(dark))
+                            .campusClickable(role = Role.Button) { confirmation = "" },
+                        contentAlignment = Alignment.Center
+                    ) { Text("取消", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink) }
+                    val danger = CampusPalette.danger(dark)
+                    Box(
+                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                            .background(if (matched) danger else danger.copy(alpha = 0.35f))
+                            .campusClickable(enabled = matched && !deleteBusy, role = Role.Button) {
+                                confirmation = ""
+                                repo.deleteCloudAccount()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "确认注销",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (dark) CampusPalette.darkInk else Color.White
+                        )
+                    }
+                }
+            }
+        }
+    } else if (confirmation.isNotEmpty()) {
         val action = confirmation
         SchoolConfirmationCard(
             title = when (action) {
                 "unbind_email" -> "解绑邮箱登录？"
                 "unbind_qq" -> "解绑 QQ 账户？"
                 "revoke_others" -> "退出其他所有设备？"
-                "delete_cloud" -> "注销 Campora 账户？"
                 else -> "退出当前账户？"
             },
             message = when (action) {
                 "unbind_email" -> "解绑后将无法使用邮箱和密码登录，但你的 Campora ID 与 QQ 登录会完整保留。"
                 "unbind_qq" -> "解绑后将无法使用该 QQ 登录，但你的 Campora ID 与邮箱密码登录会完整保留。"
                 "revoke_others" -> "其他设备上的登录将立即失效，需要重新登录才能继续使用。"
-                "delete_cloud" -> "注销后你的 Campora 账户、头像和资料将被永久删除且无法恢复，学校认证与本地课表不受影响。"
                 else -> "退出后需要重新登录 Campora 账户，学校认证与本地课表不受影响。"
             },
             confirmLabel = when (action) {
                 "unbind_email" -> "确认解绑"
                 "unbind_qq" -> "确认解绑"
                 "revoke_others" -> "退出其他设备"
-                "delete_cloud" -> "确认注销"
                 else -> "退出登录"
             },
             panel = panel,
@@ -394,7 +467,6 @@ import cn.campora.app.school.*
                     "unbind_email" -> repo.unbindEmail()
                     "unbind_qq" -> repo.unbindQq()
                     "revoke_others" -> repo.revokeOtherSessions()
-                    "delete_cloud" -> repo.deleteCloudAccount()
                     else -> repo.logout(withdraw = false)
                 }
             }

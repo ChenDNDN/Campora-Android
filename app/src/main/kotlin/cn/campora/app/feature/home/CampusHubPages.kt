@@ -3,20 +3,32 @@ package cn.campora.app.feature.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import org.json.JSONObject
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
@@ -40,8 +52,29 @@ import cn.campora.app.navigation.BusinessNavigation
     else -> SettingsGlyphs.info
 }
 
-/** Rebuilt Campus Services page (校园服务): customizable Home shortcuts (4-8 icons) on top,
- *  and independent 4-column square icon grid below excluding the 5 items already in Daily. */
+/** Top-level Functions tab (功能): holds the Campus Services entry card now, leaving room for future features. */
+@Composable internal fun FunctionsHubPage(
+    context: CampusBusinessContext,
+    go: (String) -> Unit
+) {
+    Page {
+        item(key = "functions-campus-services") {
+            CampusListGroup {
+                CampusListRow(
+                    icon = SettingsGlyphs.campus,
+                    title = "校园服务",
+                    subtitle = if (context.stage == CampusStage.NO_SCHOOL) "选择学校后查看可用服务" else "首页快捷入口与本校服务",
+                    large = true,
+                    onClick = { go("services/detail") }
+                )
+            }
+        }
+    }
+}
+
+/** Rebuilt Campus Services page (校园服务): grouped white/dark cards matching Home style (no per-icon
+ *  white borders), clear 12sp labels under every icon, 4-column grid excluding the 5 Daily items,
+ *  one-tap add from All Services (dimmed once added), and long-press drag reorder in Home Shortcuts. */
 @Composable internal fun MorePage(
     context: CampusBusinessContext,
     homeShortcuts: List<String> = listOf("grades", "rooms", "map", "bus"),
@@ -51,68 +84,111 @@ import cn.campora.app.navigation.BusinessNavigation
     val dark = LocalCampusDark.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val ink = MaterialTheme.colorScheme.onSurface
-    val card = CampusPalette.card(dark)
-    val border = CampusPalette.cardBorder(dark)
+    val toast = LocalCampusToast.current
+    val tapFeedback = rememberCampusTapFeedback()
     val groups = CampusBusinessPolicy.visibleGroups(context)
     val allAvailableEntries = groups.flatMap { it.entries }.distinctBy { it.route }
     val dailyRoutes = dailyDestinations.map { it.route }.toSet()
-    val serviceEntries = allAvailableEntries.filter { it.route !in dailyRoutes }
-    var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val serviceGroups = groups.mapNotNull { g ->
+        val filtered = g.entries.filter { it.route !in dailyRoutes }
+        if (filtered.isEmpty()) null else g.copy(entries = filtered)
+    }
+    val defaultShortcuts = listOf("grades", "rooms", "map", "bus").filter { r ->
+        allAvailableEntries.any { it.route == r }
+    }.ifEmpty { allAvailableEntries.take(4).map { it.route } }
+    var editing by remember { mutableStateOf(false) }
 
     val selectedEntries = homeShortcuts.mapNotNull { route ->
         allAvailableEntries.firstOrNull { it.route == route }
     }.take(8)
-    val selectedSet = selectedEntries.map { it.route }.toSet()
-    val candidateEntries = allAvailableEntries.filter { it.route !in selectedSet }
+    val selectedRoutes = selectedEntries.map { it.route }
+    val selectedSet = selectedRoutes.toSet()
 
     @Composable
-    fun ServiceSquareTile(
+    fun ServiceIconTile(
         title: String,
         icon: ImageVector,
         badge: String? = null,
         dimmed: Boolean = false,
-        onClick: () -> Unit
+        dragging: Boolean = false,
+        dragOffsetX: Float = 0f,
+        dragOffsetY: Float = 0f,
+        modifier: Modifier = Modifier,
+        onClick: (() -> Unit)? = null
     ) {
-        val tileShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+        val chipBg = if (dark) CampusPalette.control(dark) else CampusPalette.background(dark)
+        val badgeFill = when (badge) {
+            "−" -> CampusPalette.danger(dark)
+            "↗" -> if (dark) CampusPalette.darkPopup else Color.White
+            else -> CampusPalette.accent(dark)
+        }
+        val badgeInk = when (badge) {
+            "−" -> if (dark) CampusPalette.darkInk else Color.White
+            "↗" -> muted
+            else -> CampusPalette.onAccent(dark)
+        }
         Column(
-            modifier = Modifier
-                .aspectRatio(1f)
-                .clip(tileShape)
-                .background(card.copy(alpha = if (dimmed) 0.55f else 1f))
-                .then(if (border.alpha > 0f) Modifier.border(0.5.dp, border, tileShape) else Modifier)
-                .campusClickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(contentAlignment = Alignment.TopEnd) {
-                Box(Modifier.padding(4.dp)) {
-                    HomeGlyph(icon)
+            modifier = modifier
+                .zIndex(if (dragging) 2f else 0f)
+                .graphicsLayer {
+                    val s = if (dragging) 1.08f else 1f
+                    scaleX = s
+                    scaleY = s
+                    translationX = dragOffsetX
+                    translationY = dragOffsetY
+                    alpha = if (dimmed) 0.42f else 1f
                 }
-                if (badge != null) {
-                    Text(
-                        badge,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (badge == "−") CampusPalette.danger(dark) else CampusPalette.accent(dark)
+                .clip(RoundedCornerShape(16.dp))
+                .then(if (onClick != null) Modifier.campusClickable(role = Role.Button, onClick = onClick) else Modifier)
+                .padding(horizontal = 3.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(50.dp)
+                        .background(chipBg, RoundedCornerShape(15.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (dimmed) muted else ink,
+                        modifier = Modifier.size(23.dp)
                     )
                 }
+                if (badge != null) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(badgeFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            badge,
+                            fontSize = 12.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeInk
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(6.dp))
             Text(
-                title,
-                style = CampusTypography.badge,
+                text = title,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Medium,
                 color = if (dimmed) muted else ink,
-                maxLines = 1
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 
     Page {
-        item(key = "services-heading") {
-            Heading("校园服务", "首页快捷入口与全部服务")
-        }
-
         if (!context.ready) {
             item(key = "more-loading") {
                 CampusListGroup {
@@ -145,75 +221,139 @@ import cn.campora.app.navigation.BusinessNavigation
             }
         } else {
             item(key = "home-shortcuts-editor") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val latestRoutes by rememberUpdatedState(selectedRoutes)
+                val latestOnUpdate by rememberUpdatedState(onUpdateHomeShortcuts)
+                var gridSize by remember { mutableStateOf(IntSize.Zero) }
+                var draggedIndex by remember { mutableIntStateOf(-1) }
+                var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                val rowsCount = ((selectedEntries.size + 3) / 4).coerceAtLeast(1)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "首页展示（${selectedEntries.size}/8）",
+                            if (editing) "首页展示（${selectedEntries.size}/8 · 长按拖动排序）" else "首页展示（${selectedEntries.size}/8）",
                             Modifier.weight(1f),
                             style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
                             color = muted
                         )
+                        if (editing && defaultShortcuts.size >= 4) {
+                            Text(
+                                "恢复默认",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = muted,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .campusClickable(role = Role.Button) {
+                                        tapFeedback()
+                                        onUpdateHomeShortcuts(defaultShortcuts)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                         Text(
                             if (editing) "完成" else "编辑",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = CampusPalette.accent(dark),
                             modifier = Modifier
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                .campusClickable(role = Role.Button) { editing = !editing }
+                                .clip(RoundedCornerShape(50))
+                                .campusClickable(role = Role.Button) {
+                                    draggedIndex = -1
+                                    dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                    editing = !editing
+                                }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        selectedEntries.chunked(4).forEach { rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                rowItems.forEach { entry ->
-                                    Box(Modifier.weight(1f)) {
-                                        ServiceSquareTile(
+                    HomeSurface {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 8.dp)
+                                .onSizeChanged { gridSize = it }
+                                .pointerInput(editing, rowsCount) {
+                                    if (!editing) return@pointerInput
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { start ->
+                                            val count = latestRoutes.size
+                                            if (count < 2 || gridSize.width <= 0 || gridSize.height <= 0) return@detectDragGesturesAfterLongPress
+                                            val cellW = gridSize.width / 4f
+                                            val cellH = gridSize.height / rowsCount.toFloat()
+                                            val col = (start.x / cellW).toInt().coerceIn(0, 3)
+                                            val row = (start.y / cellH).toInt().coerceIn(0, rowsCount - 1)
+                                            val idx = row * 4 + col
+                                            if (idx in 0 until count) {
+                                                draggedIndex = idx
+                                                dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            draggedIndex = -1
+                                            dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        },
+                                        onDragCancel = {
+                                            draggedIndex = -1
+                                            dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        },
+                                        onDrag = { change, amount ->
+                                            val from = draggedIndex
+                                            val list = latestRoutes
+                                            if (from < 0 || from !in list.indices || gridSize.width <= 0 || gridSize.height <= 0) return@detectDragGesturesAfterLongPress
+                                            change.consume()
+                                            dragOffset += amount
+                                            val cellW = gridSize.width / 4f
+                                            val cellH = gridSize.height / rowsCount.toFloat()
+                                            val centerX = (from % 4 + 0.5f) * cellW + dragOffset.x
+                                            val centerY = (from / 4 + 0.5f) * cellH + dragOffset.y
+                                            val col = (centerX / cellW).toInt().coerceIn(0, 3)
+                                            val row = (centerY / cellH).toInt().coerceIn(0, rowsCount - 1)
+                                            val to = (row * 4 + col).coerceIn(0, list.lastIndex)
+                                            if (to != from) {
+                                                val moved = list.toMutableList()
+                                                val item = moved.removeAt(from)
+                                                moved.add(to, item)
+                                                val dx = ((from % 4) - (to % 4)) * cellW
+                                                val dy = ((from / 4) - (to / 4)) * cellH
+                                                dragOffset = androidx.compose.ui.geometry.Offset(dragOffset.x + dx, dragOffset.y + dy)
+                                                draggedIndex = to
+                                                tapFeedback()
+                                                latestOnUpdate(moved)
+                                            }
+                                        }
+                                    )
+                                },
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            selectedEntries.chunked(4).forEachIndexed { rowIndex, rowItems ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    rowItems.forEachIndexed { colIndex, entry ->
+                                        val globalIndex = rowIndex * 4 + colIndex
+                                        val isDragging = draggedIndex == globalIndex
+                                        ServiceIconTile(
                                             title = entry.title,
                                             icon = destinationGlyph(entry.route),
-                                            badge = if (editing && selectedEntries.size > 4) "−" else null,
-                                            onClick = {
+                                            badge = when {
+                                                editing && selectedEntries.size > 4 -> "−"
+                                                !editing && entry.external -> "↗"
+                                                else -> null
+                                            },
+                                            dragging = isDragging,
+                                            dragOffsetX = if (isDragging) dragOffset.x else 0f,
+                                            dragOffsetY = if (isDragging) dragOffset.y else 0f,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = if (isDragging) null else ({
                                                 if (editing) {
                                                     if (selectedEntries.size > 4) {
-                                                        onUpdateHomeShortcuts(selectedEntries.map { it.route }.filterNot { it == entry.route })
+                                                        onUpdateHomeShortcuts(selectedRoutes.filterNot { it == entry.route })
+                                                    } else {
+                                                        toast?.show("首页至少保留 4 个服务")
                                                     }
                                                 } else go(entry.route)
-                                            }
+                                            })
                                         )
-                                    }
-                                }
-                                repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                    if (editing && candidateEntries.isNotEmpty() && selectedEntries.size < 8) {
-                        Text(
-                            "点击添加到首页（最多 8 个，最少 4 个）",
-                            style = CampusTypography.caption,
-                            color = muted,
-                            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            candidateEntries.chunked(4).forEach { rowItems ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    rowItems.forEach { entry ->
-                                        Box(Modifier.weight(1f)) {
-                                            ServiceSquareTile(
-                                                title = entry.title,
-                                                icon = destinationGlyph(entry.route),
-                                                badge = "+",
-                                                dimmed = true,
-                                                onClick = {
-                                                    if (selectedEntries.size < 8) {
-                                                        onUpdateHomeShortcuts(selectedEntries.map { it.route } + entry.route)
-                                                    }
-                                                }
-                                            )
-                                        }
                                     }
                                     repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                                 }
@@ -223,26 +363,46 @@ import cn.campora.app.navigation.BusinessNavigation
                 }
             }
 
-            if (serviceEntries.isNotEmpty()) {
-                item(key = "all-services-grid") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "全部服务",
-                            Modifier.padding(start = 4.dp, top = 4.dp),
-                            style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
-                            color = muted
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            serviceEntries.chunked(4).forEach { rowItems ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(serviceGroups, key = { "service-group-${it.route}" }) { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (editing) "${group.title}（点击添加，已添加项已置灰）" else group.title,
+                        Modifier.padding(start = 4.dp, top = 4.dp),
+                        style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
+                        color = muted
+                    )
+                    HomeSurface {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            group.entries.chunked(4).forEach { rowItems ->
+                                Row(Modifier.fillMaxWidth()) {
                                     rowItems.forEach { entry ->
-                                        Box(Modifier.weight(1f)) {
-                                            ServiceSquareTile(
-                                                title = entry.title,
-                                                icon = destinationGlyph(entry.route),
-                                                onClick = { go(entry.route) }
-                                            )
-                                        }
+                                        val added = entry.route in selectedSet
+                                        ServiceIconTile(
+                                            title = entry.title,
+                                            icon = destinationGlyph(entry.route),
+                                            badge = when {
+                                                editing && !added -> "+"
+                                                !editing && entry.external -> "↗"
+                                                else -> null
+                                            },
+                                            dimmed = editing && added,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                if (editing) {
+                                                    if (added) {
+                                                        toast?.show("已在首页展示")
+                                                    } else if (selectedRoutes.size < 8) {
+                                                        tapFeedback()
+                                                        onUpdateHomeShortcuts(selectedRoutes + entry.route)
+                                                    } else {
+                                                        toast?.show("首页最多展示 8 个服务")
+                                                    }
+                                                } else go(entry.route)
+                                            }
+                                        )
                                     }
                                     repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                                 }

@@ -213,7 +213,7 @@ import cn.campora.app.motion.*
                         resumed = true
                         view.resume()
                     } else {
-                        if (!active && previewReady && lastCameraFrame == null) {
+                        if ((!active || !cameraLive || processing) && previewReady && lastCameraFrame == null) {
                             val texture = (0 until view.childCount).asSequence()
                                 .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
                             if (texture?.isAvailable == true) {
@@ -264,7 +264,7 @@ import cn.campora.app.motion.*
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = cameraFade }) {
                     AndroidView(factory={view},modifier=Modifier.fillMaxSize())
                     val frozenFrame = lastCameraFrame
-                    if (!active && frozenFrame != null) {
+                    if ((!active || !cameraLive || processing) && frozenFrame != null) {
                         Image(
                             bitmap = frozenFrame.asImageBitmap(),
                             contentDescription = null,

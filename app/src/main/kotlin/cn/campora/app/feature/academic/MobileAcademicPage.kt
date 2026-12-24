@@ -107,17 +107,6 @@ import cn.campora.app.school.*
                 contentColor=buttonInk,
                 onClick=connect
             )
-            if(state.savedPassword && state.account==account) {
-                OutlinedButton(
-                    interactionSource=rememberCampusPressSource(),
-                    enabled=ready,
-                    onClick={startQuery(); repo.refresh(campus)},
-                    modifier=Modifier.campusPrimaryButtonSize(),
-                    shape=RoundedCornerShape(50),
-                    contentPadding=SchoolAuthButtonContentPadding
-                ) { CampusCenteredButtonText("使用已保存密码重试") }
-                TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={confirmAction="forget_password"}) { Text("删除已保存密码") }
-            }
         } else {
             AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,{ startQuery(); repo.setAutoRefresh(it) })
             Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {

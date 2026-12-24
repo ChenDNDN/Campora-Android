@@ -350,7 +350,7 @@ private fun dashboardLessons(data: JSONObject, snapshot: JSONObject?, date: Loca
         }
         if (hasShortcuts) item(key = "home-services") {
             Column(Modifier.padding(bottom = CampusSpacing.cardGap).animateItem(placementSpec = placementSpec), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HomeSection("校园服务", "全部") { go("services") }
+                HomeSection("校园服务", "全部") { go("services/detail") }
                 HomeSurface {
                     val availableShortcuts: List<cn.campora.app.navigation.BusinessDestination> = remember(context.provider, homeShortcuts) {
                         val allEntries = cn.campora.app.navigation.BusinessNavigation.entries
