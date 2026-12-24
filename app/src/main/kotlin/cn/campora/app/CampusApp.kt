@@ -523,7 +523,20 @@ import cn.campora.app.school.*
         val overlayExiting = (downloadsActive && !downloadsOpen) || (aiActive && !aiOpen) ||
             (authOverlayActive && !authOverlayShowing) || (onboardingActive && !showOnboarding)
         var mainCommitBack by remember { mutableStateOf<(() -> Unit)?>(null) }
-        Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
+        val inboxState by vm.qqAccount.inbox.collectAsStateWithLifecycle()
+        LaunchedEffect(qqState.profile?.accountUid) {
+            if (qqState.profile != null) vm.qqAccount.refreshInbox()
+        }
+        val noticeSeenPrefs = remember(context) {
+            context.getSharedPreferences("campora_notices_seen", android.content.Context.MODE_PRIVATE)
+        }
+        val hasUnreadNotices = remember(cloudMeta.visibleNotices, drawerVisible, settingsOpen) {
+            val seen = noticeSeenPrefs.getStringSet("seen_ids", emptySet()).orEmpty()
+            cloudMeta.visibleNotices.any { it.id !in seen }
+        }
+        val hasUnreadInbox = inboxState.hasReminder
+        val outerBackdropColor = if (drawerVisible) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
+        Box(Modifier.fillMaxSize().clipToBounds().background(outerBackdropColor)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
             }.then(
@@ -561,13 +574,16 @@ import cn.campora.app.school.*
                     business = business,
                     dark = drawerDark,
                     themeMode = mode,
+                    hasUnreadNotices = hasUnreadNotices,
+                    hasUnreadInbox = hasUnreadInbox,
                     onOpenProfile = {
                         settleDrawer(false) {
                             if (qqState.profile != null) goLatest("my/profile")
                             else authOverlayOpen = true
                         }
                     },
-                    onOpenScanner = { settleDrawer(false) { goLatest("scanner") } },
+                    onOpenNotices = { settleDrawer(false) { goLatest("drawer/notices") } },
+                    onOpenInbox = { settleDrawer(false) { goLatest("drawer/inbox") } },
                     onOpenPersonalization = { settleDrawer(false) { goLatest("settings/personalization") } },
                     onOpenHelpFeedback = { settleDrawer(false) { goLatest("settings/about") } },
                     onOpenSettings = { settleDrawer(false) { goLatest("settings") } },
@@ -1003,6 +1019,7 @@ import cn.campora.app.school.*
                     downloadsProgress={ downloadsAnim.value },
                     downloadsHasItems=downloadItems.isNotEmpty(),
                     downloadsOnRequestClearAll={ confirmClearDownloads = true },
+                    showLeftBadge = hasUnreadNotices || hasUnreadInbox,
                     onLeft={
                         if(aiOpen) {
                             aiOpen = false

@@ -48,6 +48,8 @@ internal class QqAccountRepository(
     val state=_state.asStateFlow()
     private val _cosmetics=MutableStateFlow(UserCosmeticsState())
     val cosmetics=_cosmetics.asStateFlow()
+    private val _inbox=MutableStateFlow(UserInboxState())
+    val inbox=_inbox.asStateFlow()
     private val cloudTokenMutex=Mutex()
     private var session:QqSession?=null
     private var sdk:Tencent?=null
@@ -561,6 +563,71 @@ internal class QqAccountRepository(
                 )
                 onDone(false)
             }
+        }
+    }
+
+    fun refreshInbox() {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
+            _inbox.value = UserInboxState()
+            return
+        }
+        val gen = sessionGeneration
+        scope.launch {
+            val res = cloudClient.fetchInbox(token)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { _inbox.value = it }
+        }
+    }
+
+    fun markAllInboxRead() {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val gen = sessionGeneration
+        scope.launch {
+            val res = cloudClient.markAllInboxRead(token)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { _inbox.value = it }
+        }
+    }
+
+    fun markInboxRead(messageId: Long) {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val gen = sessionGeneration
+        scope.launch {
+            val res = cloudClient.markInboxRead(token, messageId)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { _inbox.value = it }
+        }
+    }
+
+    fun claimInboxMessage(messageId: Long, onDone: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
+            onDone(false, "请先登录账户")
+            return
+        }
+        val gen = sessionGeneration
+        _inbox.value = _inbox.value.copy(busy = true)
+        scope.launch {
+            val res = cloudClient.claimInboxMessage(token, messageId)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { claimed ->
+                _inbox.value = claimed.inbox
+                _cosmetics.value = claimed.cosmetics
+                onDone(true, null)
+            }.onFailure { err ->
+                _inbox.value = _inbox.value.copy(busy = false)
+                onDone(false, err.message)
+            }
+        }
+    }
+
+    fun deleteInboxMessage(messageId: Long, onDone: (Boolean) -> Unit = {}) {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val gen = sessionGeneration
+        scope.launch {
+            val res = cloudClient.deleteInboxMessage(token, messageId)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { _inbox.value = it }
+            onDone(res.isSuccess)
         }
     }
 

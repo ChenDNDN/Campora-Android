@@ -109,5 +109,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             }
         }
     }
+    fun showMessage(text: String) { _message.value = messagePage to text }
     fun clearMessage() { _message.value = null }
 }

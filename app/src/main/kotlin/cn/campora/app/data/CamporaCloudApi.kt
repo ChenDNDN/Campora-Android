@@ -67,6 +67,16 @@ internal interface CamporaCloudGateway {
         Result.failure(UnsupportedOperationException("cosmetics_unsupported"))
     suspend fun updateCosmetics(token: String, ringId: String?, nameplateId: String?): Result<UserCosmeticsState> =
         Result.failure(UnsupportedOperationException("cosmetics_unsupported"))
+    suspend fun fetchInbox(token: String): Result<UserInboxState> =
+        Result.failure(UnsupportedOperationException("inbox_unsupported"))
+    suspend fun markAllInboxRead(token: String): Result<UserInboxState> =
+        Result.failure(UnsupportedOperationException("inbox_unsupported"))
+    suspend fun markInboxRead(token: String, messageId: Long): Result<UserInboxState> =
+        Result.failure(UnsupportedOperationException("inbox_unsupported"))
+    suspend fun claimInboxMessage(token: String, messageId: Long): Result<InboxClaimResult> =
+        Result.failure(UnsupportedOperationException("inbox_unsupported"))
+    suspend fun deleteInboxMessage(token: String, messageId: Long): Result<UserInboxState> =
+        Result.failure(UnsupportedOperationException("inbox_unsupported"))
     suspend fun logoutCloud(token: String): Boolean
     suspend fun deleteCloudAccount(token: String): Result<Unit>
     suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo>
@@ -430,6 +440,61 @@ internal class CamporaCloudClient(
                 .put(payload.toRequestBody(jsonMedia))
                 .build()
             CosmeticsCodec.parse(executeJson(req))
+        }
+    }
+
+    override suspend fun fetchInbox(token: String): Result<UserInboxState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/inbox"))
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+            InboxCodec.parse(executeJson(req))
+        }
+    }
+
+    override suspend fun markAllInboxRead(token: String): Result<UserInboxState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/inbox/read-all"))
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody(jsonMedia))
+                .build()
+            InboxCodec.parse(executeJson(req))
+        }
+    }
+
+    override suspend fun markInboxRead(token: String, messageId: Long): Result<UserInboxState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/inbox/$messageId/read"))
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody(jsonMedia))
+                .build()
+            InboxCodec.parse(executeJson(req))
+        }
+    }
+
+    override suspend fun claimInboxMessage(token: String, messageId: Long): Result<InboxClaimResult> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/inbox/$messageId/claim"))
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody(jsonMedia))
+                .build()
+            InboxCodec.parseClaimResult(executeJson(req))
+        }
+    }
+
+    override suspend fun deleteInboxMessage(token: String, messageId: Long): Result<UserInboxState> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/inbox/$messageId"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+            InboxCodec.parse(executeJson(req))
         }
     }
 

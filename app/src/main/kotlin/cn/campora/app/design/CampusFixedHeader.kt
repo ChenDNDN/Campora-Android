@@ -184,6 +184,7 @@ internal object CampusHeaderGeometry {
 @Composable internal fun CampusFixedHeader(scene:CampusHeaderScene,motion:CampusMotionController,settings:SettingsHeaderBinding?,
     cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,authOverlayProgress:()->Float={ 0f },
     downloadsProgress:()->Float={ 0f },downloadsHasItems:Boolean=false,downloadsOnRequestClearAll:()->Unit={},
+    showLeftBadge:Boolean=false,
     onLeft:()->Unit,onGo:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val dark=LocalCampusDark.current
@@ -254,9 +255,20 @@ internal object CampusHeaderGeometry {
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,
-            Modifier.align(Alignment.TopStart)) {
-            HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{ maxOf(motion.value { if(it.header.back) 1f else 0f },authOverlayProgress().coerceIn(0f,1f)) },ink)
+        Box(Modifier.align(Alignment.TopStart)) {
+            FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,
+                Modifier) {
+                HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{ maxOf(motion.value { if(it.header.back) 1f else 0f },authOverlayProgress().coerceIn(0f,1f)) },ink)
+            }
+            if (showLeftBadge && !scene.back && authFrac < 0.1f && !drawerVisible) {
+                Box(
+                    Modifier.align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(CampusPalette.danger(dark))
+                )
+            }
         }
         if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
             val label=when {

@@ -86,23 +86,15 @@ private fun isPriorityNotice(notice: CamporaCloudNotice): Boolean {
     return notice.pinned || level == "warn" || level == "error"
 }
 
-/** Restores 1.3.26 pinned/normal notice visuals while preserving 1.3.27 inline normal notice collapse. */
+/** Home displays ONLY pinned notices; non-pinned notices live in the drawer Notifications page. */
 @Composable internal fun HomeCloudNoticesSection(
     cloudNotices: List<CamporaCloudNotice>,
     onDismissNotice: (String) -> Unit
 ) {
-    var normalExpanded by rememberSaveable { mutableStateOf(false) }
-    val priorityNotices = remember(cloudNotices) { cloudNotices.filter(::isPriorityNotice) }
-    val normalNotices = remember(cloudNotices) { cloudNotices.filterNot(::isPriorityNotice) }
-    val visibleNormals = if (normalExpanded) normalNotices else normalNotices.take(1)
-    val collapsedExtra = (normalNotices.size - 1).coerceAtLeast(0)
-
-    LaunchedEffect(normalNotices.size) {
-        if (normalNotices.size <= 1) normalExpanded = false
-    }
+    val pinnedNotices = remember(cloudNotices) { cloudNotices.filter { it.pinned } }
 
     AnimatedVisibility(
-        visible = cloudNotices.isNotEmpty(),
+        visible = pinnedNotices.isNotEmpty(),
         enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + expandVertically(
             animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
             expandFrom = Alignment.Top
@@ -113,22 +105,13 @@ private fun isPriorityNotice(notice: CamporaCloudNotice): Boolean {
         )
     ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            val allVisible = priorityNotices + visibleNormals
-            allVisible.forEachIndexed { idx, notice ->
-                val isFirstNormal = normalNotices.isNotEmpty() && notice.id == normalNotices.first().id
-                val inlineCollapseLabel = when {
-                    isFirstNormal && collapsedExtra > 0 && !normalExpanded -> "还有 $collapsedExtra 条公告"
-                    isFirstNormal && collapsedExtra > 0 && normalExpanded -> "收起"
-                    else -> null
-                }
+            pinnedNotices.forEachIndexed { idx, notice ->
                 key(notice.id) {
                     HomeNoticeBanner(
                         notice = notice,
-                        bottomGap = if (idx < allVisible.lastIndex) 12.dp else 0.dp,
-                        inlineActionLabel = inlineCollapseLabel,
-                        onInlineAction = if (inlineCollapseLabel != null) {
-                            { normalExpanded = !normalExpanded }
-                        } else null,
+                        bottomGap = if (idx < pinnedNotices.lastIndex) 12.dp else 0.dp,
+                        inlineActionLabel = null,
+                        onInlineAction = null,
                         onDismiss = { onDismissNotice(notice.id) }
                     )
                 }
@@ -160,18 +143,18 @@ private fun isPriorityNotice(notice: CamporaCloudNotice): Boolean {
     val (accent, pinnedLabel, normalLabel) = when (notice.level.lowercase()) {
         "warn" -> Triple(
             if (dark) Color(0xFFF6C667) else Color(0xFFB7790A),
-            "置顶提醒",
-            "提醒"
+            "重要通知",
+            "重要通知"
         )
         "error" -> Triple(
             if (dark) Color(0xFFFF8379) else Color(0xFFC93428),
-            "紧急置顶",
-            "重要"
+            "紧急通知",
+            "紧急通知"
         )
         else -> Triple(
             if (dark) Color(0xFF34D399) else Color(0xFF0E6B58),
             "置顶公告",
-            "公告"
+            "常规公告"
         )
     }
 
