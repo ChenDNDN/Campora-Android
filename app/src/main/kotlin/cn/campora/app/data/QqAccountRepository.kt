@@ -54,6 +54,8 @@ internal class QqAccountRepository(
     private var session:QqSession?=null
     private var sdk:Tencent?=null
     private var sessionGeneration=0L
+    private var inboxMutationSeq=0L
+    private var cosmeticsMutationSeq=0L
     private var qqAuthGeneration=0L
     private var loginListener:IUiListener?=null
     private var profileListener:IUiListener?=null
@@ -96,6 +98,24 @@ internal class QqAccountRepository(
         }.await()
     }
 
+    private fun accountKey(target:QqSession?):String? =
+        target?.profile?.accountUid?.takeIf { it.isNotBlank() }
+            ?: target?.cloudUserId?.takeIf { it > 0L }?.toString()
+
+    private fun resetAccountScopedData(newOwnerKey:String?=null) {
+        ++inboxMutationSeq
+        ++cosmeticsMutationSeq
+        _inbox.value = UserInboxState(ownerAccountUid = newOwnerKey)
+        _cosmetics.value = UserCosmeticsState(ownerAccountUid = newOwnerKey)
+    }
+
+    private fun isOwnedRequestActive(expectedGen:Long,expectedAccountKey:String?):Boolean {
+        val active=session ?: return false
+        if(sessionGeneration!=expectedGen) return false
+        if(expectedAccountKey.isNullOrBlank()) return false
+        return accountKey(active)==expectedAccountKey
+    }
+
     private fun isActiveSession(expectedGen:Long,expected:QqSession):Boolean {
         val active=session ?: return false
         if(sessionGeneration!=expectedGen) return false
@@ -133,9 +153,13 @@ internal class QqAccountRepository(
                             if(sessionGeneration==startGen) store.clear(false) else true
                         }.await()
                         if(sessionGeneration!=startGen) return@launch
+                        resetAccountScopedData()
                         _state.value=_state.value.copy(consent=mergedConsent,ready=true)
                     } else {
+                        val prevKey=accountKey(session)
+                        val nextKey=accountKey(restored)
                         session=restored
+                        if(prevKey!=nextKey) resetAccountScopedData(nextKey)
                         val synced=restored.hasValidCloudSession(now)
                         _state.value=_state.value.copy(
                             profile=restored.profile,
@@ -156,6 +180,7 @@ internal class QqAccountRepository(
                     }.await()
                     if(sessionGeneration!=startGen) return@launch
                     session=null
+                    resetAccountScopedData()
                     _state.value=_state.value.copy(
                         consent=mergedConsent,
                         ready=true,
@@ -247,7 +272,10 @@ internal class QqAccountRepository(
             return
         }
         ++sessionGeneration
+        val prevKey = accountKey(session)
+        val nextKey = accountKey(next)
         session = next
+        if (prevKey != nextKey) resetAccountScopedData(nextKey)
         _state.value = _state.value.copy(
             profile = next.profile,
             cloudSynced = true,
@@ -530,30 +558,65 @@ internal class QqAccountRepository(
     }
 
     /** Silently fetches unlocked & equipped avatar rings (轮廓) and nameplates (铭牌).
-     *  When the backend endpoint is not yet deployed (e.g. 404), falls back cleanly to empty state. */
+     *  Scoped strictly to the active account; stale or cross-account responses are discarded. */
     fun refreshCosmetics() {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val active = session ?: run {
+            resetAccountScopedData()
+            return
+        }
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: return
+        val reqKey = accountKey(active) ?: return
         val gen = sessionGeneration
+        val startSeq = cosmeticsMutationSeq
+        val cur = _cosmetics.value
+        _cosmetics.value = if (cur.belongsTo(reqKey)) {
+            cur.copy(loading = true, error = null)
+        } else {
+            UserCosmeticsState(ownerAccountUid = reqKey, loading = true)
+        }
         scope.launch {
             val res = cloudClient.fetchCosmetics(token)
-            if (gen != sessionGeneration) return@launch
-            res.onSuccess { _cosmetics.value = it }
+            if (!isOwnedRequestActive(gen, reqKey) || cosmeticsMutationSeq != startSeq) return@launch
+            res.onSuccess { fetched ->
+                _cosmetics.value = fetched.copy(ownerAccountUid = reqKey, loading = false, error = null)
+            }.onFailure { err ->
+                val existing = _cosmetics.value
+                _cosmetics.value = if (existing.belongsTo(reqKey) && existing.loaded) {
+                    existing.copy(loading = false, error = CamporaCloudCodec.friendlyError(err, "刷新装扮失败"))
+                } else {
+                    UserCosmeticsState(ownerAccountUid = reqKey, loading = false, error = CamporaCloudCodec.friendlyError(err, "加载装扮失败"))
+                }
+            }
         }
     }
 
     /** Equips or unequips (null) an avatar ring (轮廓) and nameplate (铭牌). */
     fun equipCosmetics(ringId: String?, nameplateId: String?, onDone: (Boolean) -> Unit = {}) {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
+        val active = session ?: run {
+            resetAccountScopedData()
+            onDone(false)
+            return
+        }
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: run {
+            onDone(false)
+            return
+        }
+        val reqKey = accountKey(active) ?: run {
             onDone(false)
             return
         }
         val gen = sessionGeneration
+        val mutationSeq = ++cosmeticsMutationSeq
         _state.value = _state.value.copy(cloudBusy = true, message = "")
         scope.launch {
             val res = cloudClient.updateCosmetics(token, ringId, nameplateId)
-            if (gen != sessionGeneration) return@launch
+            if (!isOwnedRequestActive(gen, reqKey)) return@launch
+            if (cosmeticsMutationSeq != mutationSeq) {
+                _state.value = _state.value.copy(cloudBusy = false)
+                return@launch
+            }
             res.onSuccess { updated ->
-                _cosmetics.value = updated
+                _cosmetics.value = updated.copy(ownerAccountUid = reqKey, loading = false, error = null)
                 _state.value = _state.value.copy(cloudBusy = false, message = "装扮已更新")
                 onDone(true)
             }.onFailure { err ->
@@ -567,66 +630,114 @@ internal class QqAccountRepository(
     }
 
     fun refreshInbox() {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
-            _inbox.value = UserInboxState()
+        val active = session ?: run {
+            resetAccountScopedData()
             return
         }
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: run {
+            _inbox.value = UserInboxState(ownerAccountUid = accountKey(active), error = "请先完成云端登录同步")
+            return
+        }
+        val reqKey = accountKey(active) ?: return
         val gen = sessionGeneration
+        val startSeq = inboxMutationSeq
+        val cur = _inbox.value
+        _inbox.value = if (cur.belongsTo(reqKey)) {
+            cur.copy(loading = true, error = null)
+        } else {
+            UserInboxState(ownerAccountUid = reqKey, loading = true)
+        }
         scope.launch {
             val res = cloudClient.fetchInbox(token)
-            if (gen != sessionGeneration) return@launch
-            res.onSuccess { _inbox.value = it }
+            if (!isOwnedRequestActive(gen, reqKey) || inboxMutationSeq != startSeq) return@launch
+            res.onSuccess { fetched ->
+                _inbox.value = fetched.copy(ownerAccountUid = reqKey, loading = false, busy = false, error = null)
+            }.onFailure { err ->
+                val existing = _inbox.value
+                val errMsg = CamporaCloudCodec.friendlyError(err, "收件箱加载失败，请重试")
+                _inbox.value = if (existing.belongsTo(reqKey) && existing.loaded) {
+                    existing.copy(loading = false, busy = false, error = errMsg)
+                } else {
+                    UserInboxState(ownerAccountUid = reqKey, loaded = false, loading = false, busy = false, error = errMsg)
+                }
+            }
         }
     }
 
     fun markAllInboxRead() {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val active = session ?: return
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: return
+        val reqKey = accountKey(active) ?: return
         val gen = sessionGeneration
+        val mutationSeq = ++inboxMutationSeq
         scope.launch {
             val res = cloudClient.markAllInboxRead(token)
-            if (gen != sessionGeneration) return@launch
-            res.onSuccess { _inbox.value = it }
+            if (!isOwnedRequestActive(gen, reqKey) || inboxMutationSeq != mutationSeq) return@launch
+            res.onSuccess { _inbox.value = it.copy(ownerAccountUid = reqKey, loading = false, busy = false, error = null) }
         }
     }
 
     fun markInboxRead(messageId: Long) {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val active = session ?: return
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: return
+        val reqKey = accountKey(active) ?: return
         val gen = sessionGeneration
+        val mutationSeq = ++inboxMutationSeq
         scope.launch {
             val res = cloudClient.markInboxRead(token, messageId)
-            if (gen != sessionGeneration) return@launch
-            res.onSuccess { _inbox.value = it }
+            if (!isOwnedRequestActive(gen, reqKey) || inboxMutationSeq != mutationSeq) return@launch
+            res.onSuccess { _inbox.value = it.copy(ownerAccountUid = reqKey, loading = false, busy = false, error = null) }
         }
     }
 
     fun claimInboxMessage(messageId: Long, onDone: (Boolean, String?) -> Unit = { _, _ -> }) {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
+        val active = session ?: run {
             onDone(false, "请先登录账户")
             return
         }
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: run {
+            onDone(false, "请先登录账户")
+            return
+        }
+        val reqKey = accountKey(active) ?: run {
+            onDone(false, "账户信息未就绪")
+            return
+        }
         val gen = sessionGeneration
-        _inbox.value = _inbox.value.copy(busy = true)
+        val mutationInboxSeq = ++inboxMutationSeq
+        val mutationCosSeq = ++cosmeticsMutationSeq
+        val cur = _inbox.value
+        _inbox.value = if (cur.belongsTo(reqKey)) cur.copy(busy = true, error = null) else UserInboxState(ownerAccountUid = reqKey, busy = true)
         scope.launch {
             val res = cloudClient.claimInboxMessage(token, messageId)
-            if (gen != sessionGeneration) return@launch
+            if (!isOwnedRequestActive(gen, reqKey)) return@launch
             res.onSuccess { claimed ->
-                _inbox.value = claimed.inbox
-                _cosmetics.value = claimed.cosmetics
+                if (inboxMutationSeq == mutationInboxSeq) {
+                    _inbox.value = claimed.inbox.copy(ownerAccountUid = reqKey, loading = false, busy = false, error = null)
+                }
+                if (cosmeticsMutationSeq == mutationCosSeq) {
+                    _cosmetics.value = claimed.cosmetics.copy(ownerAccountUid = reqKey, loading = false, error = null)
+                }
                 onDone(true, null)
             }.onFailure { err ->
-                _inbox.value = _inbox.value.copy(busy = false)
-                onDone(false, err.message)
+                if (inboxMutationSeq == mutationInboxSeq) {
+                    _inbox.value = _inbox.value.copy(busy = false)
+                }
+                onDone(false, CamporaCloudCodec.friendlyError(err, "领取失败，请重试"))
             }
         }
     }
 
     fun deleteInboxMessage(messageId: Long, onDone: (Boolean) -> Unit = {}) {
-        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val active = session ?: return
+        val token = active.cloudToken.takeIf { it.isNotBlank() } ?: return
+        val reqKey = accountKey(active) ?: return
         val gen = sessionGeneration
+        val mutationSeq = ++inboxMutationSeq
         scope.launch {
             val res = cloudClient.deleteInboxMessage(token, messageId)
-            if (gen != sessionGeneration) return@launch
-            res.onSuccess { _inbox.value = it }
+            if (!isOwnedRequestActive(gen, reqKey) || inboxMutationSeq != mutationSeq) return@launch
+            res.onSuccess { _inbox.value = it.copy(ownerAccountUid = reqKey, loading = false, busy = false, error = null) }
             onDone(res.isSuccess)
         }
     }
@@ -928,7 +1039,10 @@ internal class QqAccountRepository(
                     return@listener
                 }
                 val activeGen=++sessionGeneration
+                val prevKey=accountKey(session)
+                val nextKey=accountKey(next)
                 session=next
+                if(prevKey!=nextKey) resetAccountScopedData(nextKey)
                 _state.value=_state.value.copy(
                     profile=next.profile,
                     message="已授权，正在生成或同步 Campora ID",
@@ -1180,6 +1294,7 @@ internal class QqAccountRepository(
         }
         if(withdraw && sdk!=null) runCatching { Tencent.setIsPermissionGranted(false) }
         sdk=null;session=null;lastRefresh=0
+        resetAccountScopedData()
         val clearDeferred=runSerializedPersistence { store.clear(withdraw) }
         if(remoteToken.isNotBlank()) scope.launch { cloudClient.logoutCloud(remoteToken) }
         val immediateMsg=customMessage ?: if(withdraw) "已撤回 QQ SDK 授权" else "已退出登录"
