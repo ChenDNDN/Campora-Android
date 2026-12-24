@@ -16,11 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.campora.app.data.CamporaCloudNotice
+import cn.campora.app.data.InboxMessage
 import cn.campora.app.data.QqAccountRepository
 import cn.campora.app.design.*
 import cn.campora.app.feature.account.AvatarRingOverlay
@@ -160,108 +163,268 @@ internal fun InboxCenterPage(
                 }
             }
         }
-        if (inbox.unreadCount > 0) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { repo.markAllInboxRead() }) {
-                    Text("全部标为已读", fontSize = 13.sp)
-                }
-            }
-        }
         if (inbox.items.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                 Text("收件箱为空", fontSize = 14.sp, color = muted)
             }
             return@Column
         }
+
+        // Compact aligned toolbar: unread/total count on the left, pill action on the right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val summaryText = if (inbox.unreadCount > 0) {
+                "${inbox.unreadCount} 封未读"
+            } else {
+                "共 ${inbox.items.size} 封邮件"
+            }
+            Text(
+                text = summaryText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = muted,
+                modifier = Modifier.weight(1f)
+            )
+            if (inbox.unreadCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(CampusPalette.control(dark).copy(alpha = if (dark) 0.72f else 0.65f))
+                        .border(0.5.dp, divider, RoundedCornerShape(50))
+                        .campusClickable(enabled = !inbox.busy, role = Role.Button) {
+                            repo.markAllInboxRead()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "全部已读",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink
+                    )
+                }
+            }
+        }
+
         inbox.items.forEach { msg ->
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(panel)
-                    .border(if (dark) 0.5.dp else 0.dp, outline, RoundedCornerShape(20.dp))
-                    .campusClickable {
-                        if (!msg.isRead) repo.markInboxRead(msg.id)
+            InboxMessageCard(
+                msg = msg,
+                dark = dark,
+                panel = panel,
+                outline = outline,
+                divider = divider,
+                ink = ink,
+                muted = muted,
+                accent = accent,
+                busy = inbox.busy,
+                onRead = { if (!msg.isRead) repo.markInboxRead(msg.id) },
+                onClaim = {
+                    repo.claimInboxMessage(msg.id) { ok, err ->
+                        if (ok) onToast("领取成功，已加入编辑资料", false)
+                        else onToast(err ?: "领取失败", true)
                     }
-                    .padding(16.dp),
+                },
+                onDelete = {
+                    repo.deleteInboxMessage(msg.id) { ok ->
+                        if (ok) onToast("已删除邮件", false)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun InboxMessageCard(
+    msg: InboxMessage,
+    dark: Boolean,
+    panel: Color,
+    outline: Color,
+    divider: Color,
+    ink: Color,
+    muted: Color,
+    accent: Color,
+    busy: Boolean,
+    onRead: () -> Unit,
+    onClaim: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val isUnreadOrClaimable = !msg.isRead || msg.canClaim
+    val senderText = msg.senderName.trim().ifBlank { "系统邮件" }
+    val titleText = msg.title.trim().ifBlank { "无标题邮件" }
+    val bodyText = msg.content.trim()
+    val timeText = fmtTimestamp(msg.createdAtSec)
+    val subCardBg = if (dark) Color.White.copy(alpha = 0.05f) else CampusPalette.lightBackground.copy(alpha = 0.78f)
+    val hasFooterActions = msg.hasAttachment || msg.canDelete
+
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(panel)
+            .border(if (dark) 0.5.dp else 0.dp, outline, RoundedCornerShape(20.dp))
+            .campusClickable(enabled = !msg.isRead, onClick = onRead)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Header: unread indicator + flexible 2-line title + non-squeezed timestamp
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isUnreadOrClaimable) {
+                    Box(
+                        Modifier
+                            .padding(top = 7.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(CampusPalette.danger(dark))
+                    )
+                }
+                Text(
+                    text = titleText,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = if (!msg.isRead) FontWeight.Bold else FontWeight.SemiBold,
+                    color = ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (timeText.isNotBlank()) {
+                    Text(
+                        text = timeText,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = muted,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            }
+            Text(
+                text = senderText,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = if (isUnreadOrClaimable) 15.dp else 0.dp)
+            )
+        }
+
+        // Body: natural wrapping with comfortable line height
+        if (bodyText.isNotBlank()) {
+            Text(
+                text = bodyText,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = ink.copy(alpha = if (msg.isRead) 0.80f else 0.90f),
+                overflow = TextOverflow.Visible
+            )
+        }
+
+        // Attachments block: dedicated soft inner container so multiple items never crowd action buttons
+        if (msg.hasAttachment) {
+            val atts = msg.resolvedAttachments
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(subCardBg)
+                    .border(0.5.dp, divider, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!msg.isRead || msg.canClaim) {
-                        Box(
-                            Modifier.size(7.dp)
-                                .clip(CircleShape)
-                                .background(CampusPalette.danger(dark))
-                        )
+                Text(
+                    text = if (atts.size > 1) "包含 ${atts.size} 件装扮附件" else "包含装扮附件",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = muted
+                )
+                atts.forEachIndexed { index, att ->
+                    if (index > 0) {
+                        HorizontalDivider(thickness = 0.5.dp, color = divider)
                     }
-                    Text(msg.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f))
-                    Text(fmtTimestamp(msg.createdAtSec), fontSize = 11.sp, color = muted)
-                }
-                Text("发件人：${msg.senderName}", fontSize = 12.sp, color = muted)
-                Text(msg.content, fontSize = 14.sp, lineHeight = 20.sp, color = ink.copy(alpha = 0.85f))
-
-                if (msg.hasAttachment) {
-                    HorizontalDivider(thickness = 0.5.dp, color = divider)
-                    val atts = msg.resolvedAttachments
                     Row(
-                        Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            atts.forEach { att ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (att.ring != null) {
-                                        Box(Modifier.size(24.dp)) {
-                                            AvatarRingOverlay(att.ring, dark = dark, strokeWidth = 2.2.dp)
-                                        }
-                                    } else if (att.nameplate != null) {
-                                        NameplateChip(att.nameplate, dark = dark)
-                                    }
-                                    Text(
-                                        text = att.name,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = ink
-                                    )
-                                }
+                        if (att.ring != null) {
+                            Box(Modifier.size(24.dp)) {
+                                AvatarRingOverlay(att.ring, dark = dark, strokeWidth = 2.4.dp)
                             }
+                        } else if (att.nameplate != null) {
+                            NameplateChip(att.nameplate, dark = dark)
                         }
-                        when {
-                            msg.isClaimed -> Text("已领取", fontSize = 12.sp, color = muted)
-                            msg.expired -> Text("已过期", fontSize = 12.sp, color = CampusPalette.danger(dark))
-                            else -> Button(
-                                onClick = {
-                                    repo.claimInboxMessage(msg.id) { ok, err ->
-                                        if (ok) onToast("领取成功，已加入编辑资料", false)
-                                        else onToast(err ?: "领取失败", true)
-                                    }
-                                },
-                                enabled = !inbox.busy,
-                                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.height(34.dp)
-                            ) {
-                                Text(if (atts.size > 1) "全部领取" else "领取", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                        Text(
+                            text = att.name,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
+            }
+        }
+
+        // Footer actions: unified right-aligned row; omitted entirely for pure read-only messages
+        if (hasFooterActions) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
                 if (msg.canDelete) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = {
-                                repo.deleteInboxMessage(msg.id) { ok ->
-                                    if (ok) onToast("已删除邮件", false)
-                                }
-                            }
+                    TextButton(
+                        onClick = onDelete,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text("删除", fontSize = 13.sp, color = muted)
+                    }
+                }
+                if (msg.hasAttachment) {
+                    val attsCount = msg.resolvedAttachments.size
+                    when {
+                        msg.isClaimed -> Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(CampusPalette.control(dark).copy(alpha = 0.55f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text("删除", fontSize = 12.sp, color = muted)
+                            Text("已领取", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = muted)
+                        }
+                        msg.expired -> Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(CampusPalette.danger(dark).copy(alpha = if (dark) 0.16f else 0.10f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("已过期", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CampusPalette.danger(dark))
+                        }
+                        else -> Button(
+                            onClick = onClaim,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Text(
+                                text = if (attsCount > 1) "全部领取" else "领取",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }

@@ -80,23 +80,17 @@ import cn.campora.app.school.CampusSchools
                     .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .clip(CircleShape)
-                            .background(CampusPalette.control(dark)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(SettingsGlyphs.account, null, Modifier.size(32.dp), tint = muted)
-                        if (avatarModel != null) AsyncImage(
-                            model = avatarModel,
-                            contentDescription = "账户头像",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    cn.campora.app.feature.account.AvatarRingOverlay(cosmetics.activeRing, dark = dark, strokeWidth = 2.5.dp)
-                }
+                cn.campora.app.feature.account.AvatarWithRing(
+                    size = 64.dp,
+                    ring = cosmetics.activeRing,
+                    dark = dark,
+                    avatarModel = avatarModel,
+                    contentDescription = "账户头像",
+                    muted = muted,
+                    placeholderIconSize = 28.dp,
+                    strokeWidth = 2.5.dp,
+                    ringGap = 2.5.dp
+                )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(

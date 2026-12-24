@@ -99,7 +99,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             // The personal header opens a standalone account flow and returns to My.
             changeStack(sectionStack.map { if(it=="账户") "账户与安全" else it }.filter { it=="账户与安全" || it=="隐私政策" }.ifEmpty { listOf("账户与安全") })
         } else if(initialSection=="编辑资料") {
-            changeStack(sectionStack.filter { it=="编辑资料" }.ifEmpty { listOf("编辑资料") })
+            changeStack(sectionStack.filter { it=="编辑资料" || it=="轮廓" || it=="铭牌" }.ifEmpty { listOf("编辑资料") })
         } else if(initialSection=="个性化") {
             changeStack(sectionStack.filter { it=="个性化" || it=="应用图标" }.ifEmpty { listOf("个性化") })
         } else if(initialSection=="关于") {
@@ -428,7 +428,19 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户与安全","账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")},onLoggedOut=onAccountLoggedOut) }
-                "编辑资料" -> item { CampusEditProfilePage(vm.qqAccount,panel,outline,ink,muted) }
+                "编辑资料" -> item {
+                    CampusEditProfilePage(
+                        repo = vm.qqAccount,
+                        panel = panel,
+                        outline = outline,
+                        ink = ink,
+                        muted = muted,
+                        onOpenRing = { openSection("轮廓") },
+                        onOpenNameplate = { openSection("铭牌") }
+                    )
+                }
+                "轮廓" -> item { AvatarRingPickerPage(vm.qqAccount,panel,outline,ink,muted) }
+                "铭牌" -> item { NameplatePickerPage(vm.qqAccount,panel,outline,ink,muted) }
                 "统一身份认证" -> item(key="school-auth-form") {
                     // Fixed content spacing: never measure the footer against the IME viewport.
                     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,

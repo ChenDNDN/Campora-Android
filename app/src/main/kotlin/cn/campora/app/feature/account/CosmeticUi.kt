@@ -3,40 +3,141 @@ package cn.campora.app.feature.account
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.campora.app.data.*
+import coil3.compose.AsyncImage
+import cn.campora.app.data.AvatarRingItem
+import cn.campora.app.data.AvatarRingStyle
+import cn.campora.app.data.CosmeticsCodec
+import cn.campora.app.data.NameplateItem
+import cn.campora.app.data.NameplateStyle
+import cn.campora.app.design.CampusPalette
+import cn.campora.app.design.SettingsGlyphs
 
-/** Draws a solid or dual-color gradient avatar ring (轮廓) around a circular avatar box. */
+/**
+ * Renders a circular avatar inset inside a fixed outer [size] frame with a detached outer ring (轮廓).
+ * Keeps the outer footprint unchanged while maintaining a visible gap between the avatar and the ring.
+ * When [ring] is null, draws a default adaptive neutral white ring.
+ */
+@Composable
+internal fun AvatarWithRing(
+    size: Dp,
+    ring: AvatarRingItem?,
+    dark: Boolean,
+    avatarModel: Any?,
+    contentDescription: String?,
+    muted: Color,
+    placeholderIconSize: Dp = size * 0.48f,
+    strokeWidth: Dp = if (size >= 84.dp) 3.dp else 2.5.dp,
+    ringGap: Dp = if (size >= 84.dp) 3.5.dp else 2.5.dp,
+    modifier: Modifier = Modifier
+) {
+    val avatarSize = (size - (strokeWidth + ringGap) * 2f).coerceAtLeast(size * 0.65f)
+    val controlBg = CampusPalette.control(dark)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(avatarSize)
+                .clip(CircleShape)
+                .background(controlBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                SettingsGlyphs.account,
+                contentDescription = null,
+                tint = muted,
+                modifier = Modifier.size(placeholderIconSize)
+            )
+            if (avatarModel != null) {
+                AsyncImage(
+                    model = avatarModel,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+        AvatarRingOverlay(
+            ring = ring,
+            dark = dark,
+            strokeWidth = strokeWidth,
+            showDefaultWhite = true
+        )
+    }
+}
+
+/**
+ * Draws a solid, dual-color gradient, or default adaptive neutral white avatar ring (轮廓).
+ * Note: For avatars in profile, drawer, and My tab, prefer [AvatarWithRing] so the ring stays
+ * separated from the avatar image.
+ */
 @Composable
 internal fun AvatarRingOverlay(
     ring: AvatarRingItem?,
     dark: Boolean,
     strokeWidth: Dp = 2.5.dp,
+    showDefaultWhite: Boolean = false,
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
-    if (ring == null) return
-    val startColor = Color(CosmeticsCodec.parseColorArgb(if (dark) ring.darkStartHex else ring.lightStartHex, 0xFF299D7CL))
-    val endColor = Color(CosmeticsCodec.parseColorArgb(if (dark) ring.darkEndHex else ring.lightEndHex, startColor.toArgb().toLong() and 0xFFFFFFFFL))
+    if (ring == null && !showDefaultWhite) return
+    val startColor = ring?.let {
+        Color(CosmeticsCodec.parseColorArgb(if (dark) it.darkStartHex else it.lightStartHex, 0xFF299D7CL))
+    }
+    val endColor = ring?.let {
+        val fallback = (startColor ?: Color(0xFF299D7C)).toArgb().toLong() and 0xFFFFFFFFL
+        Color(CosmeticsCodec.parseColorArgb(if (dark) it.darkEndHex else it.lightEndHex, fallback))
+    }
     Canvas(modifier) {
         val strokePx = strokeWidth.toPx()
-        val inset = strokePx / 2f
         val radius = (size.minDimension - strokePx) / 2f
         if (radius <= 0f) return@Canvas
+
+        if (ring == null || startColor == null || endColor == null) {
+            // Adaptive default neutral white ring:
+            // - Dark mode: soft neutral white (#E0E0E5 @ 78%) that reads cleanly on OLED #000000 / #1C1C1E.
+            // - Light mode: crisp white ring backed by a whisper-thin dark hairline so it stays visible
+            //   on both #F2F2F7 grouped canvas and pure #FFFFFF cards.
+            if (dark) {
+                drawCircle(
+                    color = CampusPalette.darkInk.copy(alpha = 0.78f),
+                    radius = radius,
+                    style = Stroke(width = strokePx)
+                )
+            } else {
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.11f),
+                    radius = radius,
+                    style = Stroke(width = strokePx + 1.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFFFDFDFD),
+                    radius = radius,
+                    style = Stroke(width = strokePx)
+                )
+            }
+            return@Canvas
+        }
+
         if (ring.style == AvatarRingStyle.GRADIENT && startColor != endColor) {
             drawCircle(
                 brush = Brush.linearGradient(listOf(startColor, endColor)),
@@ -50,9 +151,24 @@ internal fun AvatarRingOverlay(
                 style = Stroke(width = strokePx)
             )
         }
-        // Keep inset referenced to make intent explicit for lint/readers.
-        if (inset < 0f) return@Canvas
     }
+}
+
+/** Convenience slot wrapper when an outer container supplies [BoxScope]. */
+@Composable
+internal fun BoxScope.AvatarRingSlot(
+    ring: AvatarRingItem?,
+    dark: Boolean,
+    strokeWidth: Dp = 2.5.dp,
+    showDefaultWhite: Boolean = true
+) {
+    AvatarRingOverlay(
+        ring = ring,
+        dark = dark,
+        strokeWidth = strokeWidth,
+        showDefaultWhite = showDefaultWhite,
+        modifier = Modifier.fillMaxSize()
+    )
 }
 
 /** Renders a user nameplate (铭牌) beside a nickname in text, pill, or gradient-text style. */
