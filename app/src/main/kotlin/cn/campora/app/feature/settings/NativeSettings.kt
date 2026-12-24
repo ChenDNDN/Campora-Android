@@ -100,6 +100,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             changeStack(sectionStack.map { if(it=="账户") "账户与安全" else it }.filter { it=="账户与安全" || it=="隐私政策" }.ifEmpty { listOf("账户与安全") })
         } else if(initialSection=="编辑资料") {
             changeStack(sectionStack.filter { it=="编辑资料" }.ifEmpty { listOf("编辑资料") })
+        } else if(initialSection=="个性化") {
+            changeStack(sectionStack.filter { it=="个性化" || it=="应用图标" }.ifEmpty { listOf("个性化") })
+        } else if(initialSection=="关于") {
+            changeStack(sectionStack.filter { it=="关于" || it=="认证错误码说明" }.ifEmpty { listOf("关于") })
         } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
             // A restored legacy Settings stack must not expose the removed school entry.
             changeStack(listOf(""))

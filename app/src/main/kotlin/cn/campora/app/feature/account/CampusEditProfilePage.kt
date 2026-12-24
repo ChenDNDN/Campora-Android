@@ -34,11 +34,16 @@ import cn.campora.app.school.*
     muted: Color
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
+    val cosmetics by repo.cosmetics.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val dark = LocalCampusDark.current
     val divider = CampusPalette.divider(dark)
     val badgeBg = CampusPalette.control(dark)
     val profile = state.profile
+
+    LaunchedEffect(profile?.accountUid) {
+        if (profile != null) repo.refreshCosmetics()
+    }
 
     if (profile == null) {
         Column(
@@ -71,39 +76,144 @@ import cn.campora.app.school.*
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Centered read-only avatar preview
+        // Centered avatar preview with equipped ring (轮廓)
         Box(
             Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier.size(96.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .border(.5.dp, divider, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(44.dp))
-                if (avatarModel != null) {
-                    AsyncImage(
-                        model = avatarModel,
-                        contentDescription = "当前头像",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .clip(CircleShape)
+                        .background(badgeBg)
+                        .border(.5.dp, divider, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(44.dp))
+                    if (avatarModel != null) {
+                        AsyncImage(
+                            model = avatarModel,
+                            contentDescription = "当前头像",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                 }
+                AvatarRingOverlay(cosmetics.activeRing, dark = dark, strokeWidth = 3.dp)
             }
         }
 
-        // Section: Basic Info (read-only)
+        // Section: Basic Info (with live nameplate preview)
         AccountSectionGroup("个人资料", muted) {
             AccountCard(panel, outline) {
-                AccountInfoRow("昵称", profile.nickname.ifBlank { "Campora 用户" }, ink, muted)
+                Row(
+                    Modifier.fillMaxWidth().settingsRowHeight()
+                        .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("昵称", Modifier.weight(1f), fontSize = 16.sp, color = ink)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(profile.nickname.ifBlank { "Campora 用户" }, fontSize = 15.sp, color = muted)
+                        NameplateChip(cosmetics.activeNameplate, dark = dark)
+                    }
+                }
                 if (state.accountUid.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                     AccountInfoRow("Campora ID", state.accountUid, ink, muted)
                 }
             }
+        }
+
+        // Section: Avatar Ring (轮廓) picker — shown when server provides unlocked items
+        if (cosmetics.rings.isNotEmpty()) {
+            AccountSectionGroup("轮廓", muted) {
+                AccountCard(panel, outline) {
+                    val busy = state.cloudBusy
+                    CosmeticOptionRow(
+                        label = "不佩戴",
+                        selected = cosmetics.activeRingId == null,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !busy,
+                        preview = null,
+                        onClick = { repo.equipCosmetics(null, cosmetics.activeNameplateId) }
+                    )
+                    cosmetics.rings.forEach { ring ->
+                        HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        CosmeticOptionRow(
+                            label = ring.name,
+                            selected = cosmetics.activeRingId == ring.id,
+                            ink = ink,
+                            muted = muted,
+                            enabled = !busy,
+                            preview = {
+                                Box(Modifier.size(22.dp)) {
+                                    AvatarRingOverlay(ring, dark = dark, strokeWidth = 2.5.dp)
+                                }
+                            },
+                            onClick = { repo.equipCosmetics(ring.id, cosmetics.activeNameplateId) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Section: Nameplate (铭牌) picker — shown when server provides unlocked items
+        if (cosmetics.nameplates.isNotEmpty()) {
+            AccountSectionGroup("铭牌", muted) {
+                AccountCard(panel, outline) {
+                    val busy = state.cloudBusy
+                    CosmeticOptionRow(
+                        label = "不佩戴",
+                        selected = cosmetics.activeNameplateId == null,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !busy,
+                        preview = null,
+                        onClick = { repo.equipCosmetics(cosmetics.activeRingId, null) }
+                    )
+                    cosmetics.nameplates.forEach { plate ->
+                        HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        CosmeticOptionRow(
+                            label = plate.name,
+                            selected = cosmetics.activeNameplateId == plate.id,
+                            ink = ink,
+                            muted = muted,
+                            enabled = !busy,
+                            preview = { NameplateChip(plate, dark = dark) },
+                            onClick = { repo.equipCosmetics(cosmetics.activeRingId, plate.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CosmeticOptionRow(
+    label: String,
+    selected: Boolean,
+    ink: Color,
+    muted: Color,
+    enabled: Boolean,
+    preview: (@Composable () -> Unit)?,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().settingsRowHeight()
+            .campusClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (preview != null) preview()
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = ink)
+        if (selected) {
+            Text("当前佩戴", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = muted)
         }
     }
 }

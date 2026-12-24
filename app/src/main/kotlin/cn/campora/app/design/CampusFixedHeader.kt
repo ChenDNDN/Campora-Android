@@ -246,7 +246,12 @@ internal object CampusHeaderGeometry {
         quickMenu.select { onGo(destination) }
     }
     Box(Modifier.fillMaxWidth().graphicsLayer {
-        translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
+        val p = if(drawerVisible) drawerProgress().coerceIn(0f,1f) else 0f
+        translationX = size.width * PushDrawerMotion.mainOffsetFraction(p)
+        val s = PushDrawerMotion.mainScaleFor(p)
+        scaleX = s
+        scaleY = s
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
         FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,

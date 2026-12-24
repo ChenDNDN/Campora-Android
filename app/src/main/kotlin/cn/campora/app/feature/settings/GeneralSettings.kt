@@ -52,7 +52,7 @@ internal fun AppearanceSettings(
 ) {
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Capsule 1: Appearance theme
         AccountCard(panel, outline) {
             GeneralChoiceRow("外观", mode,
@@ -71,44 +71,34 @@ internal fun AppearanceSettings(
                     }
                 })
         }
-        // Capsule 3: Liquid Glass AI button side (disabled & dimmed in Classic mode)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val disabledInk = muted.copy(alpha = 0.50f)
-            AccountCard(panel, outline) {
-                Row(
-                    Modifier.fillMaxWidth().settingsRowHeight()
-                        .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "AI 助手位置",
-                        Modifier.weight(1f),
-                        fontSize = 16.sp,
-                        color = if (isGlass) ink else disabledInk
-                    )
-                    if (isGlass) {
-                        CampusSegmentedControl(
-                            options = listOf("left" to "左侧", "right" to "右侧"),
-                            selectedOption = aiButtonSide,
-                            onSelect = { vm.setAiButtonSide(it) },
-                            modifier = Modifier.width(120.dp)
-                        )
-                    } else {
-                        Text(
-                            if (aiButtonSide == "left") "左侧" else "右侧",
-                            fontSize = 14.sp,
-                            color = disabledInk
-                        )
-                    }
-                }
-            }
-            if (!isGlass) {
+        // Capsule 3: Liquid Glass AI button side (compact capsule; hint shown inside when Classic)
+        val disabledInk = muted.copy(alpha = 0.55f)
+        AccountCard(panel, outline) {
+            Row(
+                Modifier.fillMaxWidth().settingsRowHeight()
+                    .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    "仅在标签栏为 Liquid Glass 时可用",
-                    fontSize = 12.sp,
-                    color = muted,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    "AI 助手位置",
+                    Modifier.weight(1f),
+                    fontSize = 16.sp,
+                    color = if (isGlass) ink else disabledInk
                 )
+                if (isGlass) {
+                    CampusSegmentedControl(
+                        options = listOf("left" to "左侧", "right" to "右侧"),
+                        selectedOption = aiButtonSide,
+                        onSelect = { vm.setAiButtonSide(it) },
+                        modifier = Modifier.width(120.dp)
+                    )
+                } else {
+                    Text(
+                        "仅在标签栏为 Liquid Glass 时可用",
+                        fontSize = 12.sp,
+                        color = disabledInk
+                    )
+                }
             }
         }
         // Capsule 4: App icon

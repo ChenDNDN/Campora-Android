@@ -46,6 +46,8 @@ internal class QqAccountRepository(
 
     private val _state=MutableStateFlow(QqAccountState())
     val state=_state.asStateFlow()
+    private val _cosmetics=MutableStateFlow(UserCosmeticsState())
+    val cosmetics=_cosmetics.asStateFlow()
     private val cloudTokenMutex=Mutex()
     private var session:QqSession?=null
     private var sdk:Tencent?=null
@@ -522,6 +524,43 @@ internal class QqAccountRepository(
         }
         editProfile("正在更新昵称", "已更新昵称", "更新昵称失败，请稍后重试", onDone) {
             cloudClient.updateNickname(it, clean)
+        }
+    }
+
+    /** Silently fetches unlocked & equipped avatar rings (轮廓) and nameplates (铭牌).
+     *  When the backend endpoint is not yet deployed (e.g. 404), falls back cleanly to empty state. */
+    fun refreshCosmetics() {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: return
+        val gen = sessionGeneration
+        scope.launch {
+            val res = cloudClient.fetchCosmetics(token)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { _cosmetics.value = it }
+        }
+    }
+
+    /** Equips or unequips (null) an avatar ring (轮廓) and nameplate (铭牌). */
+    fun equipCosmetics(ringId: String?, nameplateId: String?, onDone: (Boolean) -> Unit = {}) {
+        val token = session?.cloudToken?.takeIf { it.isNotBlank() } ?: run {
+            onDone(false)
+            return
+        }
+        val gen = sessionGeneration
+        _state.value = _state.value.copy(cloudBusy = true, message = "")
+        scope.launch {
+            val res = cloudClient.updateCosmetics(token, ringId, nameplateId)
+            if (gen != sessionGeneration) return@launch
+            res.onSuccess { updated ->
+                _cosmetics.value = updated
+                _state.value = _state.value.copy(cloudBusy = false, message = "装扮已更新")
+                onDone(true)
+            }.onFailure { err ->
+                _state.value = _state.value.copy(
+                    cloudBusy = false,
+                    message = if (err is CamporaCloudApiException && err.code == 404) "服务端暂未开启装扮功能" else "更新装扮失败，请重试"
+                )
+                onDone(false)
+            }
         }
     }
 
