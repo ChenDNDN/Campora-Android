@@ -54,13 +54,22 @@ internal data class UserCosmeticsState(
     val activeRingId: String? = null,
     val nameplates: List<NameplateItem> = emptyList(),
     val activeNameplateId: String? = null,
-    val loaded: Boolean = false
+    val loaded: Boolean = false,
+    val loading: Boolean = false,
+    val error: String? = null,
+    val ownerAccountUid: String? = null
 ) {
     val activeRing: AvatarRingItem?
         get() = activeRingId?.let { id -> rings.firstOrNull { it.id == id } }
 
     val activeNameplate: NameplateItem?
         get() = activeNameplateId?.let { id -> nameplates.firstOrNull { it.id == id } }
+
+    fun belongsTo(accountKey: String?): Boolean =
+        !accountKey.isNullOrBlank() && ownerAccountUid == accountKey
+
+    fun forAccount(accountKey: String?): UserCosmeticsState =
+        if (belongsTo(accountKey)) this else UserCosmeticsState()
 }
 
 internal object CosmeticsCodec {

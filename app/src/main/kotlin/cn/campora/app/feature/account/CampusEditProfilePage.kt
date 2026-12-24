@@ -34,14 +34,17 @@ import cn.campora.app.school.*
     muted: Color
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
-    val cosmetics by repo.cosmetics.collectAsStateWithLifecycle()
+    val rawCosmetics by repo.cosmetics.collectAsStateWithLifecycle()
+    val activeKey = state.profile?.accountUid?.takeIf { it.isNotBlank() }
+        ?: state.cloudUserId?.takeIf { it > 0L }?.toString()
+    val cosmetics = rawCosmetics.forAccount(activeKey)
     val context = LocalContext.current
     val dark = LocalCampusDark.current
     val divider = CampusPalette.divider(dark)
     val badgeBg = CampusPalette.control(dark)
     val profile = state.profile
 
-    LaunchedEffect(profile?.accountUid) {
+    LaunchedEffect(activeKey) {
         if (profile != null) repo.refreshCosmetics()
     }
 

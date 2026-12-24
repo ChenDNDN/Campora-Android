@@ -1,3 +1,10 @@
+# 1.3.69 / 163（收件箱与装扮账号隔离、多附件领取、侧栏逆向返回）
+
+- **收件箱与装扮账号状态隔离**：`UserInboxState`、`UserCosmeticsState` 新增 `ownerAccountUid`、`loading`、`error` 及 `forAccount()`；`QqAccountRepository` 在退出/注销/失效/账号切换时立即清空旧账号数据，所有异步读写校验 `sessionGeneration`、`accountKey` 与 `mutationSeq`，防止跨账号残留及并发旧刷新覆盖。
+- **收件箱加载与重试态**：`InboxCenterPage` 区分未登录、首次加载中、首次加载失败（带重试）、为空、刷新失败横幅与正常列表；支持多附件展示与一键「全部领取」。
+- **侧栏逆向返回**：从侧栏打开的页面（编辑资料 / 通知中心 / 收件箱 / 个性化 / 帮助与反馈 / 设置）返回根目录时，逆向展开侧栏回到原位置；从主界面打开则正常返回原页面。
+- 新增 `InboxAndCosmeticsIsolationTest` 回归测试（5/5 通过）；本地 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug` 通过；真机验证 — 未验证。
+
 # 1.3.68 / 162（收件箱与邮件领取、通知分层、侧栏细节修复）
 
 - **编辑资料装扮入口常驻**：`CampusEditProfilePage` 默认显示「轮廓」与「铭牌」切换区（未拥有时展示提示文案与「不佩戴」选项）。

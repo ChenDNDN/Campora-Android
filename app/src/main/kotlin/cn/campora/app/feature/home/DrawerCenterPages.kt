@@ -104,12 +104,15 @@ internal fun InboxCenterPage(
     onToast: (String, Boolean) -> Unit
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
-    val inbox by repo.inbox.collectAsStateWithLifecycle()
+    val rawInbox by repo.inbox.collectAsStateWithLifecycle()
+    val activeKey = state.profile?.accountUid?.takeIf { it.isNotBlank() }
+        ?: state.cloudUserId?.takeIf { it > 0L }?.toString()
+    val inbox = rawInbox.forAccount(activeKey)
     val dark = LocalCampusDark.current
     val divider = CampusPalette.divider(dark)
     val accent = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(state.profile?.accountUid) {
+    LaunchedEffect(activeKey, state.cloudSynced) {
         if (state.profile != null) repo.refreshInbox()
     }
 
@@ -121,6 +124,42 @@ internal fun InboxCenterPage(
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!inbox.loaded && inbox.error != null) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(inbox.error, fontSize = 14.sp, color = muted)
+                Button(
+                    onClick = { repo.refreshInbox() },
+                    colors = ButtonDefaults.buttonColors(containerColor = accent)
+                ) {
+                    Text("重试", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            return@Column
+        }
+        if (!inbox.loaded || (inbox.loading && inbox.items.isEmpty())) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+                Text("正在加载…", fontSize = 14.sp, color = muted)
+            }
+            return@Column
+        }
+        if (inbox.error != null) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CampusPalette.danger(dark).copy(alpha = if (dark) 0.16f else 0.10f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(inbox.error, fontSize = 13.sp, color = CampusPalette.danger(dark), modifier = Modifier.weight(1f))
+                TextButton(onClick = { repo.refreshInbox() }) {
+                    Text("重试", fontSize = 12.sp)
+                }
+            }
+        }
         if (inbox.unreadCount > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { repo.markAllInboxRead() }) {
@@ -130,7 +169,7 @@ internal fun InboxCenterPage(
         }
         if (inbox.items.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                Text(if (inbox.loaded) "收件箱为空" else "正在加载…", fontSize = 14.sp, color = muted)
+                Text("收件箱为空", fontSize = 14.sp, color = muted)
             }
             return@Column
         }
@@ -165,25 +204,34 @@ internal fun InboxCenterPage(
 
                 if (msg.hasAttachment) {
                     HorizontalDivider(thickness = 0.5.dp, color = divider)
+                    val atts = msg.resolvedAttachments
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (msg.ring != null) {
-                            Box(Modifier.size(28.dp)) {
-                                AvatarRingOverlay(msg.ring, dark = dark, strokeWidth = 2.5.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            atts.forEach { att ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (att.ring != null) {
+                                        Box(Modifier.size(24.dp)) {
+                                            AvatarRingOverlay(att.ring, dark = dark, strokeWidth = 2.2.dp)
+                                        }
+                                    } else if (att.nameplate != null) {
+                                        NameplateChip(att.nameplate, dark = dark)
+                                    }
+                                    Text(
+                                        text = att.name,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ink
+                                    )
+                                }
                             }
-                        } else if (msg.nameplate != null) {
-                            NameplateChip(msg.nameplate, dark = dark)
                         }
-                        Text(
-                            text = msg.cosmeticName ?: msg.cosmeticId.orEmpty(),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ink,
-                            modifier = Modifier.weight(1f)
-                        )
                         when {
                             msg.isClaimed -> Text("已领取", fontSize = 12.sp, color = muted)
                             msg.expired -> Text("已过期", fontSize = 12.sp, color = CampusPalette.danger(dark))
@@ -199,7 +247,7 @@ internal fun InboxCenterPage(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 modifier = Modifier.height(34.dp)
                             ) {
-                                Text("领取", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (atts.size > 1) "全部领取" else "领取", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

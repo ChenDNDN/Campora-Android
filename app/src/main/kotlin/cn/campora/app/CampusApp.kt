@@ -147,6 +147,7 @@ import cn.campora.app.school.*
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
+    var returnToDrawerOnExit by rememberSaveable { mutableStateOf(false) }
     var drawerProgress by remember { mutableFloatStateOf(if(drawerOpen) 1f else 0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsTarget by rememberSaveable { mutableStateOf("") }
@@ -340,6 +341,10 @@ import cn.campora.app.school.*
         focusManager.clearFocus()
         keyboard?.hide()
         settingsOpen=false
+        if(returnToDrawerOnExit) {
+            returnToDrawerOnExit=false
+            settleDrawer(true)
+        }
     }
     var scopeGeneration by remember { mutableIntStateOf(0) }
     fun resetBusinessStacks() {
@@ -352,6 +357,7 @@ import cn.campora.app.school.*
         dailyVisit++
     }
     fun returnHomeAfterSchoolRemoval() {
+        returnToDrawerOnExit=false
         resetBusinessStacks()
         activeTab="home"
         settleDrawer(false)
@@ -523,8 +529,12 @@ import cn.campora.app.school.*
         val overlayExiting = (downloadsActive && !downloadsOpen) || (aiActive && !aiOpen) ||
             (authOverlayActive && !authOverlayShowing) || (onboardingActive && !showOnboarding)
         var mainCommitBack by remember { mutableStateOf<(() -> Unit)?>(null) }
-        val inboxState by vm.qqAccount.inbox.collectAsStateWithLifecycle()
-        LaunchedEffect(qqState.profile?.accountUid) {
+        val rawInboxState by vm.qqAccount.inbox.collectAsStateWithLifecycle()
+        val activeAccountKey = qqState.profile?.accountUid?.takeIf { it.isNotBlank() }
+            ?: qqState.cloudUserId?.takeIf { it > 0L }?.toString()
+        val scopedCosmetics = cosmetics.forAccount(activeAccountKey)
+        val inboxState = rawInboxState.forAccount(activeAccountKey)
+        LaunchedEffect(activeAccountKey, qqState.cloudSynced) {
             if (qqState.profile != null) vm.qqAccount.refreshInbox()
         }
         val noticeSeenPrefs = remember(context) {
@@ -534,7 +544,7 @@ import cn.campora.app.school.*
             val seen = noticeSeenPrefs.getStringSet("seen_ids", emptySet()).orEmpty()
             cloudMeta.visibleNotices.any { it.id !in seen }
         }
-        val hasUnreadInbox = inboxState.hasReminder
+        val hasUnreadInbox = qqState.profile != null && inboxState.hasReminder
         val outerBackdropColor = if (drawerVisible) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
         Box(Modifier.fillMaxSize().clipToBounds().background(outerBackdropColor)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -578,24 +588,28 @@ import cn.campora.app.school.*
                     hasUnreadInbox = hasUnreadInbox,
                     onOpenProfile = {
                         settleDrawer(false) {
-                            if (qqState.profile != null) goLatest("my/profile")
-                            else authOverlayOpen = true
+                            if (qqState.profile != null) {
+                                returnToDrawerOnExit = true
+                                goLatest("my/profile")
+                            } else {
+                                authOverlayOpen = true
+                            }
                         }
                     },
-                    onOpenNotices = { settleDrawer(false) { goLatest("drawer/notices") } },
-                    onOpenInbox = { settleDrawer(false) { goLatest("drawer/inbox") } },
-                    onOpenPersonalization = { settleDrawer(false) { goLatest("settings/personalization") } },
-                    onOpenHelpFeedback = { settleDrawer(false) { goLatest("settings/about") } },
-                    onOpenSettings = { settleDrawer(false) { goLatest("settings") } },
+                    onOpenNotices = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("drawer/notices") } },
+                    onOpenInbox = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("drawer/inbox") } },
+                    onOpenPersonalization = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings/personalization") } },
+                    onOpenHelpFeedback = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings/about") } },
+                    onOpenSettings = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings") } },
                     onToggleTheme = { vm.theme(if (drawerDark) "light" else "dark") },
                     onResetThemeSystem = {
                         vm.theme("system")
                         toast.show("已恢复跟随系统主题")
                     },
-                    ringOverlay = cosmetics.activeRing?.let { ring ->
+                    ringOverlay = scopedCosmetics.activeRing?.let { ring ->
                         { cn.campora.app.feature.account.AvatarRingOverlay(ring, dark = drawerDark, strokeWidth = 2.5.dp) }
                     },
-                    nameplateSlot = cosmetics.activeNameplate?.let { plate ->
+                    nameplateSlot = scopedCosmetics.activeNameplate?.let { plate ->
                         { cn.campora.app.feature.account.NameplateChip(plate, dark = drawerDark) }
                     },
                     modifier = Modifier
@@ -780,7 +794,7 @@ import cn.campora.app.school.*
 
                     campusPage("services") { FunctionsHubPage(business) { goLatest(it) } }
                     campusPage("services/detail") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
-                    campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) },cosmetics) }
+                    campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) },scopedCosmetics) }
                     campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},"school_web/notices" in business.provider.webRoutes && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) {
