@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -30,7 +31,7 @@ internal fun AvatarRingOverlay(
 ) {
     if (ring == null) return
     val startColor = Color(CosmeticsCodec.parseColorArgb(if (dark) ring.darkStartHex else ring.lightStartHex, 0xFF299D7CL))
-    val endColor = Color(CosmeticsCodec.parseColorArgb(if (dark) ring.darkEndHex else ring.lightEndHex, startColor.value.toLong()))
+    val endColor = Color(CosmeticsCodec.parseColorArgb(if (dark) ring.darkEndHex else ring.lightEndHex, startColor.toArgb().toLong() and 0xFFFFFFFFL))
     Canvas(modifier) {
         val strokePx = strokeWidth.toPx()
         val inset = strokePx / 2f
@@ -63,12 +64,12 @@ internal fun NameplateChip(
 ) {
     if (nameplate == null) return
     val fgStart = Color(CosmeticsCodec.parseColorArgb(if (dark) nameplate.darkFgHex else nameplate.lightFgHex, 0xFF1C1C1EL))
-    val fgEnd = Color(CosmeticsCodec.parseColorArgb(if (dark) nameplate.darkEndFgHex else nameplate.lightEndFgHex, fgStart.value.toLong()))
+    val fgEnd = Color(CosmeticsCodec.parseColorArgb(if (dark) nameplate.darkEndFgHex else nameplate.lightEndFgHex, fgStart.toArgb().toLong() and 0xFFFFFFFFL))
     val bgRaw = if (dark) nameplate.darkBgHex else nameplate.lightBgHex
     when (nameplate.style) {
         NameplateStyle.PILL -> {
             val bgColor = if (bgRaw.isNotBlank()) {
-                Color(CosmeticsCodec.parseColorArgb(bgRaw, fgStart.copy(alpha = if (dark) 0.22f else 0.14f).value.toLong()))
+                Color(CosmeticsCodec.parseColorArgb(bgRaw, fgStart.copy(alpha = if (dark) 0.22f else 0.14f).toArgb().toLong() and 0xFFFFFFFFL))
             } else {
                 fgStart.copy(alpha = if (dark) 0.22f else 0.12f)
             }

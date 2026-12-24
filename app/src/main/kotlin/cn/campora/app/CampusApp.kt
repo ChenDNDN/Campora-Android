@@ -526,7 +526,32 @@ import cn.campora.app.school.*
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
-            }) {
+            }.then(
+                // While visible, allow dragging horizontally anywhere (drawer or exposed main page)
+                // to adjust or close the drawer without swallowing taps on drawer controls.
+                if(drawerVisible) Modifier.pointerInput(Unit) {
+                    val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            drawerAnimation?.cancel()
+                            velocityTracker.resetTracking()
+                        },
+                        onDragCancel = {
+                            val vx = velocityTracker.calculateVelocity().x
+                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
+                        },
+                        onDragEnd = {
+                            val vx = velocityTracker.calculateVelocity().x
+                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
+                        },
+                        onHorizontalDrag = { change, delta ->
+                            change.consume()
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            drawerProgress = PushDrawerMotion.drag(drawerProgress, delta, size.width.toFloat())
+                        }
+                    )
+                } else Modifier
+            )) {
             // Parallax push drawer panel: moves -20% -> 0 while staying razor-sharp (no blur/scrim).
             if(drawerVisible) {
                 val drawerDark = LocalCampusDark.current
@@ -794,44 +819,23 @@ import cn.campora.app.school.*
                     }
                     })
                 })
-                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha(menuProgress))))
+                // Scrim lives inside the translated/scaled main page box so it blocks all touches
+                // and semantics on the exposed main page without covering PushDrawerPanel.
+                if(drawerVisible) Box(
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha(menuProgress)))
+                        .pointerInput(drawerOpen) {
+                            detectTapGestures {
+                                tapFeedback()
+                                settleLatest(false)
+                            }
+                        }
+                        .clearAndSetSemantics {
+                            contentDescription="侧栏已打开"
+                            onClick(label="关闭侧栏") { settleLatest(false);true }
+                        }
+                )
             }
-            // No pointer observer exists when closed: course-table swipes and system gestures
-            // never open this drawer. While visible, this overlay owns input instead of the page.
-            if(drawerVisible) Box(Modifier.fillMaxSize()
-                .pointerInput(drawerOpen) {
-                    detectTapGestures { point ->
-                        if(point.x>=size.width*PushDrawerMotion.fraction*drawerProgress) {
-                            tapFeedback()
-                            settleLatest(false)
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            drawerAnimation?.cancel()
-                            velocityTracker.resetTracking()
-                        },
-                        onDragCancel = {
-                            val vx = velocityTracker.calculateVelocity().x
-                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
-                        },
-                        onDragEnd = {
-                            val vx = velocityTracker.calculateVelocity().x
-                            settleLatest(PushDrawerMotion.shouldOpen(drawerProgress, vx))
-                        },
-                        onHorizontalDrag = { change, delta ->
-                            change.consume()
-                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                            drawerProgress = PushDrawerMotion.drag(drawerProgress, delta, size.width.toFloat())
-                        }
-                    )
-                }.clearAndSetSemantics {
-                    contentDescription="侧栏已打开"
-                    onClick(label="关闭侧栏") { settleLatest(false);true }
-                })
             }
             fun commitBack() {
                 when {
