@@ -606,9 +606,7 @@ import cn.campora.app.school.*
                         vm.theme("system")
                         toast.show("已恢复跟随系统主题")
                     },
-                    ringOverlay = scopedCosmetics.activeRing?.let { ring ->
-                        { cn.campora.app.feature.account.AvatarRingOverlay(ring, dark = drawerDark, strokeWidth = 2.5.dp) }
-                    },
+                    activeRing = scopedCosmetics.activeRing,
                     nameplateSlot = scopedCosmetics.activeNameplate?.let { plate ->
                         { cn.campora.app.feature.account.NameplateChip(plate, dark = drawerDark) }
                     },

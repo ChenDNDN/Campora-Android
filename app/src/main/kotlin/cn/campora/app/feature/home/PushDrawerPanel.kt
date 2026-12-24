@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +28,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -37,12 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import cn.campora.app.data.AvatarLocalCache
+import cn.campora.app.data.AvatarRingItem
 import cn.campora.app.data.QqProfile
 import cn.campora.app.design.*
+import cn.campora.app.feature.account.AvatarWithRing
 import cn.campora.app.school.CampusSchools
 
 internal data class DrawerMenuItem(
@@ -53,7 +54,7 @@ internal data class DrawerMenuItem(
 )
 
 /** Redesigned push drawer panel acting as the user's minimal personal space.
- *  Reserves clean extension slots for avatar ring (轮廓), nameplate (铭牌), and message badges. */
+ *  Matches Campora's neutral light/OLED dark hierarchy with full-width capsule press highlights. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PushDrawerPanel(
@@ -72,15 +73,15 @@ internal fun PushDrawerPanel(
     onToggleTheme: () -> Unit,
     onResetThemeSystem: () -> Unit,
     modifier: Modifier = Modifier,
-    ringOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    activeRing: AvatarRingItem? = null,
     nameplateSlot: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val surface = MaterialTheme.colorScheme.surface
-    val controlBg = CampusPalette.control(dark)
+    val drawerBg = CampusPalette.background(dark)
+    val divider = CampusPalette.divider(dark)
 
     val avatarSizePx = with(density) { 64.dp.roundToPx() }.coerceAtLeast(64)
     val avatarUrl = profile?.avatar?.takeIf { it.isNotBlank() }
@@ -108,7 +109,6 @@ internal fun PushDrawerPanel(
         }
     }
 
-    // Data-driven quick entries.
     val appearanceIcon = SettingsGlyphs.appearance
     val quickEntries = remember(appearanceIcon, hasUnreadNotices, hasUnreadInbox) {
         listOf(
@@ -121,10 +121,10 @@ internal fun PushDrawerPanel(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(surface)
+            .background(drawerBg)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {
         // Scrollable top + middle so small screens, landscape, and large fonts never clip the bottom bar.
         Column(
@@ -133,76 +133,73 @@ internal fun PushDrawerPanel(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
         ) {
-            // Top personal showcase (cardless, no background/border/shadow)
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 26.dp)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .campusClickable(role = Role.Button, onClick = onOpenProfile)
-                        .padding(vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.fillMaxSize()
-                                .clip(CircleShape)
-                                .background(controlBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(32.dp))
-                            if (avatarModel != null) {
-                                AsyncImage(
-                                    model = avatarModel,
-                                    contentDescription = "用户头像",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        // Reserved extension slot for future Avatar Ring (轮廓).
-                        ringOverlay?.invoke(this)
+            // Top personal showcase with comfortable rounded press target
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 14.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .campusClickable(role = Role.Button, onClick = onOpenProfile)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AvatarWithRing(
+                    size = 64.dp,
+                    ring = activeRing,
+                    dark = dark,
+                    avatarModel = avatarModel,
+                    contentDescription = "用户头像",
+                    muted = muted,
+                    placeholderIconSize = 28.dp,
+                    strokeWidth = 2.5.dp,
+                    ringGap = 2.5.dp
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = profile?.nickname?.ifBlank { "Campora 用户" } ?: "登录 / 注册",
+                            fontSize = 20.sp,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        nameplateSlot?.invoke()
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = profile?.nickname?.ifBlank { "Campora 用户" } ?: "登录 / 注册",
-                                fontSize = 20.sp,
-                                lineHeight = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            // Reserved extension slot for future Nameplate (铭牌).
-                            nameplateSlot?.invoke()
-                        }
-                        if (schoolLabel.isNotBlank()) {
-                            Text(
-                                text = schoolLabel,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                color = muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    if (schoolLabel.isNotBlank()) {
+                        Text(
+                            text = schoolLabel,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
 
-            // Middle quick actions (24dp icon, 52dp row height, no card, no chevron, no extra dividers)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                thickness = 0.5.dp,
+                color = divider
+            )
+
+            // Middle quick actions with full-width capsule press highlight
+            Column(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 quickEntries.forEach { entry ->
                     DrawerActionRow(
                         icon = entry.icon,
                         label = entry.label,
                         ink = ink,
-                        muted = muted,
                         badgeCount = entry.badgeCount,
                         onClick = {
                             when (entry.key) {
@@ -216,36 +213,39 @@ internal fun PushDrawerPanel(
             }
         }
 
-        // Bottom pinned actions (do not scroll with middle content)
+        // Bottom pinned actions separated by a hairline divider
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                thickness = 0.5.dp,
+                color = divider
+            )
             DrawerActionRow(
                 icon = SettingsGlyphs.info,
                 label = "帮助与反馈",
                 ink = ink,
-                muted = muted,
                 onClick = onOpenHelpFeedback
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 DrawerActionRow(
                     icon = Icons.Outlined.Settings,
                     label = "设置",
                     ink = ink,
-                    muted = muted,
                     modifier = Modifier.weight(1f),
                     onClick = onOpenSettings
                 )
-                Spacer(Modifier.width(8.dp))
                 val themeDesc = if (dark) "切换到浅色模式（长按跟随系统）" else "切换到深色模式（长按跟随系统）"
                 // rememberCampusPressSource() already fires a single press haptic — do not fire twice.
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .combinedClickable(
                             interactionSource = rememberCampusPressSource(),
@@ -274,7 +274,6 @@ private fun DrawerActionRow(
     icon: ImageVector,
     label: String,
     ink: Color,
-    muted: Color,
     modifier: Modifier = Modifier,
     badgeCount: Int = 0,
     onClick: () -> Unit
@@ -282,14 +281,14 @@ private fun DrawerActionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(50))
             .campusClickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
         Text(
             text = label,
             fontSize = 16.sp,

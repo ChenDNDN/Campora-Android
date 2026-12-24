@@ -1,3 +1,11 @@
+# 1.3.70 / 164（装扮子页面、分离式默认白环、收件箱与侧栏样式优化）
+
+- **分离式轮廓圆环与默认自适应白环**：新增统一 `AvatarWithRing` 组件（外框尺寸不变、头像内缩保持与圆环的透明间距）；未佩戴轮廓时显示深浅自适应中性白环（深色柔白 `#E0E0E5` @ 78%，浅色 `#FDFDFD` 白环配极淡外描边）。「我的」、侧栏及编辑资料页统一接入。
+- **轮廓与铭牌独立子页面**：「编辑资料」页新增「装扮」入口卡片，点击分别进入带实时预览的「轮廓」与「铭牌」独立子页面（`AvatarRingPickerPage` / `NameplatePickerPage`），并在 `NativeSettings` 返回栈中注册对应路由。
+- **收件箱工具栏与邮件卡片重构**：顶部增加对齐边缘的未读数与胶囊形「全部已读」按钮；邮件卡片支持 2 行标题与不挤压时间戳、发件人兜底、自然多段正文换行、独立浅底多附件子卡片及统一右对齐底部操作区。
+- **推移式侧栏视觉与按压高亮优化**：背景对齐 `CampusPalette.background(dark)` 并以细分隔线分区；水平外边距收紧至 `14.dp`，操作行按下高亮统一为全宽胶囊形（`RoundedCornerShape(50)`），顶部头像区域采用 `RoundedCornerShape(20.dp)` 按压范围。
+- 本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过；真机验证 — 未验证。
+
 # 1.3.69 / 163（收件箱与装扮账号隔离、多附件领取、侧栏逆向返回）
 
 - **收件箱与装扮账号状态隔离**：`UserInboxState`、`UserCosmeticsState` 新增 `ownerAccountUid`、`loading`、`error` 及 `forAccount()`；`QqAccountRepository` 在退出/注销/失效/账号切换时立即清空旧账号数据，所有异步读写校验 `sessionGeneration`、`accountKey` 与 `mutationSeq`，防止跨账号残留及并发旧刷新覆盖。

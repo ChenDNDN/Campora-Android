@@ -3,45 +3,73 @@ package cn.campora.app.feature.account
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 import cn.campora.app.school.*
 
-/** Read-only profile page (编辑资料): displays current avatar, nickname, and Campora ID without editing actions. */
-@Composable internal fun CampusEditProfilePage(
+@Composable
+private fun rememberProfileAvatarModel(profile: QqProfile?, sizeDp: Int): Any? {
+    val context = LocalContext.current
+    val avatarSizePx = with(LocalDensity.current) { sizeDp.dp.roundToPx() }.coerceAtLeast(sizeDp)
+    val avatarUrl = profile?.avatar?.takeIf { it.isNotBlank() }
+    val localAvatarFile = remember(context, avatarUrl) {
+        if (profile != null) AvatarLocalCache.cachedFileFor(context, avatarUrl) else null
+    }
+    val avatarData: Any? = localAvatarFile ?: avatarUrl
+    return remember(context, avatarData, avatarSizePx) {
+        avatarData?.let { data ->
+            ImageRequest.Builder(context)
+                .data(data)
+                .size(avatarSizePx, avatarSizePx)
+                .memoryCacheKey("campora-avatar:${avatarUrl ?: data}@$avatarSizePx")
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
+}
+
+/** Profile overview page (编辑资料): shows avatar with detached ring, basic info, and entries for ring/nameplate subpages. */
+@Composable
+internal fun CampusEditProfilePage(
     repo: QqAccountRepository,
     panel: Color,
     outline: Color,
     ink: Color,
-    muted: Color
+    muted: Color,
+    onOpenRing: () -> Unit,
+    onOpenNameplate: () -> Unit
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
     val rawCosmetics by repo.cosmetics.collectAsStateWithLifecycle()
     val activeKey = state.profile?.accountUid?.takeIf { it.isNotBlank() }
         ?: state.cloudUserId?.takeIf { it > 0L }?.toString()
     val cosmetics = rawCosmetics.forAccount(activeKey)
-    val context = LocalContext.current
     val dark = LocalCampusDark.current
     val divider = CampusPalette.divider(dark)
-    val badgeBg = CampusPalette.control(dark)
     val profile = state.profile
 
     LaunchedEffect(activeKey) {
@@ -60,50 +88,25 @@ import cn.campora.app.school.*
         return
     }
 
-    val avatarSizePx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }.coerceAtLeast(96)
-    val avatarUrl = profile.avatar?.takeIf { it.isNotBlank() }
-    val localAvatarFile = remember(context, avatarUrl) {
-        AvatarLocalCache.cachedFileFor(context, avatarUrl)
-    }
-    val avatarData: Any? = localAvatarFile ?: avatarUrl
-    val avatarModel = remember(context, avatarData, avatarSizePx) {
-        avatarData?.let { data ->
-            ImageRequest.Builder(context)
-                .data(data)
-                .size(avatarSizePx, avatarSizePx)
-                .memoryCacheKey("campora-avatar:${avatarUrl ?: data}@$avatarSizePx")
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .memoryCachePolicy(CachePolicy.ENABLED)
-                .build()
-        }
-    }
+    val avatarModel = rememberProfileAvatarModel(profile, sizeDp = 96)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Centered avatar preview with equipped ring (轮廓)
+        // Centered avatar preview with detached outer ring (轮廓)
         Box(
             Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .clip(CircleShape)
-                        .background(badgeBg)
-                        .border(.5.dp, divider, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(44.dp))
-                    if (avatarModel != null) {
-                        AsyncImage(
-                            model = avatarModel,
-                            contentDescription = "当前头像",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                }
-                AvatarRingOverlay(cosmetics.activeRing, dark = dark, strokeWidth = 3.dp)
-            }
+            AvatarWithRing(
+                size = 96.dp,
+                ring = cosmetics.activeRing,
+                dark = dark,
+                avatarModel = avatarModel,
+                contentDescription = "当前头像",
+                muted = muted,
+                placeholderIconSize = 40.dp,
+                strokeWidth = 3.dp,
+                ringGap = 3.5.dp
+            )
         }
 
         // Section: Basic Info (with live nameplate preview)
@@ -119,7 +122,13 @@ import cn.campora.app.school.*
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(profile.nickname.ifBlank { "Campora 用户" }, fontSize = 15.sp, color = muted)
+                        Text(
+                            profile.nickname.ifBlank { "Campora 用户" },
+                            fontSize = 15.sp,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         NameplateChip(cosmetics.activeNameplate, dark = dark)
                     }
                 }
@@ -130,26 +139,135 @@ import cn.campora.app.school.*
             }
         }
 
-        // Section: Avatar Ring (轮廓) picker — always shown so users always have an entry point
-        AccountSectionGroup("轮廓", muted) {
+        // Section: Cosmetics navigation entries (open dedicated subpages)
+        AccountSectionGroup("装扮", muted) {
             AccountCard(panel, outline) {
-                val busy = state.cloudBusy
+                CosmeticEntryRow(
+                    label = "轮廓",
+                    value = cosmetics.activeRing?.name ?: "默认",
+                    ink = ink,
+                    muted = muted,
+                    preview = {
+                        Box(Modifier.size(20.dp)) {
+                            AvatarRingOverlay(
+                                ring = cosmetics.activeRing,
+                                dark = dark,
+                                strokeWidth = 2.2.dp,
+                                showDefaultWhite = true
+                            )
+                        }
+                    },
+                    onClick = onOpenRing
+                )
+                HorizontalDivider(
+                    Modifier.padding(horizontal = SettingsCapsule.horizontal),
+                    thickness = .5.dp,
+                    color = divider
+                )
+                CosmeticEntryRow(
+                    label = "铭牌",
+                    value = if (cosmetics.activeNameplate != null) "" else "未佩戴",
+                    ink = ink,
+                    muted = muted,
+                    preview = cosmetics.activeNameplate?.let { plate ->
+                        { NameplateChip(plate, dark = dark) }
+                    },
+                    onClick = onOpenNameplate
+                )
+            }
+        }
+    }
+}
+
+/** Dedicated subpage for choosing an avatar ring (轮廓) with live avatar preview. */
+@Composable
+internal fun AvatarRingPickerPage(
+    repo: QqAccountRepository,
+    panel: Color,
+    outline: Color,
+    ink: Color,
+    muted: Color
+) {
+    val state by repo.state.collectAsStateWithLifecycle()
+    val rawCosmetics by repo.cosmetics.collectAsStateWithLifecycle()
+    val activeKey = state.profile?.accountUid?.takeIf { it.isNotBlank() }
+        ?: state.cloudUserId?.takeIf { it > 0L }?.toString()
+    val cosmetics = rawCosmetics.forAccount(activeKey)
+    val dark = LocalCampusDark.current
+    val divider = CampusPalette.divider(dark)
+    val profile = state.profile
+    val busy = state.cloudBusy
+
+    LaunchedEffect(activeKey) {
+        if (profile != null) repo.refreshCosmetics()
+    }
+
+    if (profile == null) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+            Text("请先登录 Campora 账户", fontSize = 14.sp, color = muted)
+        }
+        return
+    }
+
+    val avatarModel = rememberProfileAvatarModel(profile, sizeDp = 96)
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Live preview card
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(panel)
+                .border(if (dark) 0.5.dp else 0.dp, outline, RoundedCornerShape(20.dp))
+                .padding(vertical = 24.dp, horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AvatarWithRing(
+                size = 96.dp,
+                ring = cosmetics.activeRing,
+                dark = dark,
+                avatarModel = avatarModel,
+                contentDescription = "轮廓预览",
+                muted = muted,
+                placeholderIconSize = 40.dp,
+                strokeWidth = 3.dp,
+                ringGap = 3.5.dp
+            )
+            Text(
+                text = cosmetics.activeRing?.name ?: "默认轮廓",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink
+            )
+        }
+
+        AccountSectionGroup("可用轮廓", muted) {
+            AccountCard(panel, outline) {
                 CosmeticOptionRow(
-                    label = "不佩戴",
+                    label = "不佩戴（默认）",
                     selected = cosmetics.activeRingId == null,
                     ink = ink,
                     muted = muted,
                     enabled = !busy,
-                    preview = null,
+                    preview = {
+                        Box(Modifier.size(22.dp)) {
+                            AvatarRingOverlay(
+                                ring = null,
+                                dark = dark,
+                                strokeWidth = 2.4.dp,
+                                showDefaultWhite = true
+                            )
+                        }
+                    },
                     onClick = { repo.equipCosmetics(null, cosmetics.activeNameplateId) }
                 )
                 if (cosmetics.rings.isEmpty()) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                     Text(
-                        "暂无可用轮廓，领取后将在此处显示",
+                        "暂无更多可用轮廓，领取后将在此处显示",
                         fontSize = 13.sp,
                         color = muted,
-                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 12.dp)
+                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 14.dp)
                     )
                 } else {
                     cosmetics.rings.forEach { ring ->
@@ -162,7 +280,7 @@ import cn.campora.app.school.*
                             enabled = !busy,
                             preview = {
                                 Box(Modifier.size(22.dp)) {
-                                    AvatarRingOverlay(ring, dark = dark, strokeWidth = 2.5.dp)
+                                    AvatarRingOverlay(ring, dark = dark, strokeWidth = 2.4.dp)
                                 }
                             },
                             onClick = { repo.equipCosmetics(ring.id, cosmetics.activeNameplateId) }
@@ -171,11 +289,91 @@ import cn.campora.app.school.*
                 }
             }
         }
+    }
+}
 
-        // Section: Nameplate (铭牌) picker — always shown so users always have an entry point
-        AccountSectionGroup("铭牌", muted) {
+/** Dedicated subpage for choosing a nameplate (铭牌) with live nickname preview. */
+@Composable
+internal fun NameplatePickerPage(
+    repo: QqAccountRepository,
+    panel: Color,
+    outline: Color,
+    ink: Color,
+    muted: Color
+) {
+    val state by repo.state.collectAsStateWithLifecycle()
+    val rawCosmetics by repo.cosmetics.collectAsStateWithLifecycle()
+    val activeKey = state.profile?.accountUid?.takeIf { it.isNotBlank() }
+        ?: state.cloudUserId?.takeIf { it > 0L }?.toString()
+    val cosmetics = rawCosmetics.forAccount(activeKey)
+    val dark = LocalCampusDark.current
+    val divider = CampusPalette.divider(dark)
+    val profile = state.profile
+    val busy = state.cloudBusy
+
+    LaunchedEffect(activeKey) {
+        if (profile != null) repo.refreshCosmetics()
+    }
+
+    if (profile == null) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+            Text("请先登录 Campora 账户", fontSize = 14.sp, color = muted)
+        }
+        return
+    }
+
+    val avatarModel = rememberProfileAvatarModel(profile, sizeDp = 52)
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Live preview card
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(panel)
+                .border(if (dark) 0.5.dp else 0.dp, outline, RoundedCornerShape(20.dp))
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            AvatarWithRing(
+                size = 52.dp,
+                ring = cosmetics.activeRing,
+                dark = dark,
+                avatarModel = avatarModel,
+                contentDescription = "头像预览",
+                muted = muted,
+                placeholderIconSize = 24.dp,
+                strokeWidth = 2.2.dp,
+                ringGap = 2.dp
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = profile.nickname.ifBlank { "Campora 用户" },
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    NameplateChip(cosmetics.activeNameplate, dark = dark)
+                }
+                Text(
+                    text = cosmetics.activeNameplate?.name ?: "当前未佩戴铭牌",
+                    fontSize = 13.sp,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        AccountSectionGroup("可用铭牌", muted) {
             AccountCard(panel, outline) {
-                val busy = state.cloudBusy
                 CosmeticOptionRow(
                     label = "不佩戴",
                     selected = cosmetics.activeNameplateId == null,
@@ -191,7 +389,7 @@ import cn.campora.app.school.*
                         "暂无可用铭牌，领取后将在此处显示",
                         fontSize = 13.sp,
                         color = muted,
-                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 12.dp)
+                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 14.dp)
                     )
                 } else {
                     cosmetics.nameplates.forEach { plate ->
@@ -213,6 +411,42 @@ import cn.campora.app.school.*
 }
 
 @Composable
+private fun CosmeticEntryRow(
+    label: String,
+    value: String,
+    ink: Color,
+    muted: Color,
+    preview: (@Composable () -> Unit)?,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().settingsRowHeight()
+            .campusClickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = ink)
+        if (preview != null) preview()
+        if (value.isNotBlank()) {
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = muted.copy(alpha = 0.65f),
+            modifier = Modifier.size(CampusSpacing.listChevronSize)
+        )
+    }
+}
+
+@Composable
 private fun CosmeticOptionRow(
     label: String,
     selected: Boolean,
@@ -222,17 +456,23 @@ private fun CosmeticOptionRow(
     preview: (@Composable () -> Unit)?,
     onClick: () -> Unit
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         Modifier.fillMaxWidth().settingsRowHeight()
-            .campusClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .campusClickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (preview != null) preview()
-        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = ink)
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (selected) {
-            Text("当前佩戴", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = muted)
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = "已选中",
+                tint = accent,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
