@@ -545,7 +545,7 @@ import cn.campora.app.school.*
             cloudMeta.visibleNotices.any { it.id !in seen }
         }
         val hasUnreadInbox = qqState.profile != null && inboxState.hasReminder
-        val outerBackdropColor = if (drawerVisible) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
+        val outerBackdropColor = CampusPalette.background(LocalCampusDark.current)
         Box(Modifier.fillMaxSize().clipToBounds().background(outerBackdropColor)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)

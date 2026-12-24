@@ -1,3 +1,13 @@
+# 1.3.71 / 165（冷启动弧形光开屏过渡与侧栏圆角底色修复）
+
+- **冷启动开屏过渡（`LaunchReveal`）**：
+  - 浅色/深色系统启动画面（`theme_styles.xml`）接入品牌背景色 `@color/brand_bg_light`（`#F6F4EF`）/ `@color/brand_bg_dark`（`#101917`）与对应启动图标 `@drawable/launcher_foreground_{light,dark}`。
+  - 新增 `design/LaunchReveal.kt`（纯函数时间线 `LaunchRevealMath` + 仅绘制阶段读动画值的 `LaunchRevealOverlay`），通过 `splashScreen.setOnExitAnimationListener` 无缝接管系统启动画面，400ms 内完成标志淡出与柔边向下凸弧形光揭示（前沿带淡淡 `#2EC492` 品牌绿光晕：深色峰值 `0.18`、浅色峰值 `0.12`），并保留未触发回调的兜底计时防卡死。
+  - 支持进程级一次性播放，且在配置重建、提醒通知/认证回调进入及系统关闭动画时自动跳过。
+  - 保留原有 `MainActivity.onCreate` 的 `OnPreDrawListener` + `holdCampusFrame`（700ms）及 `LauncherDark` / `LauncherLight` 图标切换机制不变。
+- **侧栏圆角上下底色修复**：`CampusApp.kt` 外层容器底色统一为 `CampusPalette.background(LocalCampusDark.current)`，与 `PushDrawerPanel` 保持完全一致，消除主页面圆角上下露出区域的颜色差。
+- 新增 `LaunchRevealMathTest` 单元测试；真机验证 — 未验证（定制系统对启动画面图标尺寸的微调需真机截图比对）。
+
 # 1.3.70 / 164（装扮子页面、分离式默认白环、收件箱与侧栏样式优化）
 
 - **分离式轮廓圆环与默认自适应白环**：新增统一 `AvatarWithRing` 组件（外框尺寸不变、头像内缩保持与圆环的透明间距）；未佩戴轮廓时显示深浅自适应中性白环（深色柔白 `#E0E0E5` @ 78%，浅色 `#FDFDFD` 白环配极淡外描边）。「我的」、侧栏及编辑资料页统一接入。
