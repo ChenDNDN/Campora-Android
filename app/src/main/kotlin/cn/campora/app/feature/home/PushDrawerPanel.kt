@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,8 +61,11 @@ internal fun PushDrawerPanel(
     business: CampusBusinessContext,
     dark: Boolean,
     themeMode: String,
+    hasUnreadNotices: Boolean = false,
+    hasUnreadInbox: Boolean = false,
     onOpenProfile: () -> Unit,
-    onOpenScanner: () -> Unit,
+    onOpenNotices: () -> Unit,
+    onOpenInbox: () -> Unit,
     onOpenPersonalization: () -> Unit,
     onOpenHelpFeedback: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -103,10 +108,12 @@ internal fun PushDrawerPanel(
         }
     }
 
-    // Data-driven quick entries. Unimplemented items (我的收藏 / 消息中心) stay hidden for now.
+    // Data-driven quick entries.
     val appearanceIcon = SettingsGlyphs.appearance
-    val quickEntries = remember(appearanceIcon) {
+    val quickEntries = remember(appearanceIcon, hasUnreadNotices, hasUnreadInbox) {
         listOf(
+            DrawerMenuItem("notices", "通知", Icons.Outlined.Notifications, if (hasUnreadNotices) 1 else 0),
+            DrawerMenuItem("inbox", "收件箱", Icons.Outlined.MailOutline, if (hasUnreadInbox) 1 else 0),
             DrawerMenuItem("personalization", "个性化", appearanceIcon)
         )
     }
@@ -131,7 +138,6 @@ internal fun PushDrawerPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .campusClickable(role = Role.Button, onClick = onOpenProfile)
                         .padding(vertical = 2.dp),
@@ -187,18 +193,6 @@ internal fun PushDrawerPanel(
                         }
                     }
                 }
-                // Top-right QR scanner shortcut
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .campusClickable(role = Role.Button, onClick = onOpenScanner)
-                        .semantics { contentDescription = "扫一扫" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    DrawerQrIcon(color = ink, modifier = Modifier.size(22.dp))
-                }
             }
 
             // Middle quick actions (24dp icon, 52dp row height, no card, no chevron, no extra dividers)
@@ -212,6 +206,8 @@ internal fun PushDrawerPanel(
                         badgeCount = entry.badgeCount,
                         onClick = {
                             when (entry.key) {
+                                "notices" -> onOpenNotices()
+                                "inbox" -> onOpenInbox()
                                 "personalization" -> onOpenPersonalization()
                             }
                         }
@@ -245,8 +241,8 @@ internal fun PushDrawerPanel(
                     onClick = onOpenSettings
                 )
                 Spacer(Modifier.width(8.dp))
-                val feedback = rememberCampusTapFeedback()
                 val themeDesc = if (dark) "切换到浅色模式（长按跟随系统）" else "切换到深色模式（长按跟随系统）"
+                // rememberCampusPressSource() already fires a single press haptic — do not fire twice.
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -255,8 +251,8 @@ internal fun PushDrawerPanel(
                             interactionSource = rememberCampusPressSource(),
                             indication = androidx.compose.foundation.LocalIndication.current,
                             role = Role.Button,
-                            onClick = { feedback(); onToggleTheme() },
-                            onLongClick = { feedback(); onResetThemeSystem() }
+                            onClick = onToggleTheme,
+                            onLongClick = onResetThemeSystem
                         )
                         .semantics { contentDescription = themeDesc },
                     contentAlignment = Alignment.Center
@@ -314,26 +310,22 @@ private fun DrawerActionRow(
 }
 
 @Composable
-private fun DrawerQrIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val u = size.minDimension / 24f
-        val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawRoundRect(color, Offset(3.5f * u, 3.5f * u), androidx.compose.ui.geometry.Size(7f * u, 7f * u), androidx.compose.ui.geometry.CornerRadius(1.5f * u), style = stroke)
-        drawRoundRect(color, Offset(13.5f * u, 3.5f * u), androidx.compose.ui.geometry.Size(7f * u, 7f * u), androidx.compose.ui.geometry.CornerRadius(1.5f * u), style = stroke)
-        drawRoundRect(color, Offset(3.5f * u, 13.5f * u), androidx.compose.ui.geometry.Size(7f * u, 7f * u), androidx.compose.ui.geometry.CornerRadius(1.5f * u), style = stroke)
-        drawRect(color, Offset(13.5f * u, 13.5f * u), androidx.compose.ui.geometry.Size(2.6f * u, 2.6f * u))
-        drawRect(color, Offset(18f * u, 13.5f * u), androidx.compose.ui.geometry.Size(2.6f * u, 2.6f * u))
-        drawRect(color, Offset(13.5f * u, 18f * u), androidx.compose.ui.geometry.Size(2.6f * u, 2.6f * u))
-        drawRect(color, Offset(18f * u, 18f * u), androidx.compose.ui.geometry.Size(2.6f * u, 2.6f * u))
-    }
-}
-
-@Composable
 private fun DrawerThemeIcon(isDark: Boolean, isSystem: Boolean, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val u = size.minDimension / 24f
         val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        if (isDark) {
+        if (isSystem) {
+            // Distinct half-filled contrast circle representing "Follow System"
+            drawCircle(color, radius = 8.4f * u, center = Offset(12f * u, 12f * u), style = stroke)
+            drawArc(
+                color = color,
+                startAngle = 90f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = Offset(3.6f * u, 3.6f * u),
+                size = androidx.compose.ui.geometry.Size(16.8f * u, 16.8f * u)
+            )
+        } else if (isDark) {
             // Crescent moon
             val moon = Path().apply {
                 moveTo(19.5f * u, 14.5f * u)
@@ -356,10 +348,6 @@ private fun DrawerThemeIcon(isDark: Boolean, isSystem: Boolean, color: Color, mo
                 val ey = (12f + kotlin.math.sin(rad).toFloat() * 9.8f) * u
                 drawLine(color, Offset(sx, sy), Offset(ex, ey), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
             }
-        }
-        if (isSystem) {
-            // Subtle dot indicator when following system theme
-            drawCircle(color, radius = 1.6f * u, center = Offset(20.5f * u, 4f * u))
         }
     }
 }

@@ -16,6 +16,8 @@ internal object PersonalManagementNavigation {
             "settings/account" -> "账户与安全"
             "settings/personalization" -> "个性化"
             "settings/about" -> "关于"
+            "drawer/notices" -> "通知中心"
+            "drawer/inbox" -> "收件箱"
             "my/profile" -> "编辑资料"
             "my/school" -> if(selected) "学校" else "选择学校"
             "my/auth" -> if(selected) "统一身份认证" else "选择学校"
@@ -29,7 +31,7 @@ internal object PersonalManagementNavigation {
     }
     fun initialStack(section:String):List<String> = when(section) {
         "账户" -> listOf("账户与安全")
-        "学校","选择学校","账户与安全","个性化","关于","编辑资料","统一身份认证","教务查询" -> listOf(section)
+        "学校","选择学校","账户与安全","个性化","关于","通知中心","收件箱","编辑资料","统一身份认证","教务查询" -> listOf(section)
         else -> listOf("")
     }
     fun afterSchoolSelection(origin:List<String>,target:String):SchoolSelectionDestination {

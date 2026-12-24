@@ -321,7 +321,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         listOf(SettingEntry("账户与安全",SettingsGlyphs.account,trailing=qqState.profile?.let { it.nickname.ifBlank { it.accountUid.ifBlank { "已登录" } } } ?: "未登录",keywords="账户 账户与安全 Campora ID 邮箱 注册 登录 QQ 绑定 解绑 安全 密码 昵称"){openSection("账户与安全")}),
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
-            SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
+            SettingEntry("系统通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车 系统"){openSection("系统通知")},
             SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置 应用图标 桌面图标 App Icon"){openSection("个性化")},
             SettingEntry("桌面组件",SettingsGlyphs.classroom,keywords="桌面 小组件 Widget 课程动态 倒计时 透明度 预览"){openSection("桌面组件")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
@@ -677,7 +677,33 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         }
                     )
                 }
-                "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
+                "通知", "系统通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
+                "通知中心" -> item(key="cloud-notices-center") {
+                    val cloudState by vm.cloud.state.collectAsStateWithLifecycle()
+                    val seenCtx = androidx.compose.ui.platform.LocalContext.current
+                    cn.campora.app.feature.home.CloudNoticesCenterPage(
+                        notices = cloudState.visibleNotices,
+                        onMarkSeen = {
+                            val prefs = seenCtx.getSharedPreferences("campora_notices_seen", android.content.Context.MODE_PRIVATE)
+                            val ids: Set<String> = cloudState.visibleNotices.mapTo(mutableSetOf()) { it.id }
+                            prefs.edit().putStringSet("seen_ids", ids).apply()
+                        },
+                        panel = panel,
+                        outline = outline,
+                        ink = ink,
+                        muted = muted
+                    )
+                }
+                "收件箱" -> item(key="inbox-center") {
+                    cn.campora.app.feature.home.InboxCenterPage(
+                        repo = vm.qqAccount,
+                        panel = panel,
+                        outline = outline,
+                        ink = ink,
+                        muted = muted,
+                        onToast = { msg, _ -> vm.showMessage(msg) }
+                    )
+                }
                 "教务查询" -> item(key="mobile-academic") {
                     val verified=identity
                     val academic = vm.schools.academicFor(selectedSchool.id)

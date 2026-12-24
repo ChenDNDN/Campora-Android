@@ -127,20 +127,28 @@ import cn.campora.app.school.*
             }
         }
 
-        // Section: Avatar Ring (轮廓) picker — shown when server provides unlocked items
-        if (cosmetics.rings.isNotEmpty()) {
-            AccountSectionGroup("轮廓", muted) {
-                AccountCard(panel, outline) {
-                    val busy = state.cloudBusy
-                    CosmeticOptionRow(
-                        label = "不佩戴",
-                        selected = cosmetics.activeRingId == null,
-                        ink = ink,
-                        muted = muted,
-                        enabled = !busy,
-                        preview = null,
-                        onClick = { repo.equipCosmetics(null, cosmetics.activeNameplateId) }
+        // Section: Avatar Ring (轮廓) picker — always shown so users always have an entry point
+        AccountSectionGroup("轮廓", muted) {
+            AccountCard(panel, outline) {
+                val busy = state.cloudBusy
+                CosmeticOptionRow(
+                    label = "不佩戴",
+                    selected = cosmetics.activeRingId == null,
+                    ink = ink,
+                    muted = muted,
+                    enabled = !busy,
+                    preview = null,
+                    onClick = { repo.equipCosmetics(null, cosmetics.activeNameplateId) }
+                )
+                if (cosmetics.rings.isEmpty()) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    Text(
+                        "暂无可用轮廓，领取后将在此处显示",
+                        fontSize = 13.sp,
+                        color = muted,
+                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 12.dp)
                     )
+                } else {
                     cosmetics.rings.forEach { ring ->
                         HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                         CosmeticOptionRow(
@@ -161,20 +169,28 @@ import cn.campora.app.school.*
             }
         }
 
-        // Section: Nameplate (铭牌) picker — shown when server provides unlocked items
-        if (cosmetics.nameplates.isNotEmpty()) {
-            AccountSectionGroup("铭牌", muted) {
-                AccountCard(panel, outline) {
-                    val busy = state.cloudBusy
-                    CosmeticOptionRow(
-                        label = "不佩戴",
-                        selected = cosmetics.activeNameplateId == null,
-                        ink = ink,
-                        muted = muted,
-                        enabled = !busy,
-                        preview = null,
-                        onClick = { repo.equipCosmetics(cosmetics.activeRingId, null) }
+        // Section: Nameplate (铭牌) picker — always shown so users always have an entry point
+        AccountSectionGroup("铭牌", muted) {
+            AccountCard(panel, outline) {
+                val busy = state.cloudBusy
+                CosmeticOptionRow(
+                    label = "不佩戴",
+                    selected = cosmetics.activeNameplateId == null,
+                    ink = ink,
+                    muted = muted,
+                    enabled = !busy,
+                    preview = null,
+                    onClick = { repo.equipCosmetics(cosmetics.activeRingId, null) }
+                )
+                if (cosmetics.nameplates.isEmpty()) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    Text(
+                        "暂无可用铭牌，领取后将在此处显示",
+                        fontSize = 13.sp,
+                        color = muted,
+                        modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal, vertical = 12.dp)
                     )
+                } else {
                     cosmetics.nameplates.forEach { plate ->
                         HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                         CosmeticOptionRow(
