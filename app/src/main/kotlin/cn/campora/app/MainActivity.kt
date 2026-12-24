@@ -1,5 +1,6 @@
 package cn.campora.app
 
+import android.animation.ValueAnimator
 import android.app.UiModeManager
 import android.view.ViewTreeObserver
 import android.graphics.drawable.ColorDrawable
@@ -11,7 +12,10 @@ import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.graphics.toArgb
@@ -27,6 +31,14 @@ import androidx.lifecycle.lifecycleScope
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
     private var frameMonitor:FrameMonitor?=null
+    private val launchRevealTrigger = mutableIntStateOf(0)
+    private fun shouldPlayLaunchReveal(savedInstanceState: Bundle?, launchIntent: Intent?): Boolean {
+        if (savedInstanceState != null) return false
+        if (LaunchRevealState.playedInProcess) return false
+        if (launchIntent?.action == reminderAction) return false
+        if (launchIntent?.data != null) return false
+        return ValueAnimator.areAnimatorsEnabled()
+    }
     private fun handleSchoolLink(value:Intent?) {
         value?.data?.let { campusVm.schools.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
@@ -45,6 +57,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val playLaunchReveal = shouldPlayLaunchReveal(savedInstanceState, intent)
+        if (playLaunchReveal) {
+            LaunchRevealState.playedInProcess = true
+        }
+        splashScreen.setOnExitAnimationListener { splashView ->
+            splashView.remove()
+            if (playLaunchReveal && launchRevealTrigger.intValue == 0) {
+                launchRevealTrigger.intValue = 1
+            }
+        }
+        if (playLaunchReveal) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(260L)
+                if (launchRevealTrigger.intValue == 0) {
+                    launchRevealTrigger.intValue = 1
+                }
+            }
+        }
         // Local debug-only aggregate; no frame telemetry or user data leaves the device.
         if(BuildConfig.DEBUG) {
             frameMonitor=FrameMonitor(window)
@@ -108,7 +138,19 @@ class MainActivity : ComponentActivity() {
                         else -> UiModeManager.MODE_NIGHT_AUTO
                     })
                 }
-                CampusApp(vm,mode,design)
+                val systemDark = isSystemInDarkTheme()
+                var showReveal by remember { mutableStateOf(playLaunchReveal) }
+                val startTrigger by launchRevealTrigger
+                Box(Modifier.fillMaxSize()) {
+                    CampusApp(vm,mode,design)
+                    if (showReveal) {
+                        LaunchRevealOverlay(
+                            systemDark = systemDark,
+                            startTrigger = startTrigger,
+                            onFinished = { showReveal = false }
+                        )
+                    }
+                }
             }
         }
     }
