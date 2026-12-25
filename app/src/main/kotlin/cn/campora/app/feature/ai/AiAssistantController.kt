@@ -107,12 +107,19 @@ internal class AiAssistantController(
 
     fun renameConversation(id: String, newTitle: String) {
         scope.launch {
-            chatStore.rename(id, newTitle)
+            val clean = newTitle.trim().ifBlank { "新对话" }
+            chatStore.rename(id, clean, isManual = true)
             if (_conversation.value.id == id) {
-                _conversation.value = _conversation.value.copy(title = newTitle.trim().ifBlank { "新对话" })
+                _conversation.value = _conversation.value.copy(title = clean, titleCustomized = true)
             }
             refreshHistory()
         }
+    }
+
+    fun selectModel(modelId: String) {
+        val clean = modelId.trim()
+        if (clean.isEmpty()) return
+        scope.launch { configRepo.setModel(clean) }
     }
 
     fun deleteConversation(id: String) {
@@ -184,7 +191,7 @@ internal class AiAssistantController(
 
         val now = System.currentTimeMillis()
         val current = _conversation.value
-        val title = if (current.messages.isEmpty()) clean.take(18) else current.title
+        val title = if (current.messages.isEmpty()) fallbackConversationTitle(clean) else current.title
         val userMsg = AiMessage(
             id = UUID.randomUUID().toString(),
             role = AiMessageRole.USER,
@@ -447,6 +454,42 @@ internal class AiAssistantController(
         scope.launch {
             chatStore.save(conv)
             refreshHistory()
+            maybeGenerateConversationTitle(conv, content, error)
         }
+    }
+
+    /** Silently generates a concise 4–12 char title after the first clean reply.
+     *  Never overwrites manual renames and silently retains the local fallback on any error. */
+    private suspend fun maybeGenerateConversationTitle(
+        conv: AiConversation,
+        assistantReply: String,
+        error: String?
+    ) {
+        if (error != null || assistantReply.isBlank() || conv.titleCustomized) return
+        val cfg = configRepo.config.value
+        if (!cfg.autoGenerateTitle || !cfg.enabled) return
+        val userMessages = conv.messages.filter { it.role == AiMessageRole.USER && it.content.isNotBlank() }
+        if (userMessages.size != 1) return
+        val apiKey = configRepo.readApiKey() ?: return
+        val prompt = buildString {
+            append("请为以下对话生成一个4到12字的简洁标题，直接输出标题本身，不要加引号、书名号或句号。\n")
+            append("用户：").append(userMessages.first().content.take(300)).append("\n")
+            append("助手：").append(assistantReply.take(400))
+        }
+        val raw = client.completeOnce(
+            baseUrl = cfg.baseUrl,
+            apiKey = apiKey,
+            model = cfg.model,
+            messages = listOf(AiMessageRole.USER to prompt)
+        ).getOrNull() ?: return
+        val generated = fallbackConversationTitle(raw, maxChars = 16)
+        if (generated.isBlank() || generated == "新对话") return
+        val latest = _conversation.value
+        if (latest.id == conv.id && latest.titleCustomized) return
+        chatStore.rename(conv.id, generated, isManual = false)
+        if (_conversation.value.id == conv.id && !_conversation.value.titleCustomized) {
+            _conversation.value = _conversation.value.copy(title = generated)
+        }
+        refreshHistory()
     }
 }

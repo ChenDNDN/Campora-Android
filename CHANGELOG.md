@@ -1,3 +1,18 @@
+# 1.3.79 / 173（Liquid Glass 迁移至 Backdrop、50%→80% AI 抽屉与全链路 AI 体验升级）
+
+- **Liquid Glass 迁移至 `io.github.kyant0:backdrop:2.0.1`**：
+  - 移除 `third_party/glasmio` 子模块、`.gitmodules`、`gradle/glasmio-tab-icons.patch`、`scripts/prepare_sfcompose_sources.py`、`scripts/verify_sfcompose_assets.py` 以及 CI 中的 Glasmio / SFCompose 步骤，显著精简工程与构建链路。
+  - 新增 `LiquidGlassBottomBar.kt` 并重构 `CampusDesignTheme.kt`（基于 `rememberLayerBackdrop` + `drawBackdrop`），深色模式采用「清透黑晶」（底槽 `#0B0B0E @ 52%`、透镜 `#16161B @ 34%`、按压微光 `White @ 12%`、模糊 `12dp`），彻底消除原 Glasmio AGSL 着色器抬黑导致的静止/按压发灰问题。
+  - 底部标签栏支持点击弹性切换与手指左右滑动拖拽放大透镜；静止态关闭色散，仅按压/拖拽放大透镜时开启轻微棱镜色散。
+- **50% → 80% 可拖拽 AI 抽屉与无缝形变**：
+  - `CampusApp.kt` 将 AI 入口重构为两档高度可拖拽抽屉（默认 `50%`，支持阻尼手势在 `50% ↔ 80%` 间切换、下拉关闭；点击输入框、键盘弹起或进入非空对话时自动升至 `80%`）。
+  - 底栏与 `AiComposerBar.kt` 共享底部锚点按 `aiMorph` 连续插值缩放、位移与透明度，实现无缝形变过渡并统一深浅色液态玻璃质感。
+- **智能聊天名称、文档流聊天界面与原生 AI 设置页**：
+  - `AiModels.kt` / `AiConfigRepository.kt` / `AiChatStore.kt` / `OpenAiCompatibleClient.kt` / `AiAssistantController.kt`：首轮回复完成后静默调用模型生成 4–12 字标题（可开关，失败/离线回退本地 `fallbackConversationTitle`，不覆盖手动重命名），并支持快捷切换模型。
+  - `CampusAiPage.kt`：居中拖拽手柄、左历史 / 中标题与模型切换胶囊 / 右新建对话；50%/80% 自适应欢迎态；用户右侧紧凑气泡与 AI 全宽无框文档流排版（可折叠「思考过程」卡片、复制/重新生成/时间戳）；历史对话按「今天 / 更早」分组。
+  - `AiSettingsPage.kt`：全面移除 Material3 `OutlinedTextField` / `Switch`，统一为 Campora 原生 `AccountCard` + `CampusToggle` + `SettingsCapsuleDivider` + 柔和内嵌输入框，分为「AI 服务与状态」「服务商与模型」「校园上下文授权」「隐私与本地数据（带确认弹窗）」四大区块。
+- 新增 `AiDrawerAndTitleTest.kt`，同步更新 `GlassBarTuningTest.kt`、`CampusPaletteTest.kt`、`CampusOverflowMetricsTest.kt`；本地 `:app:testDebugUnitTest`（262/262）、`:app:lintDebug` 与 `:app:assembleRelease` 通过；真机验证 — 未验证。
+
 # 1.3.78 / 172（深色液态玻璃底栏去灰、启动动画首帧修复、浅色默认安装包图标与界面细节调整）
 
 - **AI 助手位置控件**：`CampusSegmentedControl` 新增可选 `height` 参数；启用 Liquid Glass 时在固定小胶囊高度内恢复「左侧 / 右侧」左右点击式分段控件（`height = 34.dp`），未启用时隐藏「左侧 / 右侧」，原位保留「仅在标签栏为 Liquid Glass 时可用」。

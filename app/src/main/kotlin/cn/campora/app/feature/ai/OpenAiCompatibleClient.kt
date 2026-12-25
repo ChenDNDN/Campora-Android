@@ -38,6 +38,13 @@ internal interface AiProviderClient {
     suspend fun testConnection(baseUrl: String, apiKey: String, model: String): AiDiagnosticResult
 
     suspend fun listModels(baseUrl: String, apiKey: String): Result<List<String>>
+
+    suspend fun completeOnce(
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        messages: List<Pair<AiMessageRole, String>>
+    ): Result<String>
 }
 
 /** Pure URL normalization, SSE/JSON parsing & error extraction helpers (unit-testable). */
@@ -351,6 +358,50 @@ internal class OpenAiCompatibleClient(
                 throw lastErr ?: AiProviderException(AiErrorKind.UNKNOWN, "获取模型列表失败")
             }
         }
+
+    override suspend fun completeOnce(
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        messages: List<Pair<AiMessageRole, String>>
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanKey = AiConfigRepository.sanitizeApiKey(apiKey)
+            val candidates = OpenAiSseParser.completionsCandidates(baseUrl).map(::validateEndpoint)
+            val payload = JSONObject()
+                .put("model", model.trim())
+                .put("stream", false)
+                .put("messages", JSONArray().apply {
+                    messages.forEach { (role, content) ->
+                        put(JSONObject().put("role", role.name.lowercase()).put("content", content))
+                    }
+                })
+            val bodyJson = payload.toString()
+            var lastErr: Throwable? = null
+            for ((index, endpoint) in candidates.withIndex()) {
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .header("Authorization", "Bearer $cleanKey")
+                    .header("Accept", "application/json")
+                    .header("User-Agent", CLIENT_USER_AGENT)
+                    .post(bodyJson.toRequestBody(jsonMedia))
+                    .build()
+                val resp = awaitCall(streamHttp.newCall(req), endpoint)
+                resp.use {
+                    if (it.isSuccessful) {
+                        val content = OpenAiSseParser.extractNonStreamChunk(it.body?.string().orEmpty())?.content.orEmpty().trim()
+                        if (content.isNotEmpty()) return@runCatching content
+                        throw AiProviderException(AiErrorKind.UNKNOWN, "空响应", endpoint = endpoint)
+                    }
+                    val serverMsg = OpenAiSseParser.extractServerError(it.body?.string())
+                    val kind = OpenAiSseParser.mapHttpError(it.code)
+                    lastErr = AiProviderException(kind, buildErrorDetail(kind, it.code, serverMsg), endpoint = endpoint, httpCode = it.code, serverMessage = serverMsg)
+                    if (it.code != 404 || index >= candidates.lastIndex) throw lastErr!!
+                }
+            }
+            throw lastErr ?: AiProviderException(AiErrorKind.UNKNOWN)
+        }
+    }
 
     private fun validateEndpoint(candidate: String): String {
         val result = NewsUrlSafetyValidator.validateHttpsUrl(candidate)

@@ -54,6 +54,7 @@ internal class AiConfigRepository(
                     }.getOrDefault(AiProtocol.OPENAI_COMPATIBLE),
                     baseUrl = prefs[KEY_BASE_URL] ?: "https://api.openai.com/v1",
                     model = prefs[KEY_MODEL] ?: "gpt-4o-mini",
+                    autoGenerateTitle = prefs[KEY_AUTO_TITLE] ?: true,
                     authorizedScopes = scopes,
                     userPrefs = AiUserPrefs(
                         campus = prefs[KEY_PREF_CAMPUS].orEmpty(),
@@ -88,6 +89,17 @@ internal class AiConfigRepository(
 
     suspend fun setEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
         appContext.aiSettingsDataStore.edit { it[KEY_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoGenerateTitle(enabled: Boolean) = withContext(Dispatchers.IO) {
+        appContext.aiSettingsDataStore.edit { it[KEY_AUTO_TITLE] = enabled }
+    }
+
+    suspend fun setModel(model: String) = withContext(Dispatchers.IO) {
+        val clean = model.trim()
+        if (clean.isNotEmpty()) {
+            appContext.aiSettingsDataStore.edit { it[KEY_MODEL] = clean }
+        }
     }
 
     suspend fun setScopeAuthorized(scope: AiContextScope, authorized: Boolean) = withContext(Dispatchers.IO) {
@@ -142,6 +154,7 @@ internal class AiConfigRepository(
         private val KEY_PROTOCOL = stringPreferencesKey("ai_protocol")
         private val KEY_BASE_URL = stringPreferencesKey("ai_base_url")
         private val KEY_MODEL = stringPreferencesKey("ai_model")
+        private val KEY_AUTO_TITLE = booleanPreferencesKey("ai_auto_generate_title")
         private val KEY_SCOPES = stringSetPreferencesKey("ai_authorized_scopes")
         private val KEY_PREF_CAMPUS = stringPreferencesKey("ai_pref_campus")
         private val KEY_PREF_MAJOR = stringPreferencesKey("ai_pref_major")

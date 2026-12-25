@@ -1,6 +1,7 @@
 package cn.campora.app.design
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,50 +9,40 @@ import org.junit.Test
 
 class GlassBarTuningTest {
     @Test
-    fun appearanceUsesClearSmokedDarkAndRegularLight() {
-        val light = glassBarAppearance(dark = false)
-        val dark = glassBarAppearance(dark = true)
-        assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.14f, dark.resolvedGlassDiffusion, 1e-4f)
-        assertFalse(light.adaptiveColorScheme)
-        assertFalse(dark.adaptiveColorScheme)
+    fun liquidGlassSpecUsesSmokedObsidianDarkAndCrispLight() {
+        val light = liquidGlassBarSpec(dark = false)
+        val dark = liquidGlassBarSpec(dark = true)
+        // Dark surface must remain deeply low-luminance (no forced AGSL black-lift graying).
+        assertTrue(dark.surfaceColor.luminance() < 0.02f)
+        assertEquals(Color(0xFF0B0B0E).copy(alpha = 0.52f), dark.surfaceColor)
+        assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.62f), light.surfaceColor)
+        // Press highlight in dark mode stays restrained relative to light mode.
+        assertTrue(dark.pressHighlightColor.alpha < light.pressHighlightColor.alpha)
+        assertTrue(dark.blurRadiusDp < light.blurRadiusDp)
     }
 
     @Test
-    fun colorsUseSmokedDarkGlassAndNativeLightContainerWithCamporaInk() {
-        val light = glassBarColors(dark = false)
-        val dark = glassBarColors(dark = true)
-        assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), light.container)
-        assertEquals(Color(0xFF0A0A0C).copy(alpha = 0.56f), dark.container)
-        assertEquals(Color.White.copy(alpha = 0.08f), dark.subtleStroke)
-        assertEquals(CampusPalette.lightInk, light.content)
-        assertEquals(CampusPalette.darkInk, dark.content)
-        assertEquals(CampusPalette.lightMuted, light.secondaryContent)
-        assertEquals(CampusPalette.darkMuted, dark.secondaryContent)
+    fun chromaticDispersionIsEnabledOnlyWhileLensIsPressedOrDragged() {
+        val light = liquidGlassBarSpec(dark = false)
+        val dark = liquidGlassBarSpec(dark = true)
+        assertFalse(light.restingChromaticAberration)
+        assertFalse(dark.restingChromaticAberration)
+        assertTrue(light.lensChromaticAberration)
+        assertTrue(dark.lensChromaticAberration)
     }
 
     @Test
     fun scrollReducerRespectsThresholdsDirectionReversalAndReset() {
         val reducer = GlassBarScrollReducer(collapseThresholdPx = 100f, expandThresholdPx = 40f)
         assertFalse(reducer.compact)
-
-        // Small downward scroll stays expanded
         assertFalse(reducer.onPostScroll(-60f))
-        // Direction reversal clears downward accumulator
         assertFalse(reducer.onPostScroll(10f))
         assertFalse(reducer.onPostScroll(-60f))
-        // Crossing threshold collapses
         assertTrue(reducer.onPostScroll(-45f))
-
-        // Small upward scroll stays compact
         assertTrue(reducer.onPostScroll(25f))
-        // Reversing downward clears upward accumulator
         assertTrue(reducer.onPostScroll(-10f))
         assertTrue(reducer.onPostScroll(25f))
-        // Crossing expand threshold restores expanded state
         assertFalse(reducer.onPostScroll(20f))
-
-        // Manual expand resets immediately
         assertTrue(reducer.onPostScroll(-120f))
         assertFalse(reducer.expand())
         assertFalse(reducer.compact)

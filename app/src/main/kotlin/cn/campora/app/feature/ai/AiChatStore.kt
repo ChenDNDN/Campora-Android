@@ -43,14 +43,23 @@ internal class AiChatStore(private val storageDir: File) {
         }
     }
 
-    suspend fun rename(conversationId: String, newTitle: String) = withContext(Dispatchers.IO) {
+    suspend fun rename(conversationId: String, newTitle: String, isManual: Boolean = true) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val clean = newTitle.trim().take(40).ifBlank { "新对话" }
             val file = conversationFile(conversationId)
             if (file.exists()) {
                 val conv = runCatching { fromJson(JSONObject(file.readText(Charsets.UTF_8))) }.getOrNull()
                 if (conv != null) {
-                    atomicWrite(file, toJson(conv.copy(title = clean, updatedAt = System.currentTimeMillis())).toString())
+                    atomicWrite(
+                        file,
+                        toJson(
+                            conv.copy(
+                                title = clean,
+                                updatedAt = System.currentTimeMillis(),
+                                titleCustomized = conv.titleCustomized || isManual
+                            )
+                        ).toString()
+                    )
                 }
             }
             val updated = readIndex().map {
@@ -131,6 +140,7 @@ internal class AiChatStore(private val storageDir: File) {
         .put("title", conv.title)
         .put("createdAt", conv.createdAt)
         .put("updatedAt", conv.updatedAt)
+        .put("titleCustomized", conv.titleCustomized)
         .put("messages", JSONArray().apply {
             conv.messages.forEach { msg ->
                 put(
@@ -172,7 +182,8 @@ internal class AiChatStore(private val storageDir: File) {
             title = obj.optString("title", "新对话"),
             createdAt = obj.optLong("createdAt", 0L),
             updatedAt = obj.optLong("updatedAt", 0L),
-            messages = msgs
+            messages = msgs,
+            titleCustomized = obj.optBoolean("titleCustomized", false)
         )
     }
 
