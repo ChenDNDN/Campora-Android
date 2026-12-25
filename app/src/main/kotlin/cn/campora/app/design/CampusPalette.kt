@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 /** Campora's neutral palette:
  * Light: #F2F2F7 grouped canvas + borderless crisp #FFFFFF cards;
- * Dark: pure OLED #000000 canvas + #1C1C1E cards with 6% specular hairline. */
+ * Dark: velvet graphite #111113 canvas + #1A1A1D cards with 4% specular hairline. */
 internal object CampusPalette {
     // Light appearance
     val lightBackground=Color(0xFFF2F2F7)
@@ -23,22 +23,22 @@ internal object CampusPalette {
     val lightAccentContainer=Color(0xFFE5E5EA)
     val lightOnAccentContainer=Color(0xFF1C1C1E)
 
-    // Dark appearance (Pure OLED black + crisp elevated layers)
-    val darkBackground=Color(0xFF000000)
-    val darkCard=Color(0xFF1C1C1E)
-    val darkPopup=Color(0xFF262629)
-    val darkControl=Color(0xFF2C2C2E)
-    // Whisper-soft classic bottom tab highlight pill on pure #000000
-    val darkSelected=Color(0xFF1E1E21)
-    val darkInk=Color(0xFFE0E0E5)
-    val darkMuted=Color(0xFF909096)
-    val darkInactiveGlyph=Color(0xFFA0A0A6)
-    val darkOutline=Color(0xFF2C2C2E)
-    val darkOutlineStrong=Color(0xFF48484A)
-    val darkAccent=Color(0xFFE0E0E5)
-    val darkOnAccent=Color(0xFF000000)
-    val darkAccentContainer=Color(0xFF2C2C2E)
-    val darkOnAccentContainer=Color(0xFFE0E0E5)
+    // Dark appearance (Velvet graphite canvas + softly elevated layers)
+    val darkBackground=Color(0xFF111113)
+    val darkCard=Color(0xFF1A1A1D)
+    val darkPopup=Color(0xFF242428)
+    val darkControl=Color(0xFF2A2A2F)
+    // Whisper-soft classic bottom tab highlight pill on #111113
+    val darkSelected=Color(0xFF212125)
+    val darkInk=Color(0xFFE8E8EC)
+    val darkMuted=Color(0xFF94949B)
+    val darkInactiveGlyph=Color(0xFF9E9EA6)
+    val darkOutline=Color(0xFF2A2A2F)
+    val darkOutlineStrong=Color(0xFF44444A)
+    val darkAccent=Color(0xFFE8E8EC)
+    val darkOnAccent=Color(0xFF111113)
+    val darkAccentContainer=Color(0xFF2A2A2F)
+    val darkOnAccentContainer=Color(0xFFE8E8EC)
 
     fun background(dark:Boolean)=if(dark) darkBackground else lightBackground
     fun card(dark:Boolean)=if(dark) darkCard else lightCard
@@ -78,10 +78,10 @@ internal object CampusPalette {
     fun pressed(dark:Boolean)=if(dark) Color.White.copy(alpha=.08f) else Color.Black.copy(alpha=.05f)
     fun selectedState(dark:Boolean)=if(dark) darkSelected else lightSelected
 
-    /** Borderless pure white cards on light #F2F2F7; 6% white specular hairline on OLED #000000. */
-    fun cardBorder(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.06f) else Color.Transparent
+    /** Borderless pure white cards on light #F2F2F7; 4% white specular hairline on velvet graphite #111113. */
+    fun cardBorder(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.04f) else Color.Transparent
     /** Ultra-crisp inset row divider matching Campora design tokens. */
-    fun divider(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.07f)
+    fun divider(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.07f) else Color.Black.copy(alpha=.07f)
 
     // Shared blue for links and actions. The glass tab lens uses the classic foreground.
     fun glassNavigationAccent(dark:Boolean):Color =

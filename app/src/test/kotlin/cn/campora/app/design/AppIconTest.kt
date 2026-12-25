@@ -236,10 +236,10 @@ class AppIconTest {
         assertEquals(R.string.launcher_icon_light, AppIconOption.LIGHT.labelRes)
     }
 
-    @Test fun fromIdDefaultsToDark() {
-        assertEquals(AppIconOption.DARK, AppIconOption.fromId(null))
-        assertEquals(AppIconOption.DARK, AppIconOption.fromId(""))
-        assertEquals(AppIconOption.DARK, AppIconOption.fromId("unknown"))
+    @Test fun fromIdDefaultsToLight() {
+        assertEquals(AppIconOption.LIGHT, AppIconOption.fromId(null))
+        assertEquals(AppIconOption.LIGHT, AppIconOption.fromId(""))
+        assertEquals(AppIconOption.LIGHT, AppIconOption.fromId("unknown"))
         assertEquals(AppIconOption.DARK, AppIconOption.fromId("dark"))
         assertEquals(AppIconOption.LIGHT, AppIconOption.fromId("light"))
     }

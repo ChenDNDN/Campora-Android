@@ -10,9 +10,9 @@ class GlassTabIconTest {
             val onSurface = if (dark) CampusPalette.darkInk else CampusPalette.lightInk
             val classic = CampusPalette.tabInk(dark, selected = true, glass = false, onSurface = onSurface)
             assertEquals(classic, CampusPalette.ink(dark))
-            assertEquals(if (dark) Color(0xFFE0E0E5) else Color(0xFF1C1C1E), classic)
+            assertEquals(if (dark) Color(0xFFE8E8EC) else Color(0xFF1C1C1E), classic)
             assertEquals(
-                if (dark) Color(0xFF1E1E21) else Color(0xFFE5E5EC),
+                if (dark) Color(0xFF212125) else Color(0xFFE5E5EC),
                 CampusPalette.selected(CampusPalette.background(dark))
             )
         }

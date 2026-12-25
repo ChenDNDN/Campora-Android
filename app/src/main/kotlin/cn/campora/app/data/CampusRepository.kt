@@ -155,6 +155,13 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("ai_button_side")] = clean }
     }
 
+    internal val launchRevealPreset = safeSettings.map {
+        cn.campora.app.design.LaunchRevealPreset.fromId(it[stringPreferencesKey("launch_reveal_preset")])
+    }
+    internal suspend fun setLaunchRevealPreset(preset: cn.campora.app.design.LaunchRevealPreset) {
+        context.settings.edit { it[stringPreferencesKey("launch_reveal_preset")] = preset.id }
+    }
+
     val defaultHomeShortcuts = listOf("grades", "rooms", "map", "bus")
     val homeShortcuts = safeSettings.map { settings ->
         val schoolId = settings[stringPreferencesKey("school")].orEmpty().ifBlank { "none" }

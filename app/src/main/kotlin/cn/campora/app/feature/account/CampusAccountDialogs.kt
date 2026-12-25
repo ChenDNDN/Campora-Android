@@ -193,7 +193,43 @@ internal val CampusDanger = Color(0xFFDF3232)
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("QQ 授权说明", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
-            Text(QQ_PRIVACY_SUMMARY, fontSize = 13.5.sp, lineHeight = 20.sp, color = muted)
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CampusPalette.control(dark).copy(alpha = if (dark) 0.65f else 0.5f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("授权用途", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                    Text(
+                        "使用 QQ互联 SDK（Android 3.5.20，深圳市腾讯计算机系统有限公司）完成 QQ 授权登录与账户绑定。",
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.5.sp,
+                        color = muted
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(0.6.dp).background(CampusPalette.divider(dark)))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("信息处理", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                    Text(
+                        "同意后 SDK 可能读取设备型号、系统与网络信息及 QQ/TIM 安装状态；应用将访问令牌发送至 Campora 服务器（api.campora.cn）核验并保存 OpenID、昵称、头像与登录时间。",
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.5.sp,
+                        color = muted
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(0.6.dp).background(CampusPalette.divider(dark)))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("自主控制", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                    Text(
+                        "你可随时在「账户与安全」退出登录、解绑 QQ 或注销云端账户；拒绝不影响其他校园功能。",
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.5.sp,
+                        color = muted
+                    )
+                }
+            }
             TextButton(
                 interactionSource = rememberCampusPressSource(),
                 onClick = onOpenPolicy,

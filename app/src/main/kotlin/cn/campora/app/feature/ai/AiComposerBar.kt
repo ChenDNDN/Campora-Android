@@ -59,13 +59,13 @@ internal fun AiComposerBar(
     val onAccent = CampusPalette.onAccent(dark)
     val isGlass = style == CampusDesignTheme.LIQUID_GLASS
     val capsuleFill = when {
-        isGlass && dark -> Color(0xFF1C1C1E).copy(alpha = 0.86f)
+        isGlass && dark -> Color(0xFF1A1A1D).copy(alpha = 0.88f)
         isGlass -> Color.White.copy(alpha = 0.88f)
         dark -> CampusPalette.card(true)
         else -> Color.White
     }
     val capsuleBorder = when {
-        dark -> Color.White.copy(alpha = if (isGlass) 0.14f else 0.08f)
+        dark -> Color.White.copy(alpha = if (isGlass) 0.09f else 0.05f)
         else -> Color.Black.copy(alpha = if (isGlass) 0.08f else 0.06f)
     }
 
