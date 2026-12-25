@@ -141,6 +141,7 @@ internal class AiChatStore(private val storageDir: File) {
                         .put("createdAt", msg.createdAt)
                         .put("contextSummary", msg.contextSummary ?: JSONObject.NULL)
                         .put("error", msg.error ?: JSONObject.NULL)
+                        .put("reasoning", msg.reasoning)
                 )
             }
         })
@@ -159,7 +160,8 @@ internal class AiChatStore(private val storageDir: File) {
                             content = m.optString("content"),
                             createdAt = m.optLong("createdAt", 0L),
                             contextSummary = m.optString("contextSummary").takeIf { it.isNotBlank() && it != "null" },
-                            error = m.optString("error").takeIf { it.isNotBlank() && it != "null" }
+                            error = m.optString("error").takeIf { it.isNotBlank() && it != "null" },
+                            reasoning = m.optString("reasoning").takeIf { it != "null" }.orEmpty()
                         )
                     )
                 }

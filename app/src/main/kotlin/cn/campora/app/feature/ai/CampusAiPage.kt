@@ -140,6 +140,17 @@ internal fun CampusAiPage(
                             color = ink,
                             textAlign = TextAlign.Center
                         )
+                        if (ready && config.model.isNotBlank()) {
+                            Text(
+                                text = config.model,
+                                fontSize = 11.5.sp,
+                                color = muted,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(CampusPalette.control(dark))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
                         if (!ready) {
                             Text(
                                 text = "使用你自己的 OpenAI 兼容 API（BYOK），密钥仅加密保存在本机。",
@@ -241,6 +252,33 @@ internal fun CampusAiPage(
                                 Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                if (msg.reasoning.isNotBlank()) {
+                                    var expanded by remember(msg.id) { mutableStateOf(false) }
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(CampusPalette.control(dark).copy(alpha = 0.7f))
+                                            .campusClickable { expanded = !expanded }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (expanded) "思考过程（点击收起）" else if (msg.isStreaming && msg.content.isBlank()) "正在思考…（点击展开）" else "查看思考过程",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = muted
+                                        )
+                                        if (expanded) {
+                                            Text(
+                                                text = msg.reasoning,
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 18.sp,
+                                                color = muted
+                                            )
+                                        }
+                                    }
+                                }
                                 if (msg.content.isNotBlank()) {
                                     AiMarkdownText(msg.content)
                                 }

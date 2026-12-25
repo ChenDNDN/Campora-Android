@@ -2,11 +2,17 @@ package cn.campora.app.feature.ai
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +51,17 @@ internal fun AiSettingsPage(
     val keyPreview by configRepo.apiKeyPreview.collectAsStateWithLifecycle()
     val testing by assistant.testing.collectAsStateWithLifecycle()
     val testStatus by assistant.testStatus.collectAsStateWithLifecycle()
+    val diagnostic by assistant.diagnostic.collectAsStateWithLifecycle()
+    val availableModels by assistant.availableModels.collectAsStateWithLifecycle()
+    val fetchingModels by assistant.fetchingModels.collectAsStateWithLifecycle()
+    val modelsError by assistant.modelsError.collectAsStateWithLifecycle()
 
     var enabled by remember(config.enabled) { mutableStateOf(config.enabled) }
     var baseUrl by remember(config.baseUrl) { mutableStateOf(config.baseUrl) }
     var model by remember(config.model) { mutableStateOf(config.model) }
     var apiKeyInput by remember { mutableStateOf("") }
+    var modelPickerOpen by remember { mutableStateOf(false) }
+    var modelQuery by remember { mutableStateOf("") }
     var campusPref by remember(config.userPrefs.campus) { mutableStateOf(config.userPrefs.campus) }
     var majorPref by remember(config.userPrefs.major) { mutableStateOf(config.userPrefs.major) }
     var gradePref by remember(config.userPrefs.grade) { mutableStateOf(config.userPrefs.grade) }
@@ -84,6 +96,38 @@ internal fun AiSettingsPage(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("接口配置（BYOK）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            // One-tap provider presets
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AiProviderPresets.all.forEach { preset ->
+                    val selected = preset.baseUrl.isNotBlank() &&
+                        baseUrl.trim().trimEnd('/').equals(preset.baseUrl.trimEnd('/'), ignoreCase = true)
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) accent else CampusPalette.control(dark))
+                            .campusClickable {
+                                if (preset.baseUrl.isNotBlank()) {
+                                    baseUrl = preset.baseUrl
+                                    model = preset.defaultModel
+                                } else {
+                                    baseUrl = ""
+                                    model = ""
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = preset.label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (selected) onAccent else ink
+                        )
+                    }
+                }
+            }
             OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { baseUrl = it },
@@ -92,14 +136,35 @@ internal fun AiSettingsPage(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = model,
-                onValueChange = { model = it },
-                label = { Text("模型名称") },
-                placeholder = { Text("gpt-4o-mini / deepseek-chat") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    label = { Text("模型名称") },
+                    placeholder = { Text("gpt-4o-mini / deepseek-chat") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    Modifier
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(enabled = !fetchingModels) {
+                            modelPickerOpen = true
+                            modelQuery = ""
+                            assistant.fetchModels(baseUrl, apiKeyInput.takeIf { it.isNotBlank() })
+                        }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (fetchingModels) "拉取中" else "获取模型", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink)
+                }
+            }
             OutlinedTextField(
                 value = apiKeyInput,
                 onValueChange = { apiKeyInput = it },
@@ -142,7 +207,39 @@ internal fun AiSettingsPage(
                     Text(if (testing) "测试中…" else "测试连接", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
                 }
             }
-            if (testStatus != null) {
+            if (diagnostic != null) {
+                val diag = diagnostic!!
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CampusPalette.control(dark))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (diag.ok) "✓ ${diag.summary}" else "✗ ${diag.summary}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (diag.ok) CampusPalette.success(dark) else ink
+                    )
+                    if (diag.endpoint.isNotBlank()) {
+                        Text(
+                            text = "请求地址：${diag.endpoint}",
+                            fontSize = 11.5.sp,
+                            color = muted
+                        )
+                    }
+                    if (!diag.serverMessage.isNullOrBlank()) {
+                        Text(
+                            text = "服务商返回${diag.httpCode?.let { "（HTTP $it）" }.orEmpty()}：${diag.serverMessage}",
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = muted
+                        )
+                    }
+                }
+            } else if (testStatus != null) {
                 Text(testStatus!!, fontSize = 12.sp, color = muted)
             }
             if (hasKey) {
@@ -233,5 +330,56 @@ internal fun AiSettingsPage(
                 }
             }
         }
+    }
+
+    if (modelPickerOpen) {
+        val filtered = remember(availableModels, modelQuery) {
+            val q = modelQuery.trim()
+            if (q.isEmpty()) availableModels else availableModels.filter { it.contains(q, ignoreCase = true) }
+        }
+        AlertDialog(
+            onDismissRequest = { modelPickerOpen = false },
+            containerColor = card,
+            title = { Text("选择可用模型", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = modelQuery,
+                        onValueChange = { modelQuery = it },
+                        label = { Text("搜索模型") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    when {
+                        fetchingModels -> Text("正在从 /models 拉取可用模型…", fontSize = 13.sp, color = muted)
+                        modelsError != null -> Text(modelsError!!, fontSize = 12.5.sp, lineHeight = 18.sp, color = muted)
+                        filtered.isEmpty() -> Text("未找到匹配的模型，可直接关闭后手动填写。", fontSize = 13.sp, color = muted)
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(filtered, key = { it }) { id ->
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (id == model) accent.copy(alpha = 0.14f) else CampusPalette.control(dark))
+                                        .campusClickable {
+                                            model = id
+                                            modelPickerOpen = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(id, fontSize = 13.sp, color = ink)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { modelPickerOpen = false }) { Text("关闭") }
+            }
+        )
     }
 }

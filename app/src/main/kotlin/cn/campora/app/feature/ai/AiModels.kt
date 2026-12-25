@@ -6,6 +6,43 @@ internal enum class AiProtocol(val label: String) {
     OPENAI_COMPATIBLE("OpenAI 兼容接口")
 }
 
+/** One-tap provider endpoint presets to minimize mobile typing mistakes. */
+internal data class AiProviderPreset(
+    val id: String,
+    val label: String,
+    val baseUrl: String,
+    val defaultModel: String
+)
+
+internal object AiProviderPresets {
+    val all: List<AiProviderPreset> = listOf(
+        AiProviderPreset("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        AiProviderPreset("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+        AiProviderPreset("dashscope", "阿里云百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus"),
+        AiProviderPreset("zhipu", "智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash"),
+        AiProviderPreset("kimi", "Kimi", "https://api.moonshot.cn/v1", "moonshot-v1-8k"),
+        AiProviderPreset("siliconflow", "SiliconFlow", "https://api.siliconflow.cn/v1", "deepseek-ai/DeepSeek-V3"),
+        AiProviderPreset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
+        AiProviderPreset("custom", "自定义", "", "")
+    )
+}
+
+/** Incremental streaming chunk supporting both final content and reasoning traces (e.g. DeepSeek-R1). */
+internal data class AiStreamChunk(
+    val content: String = "",
+    val reasoning: String = ""
+)
+
+/** Structured connection test diagnostic (NEVER contains the user's API key). */
+internal data class AiDiagnosticResult(
+    val ok: Boolean,
+    val summary: String,
+    val endpoint: String,
+    val httpCode: Int? = null,
+    val serverMessage: String? = null,
+    val latencyMs: Long? = null
+)
+
 /** Independently authorized campus data scopes. All default to false. */
 internal enum class AiContextScope(val label: String, val description: String) {
     TIMETABLE("课程表", "仅包含课程名称、星期、节次、周次与教室"),
@@ -45,7 +82,8 @@ internal data class AiMessage(
     val createdAt: Long = System.currentTimeMillis(),
     val contextSummary: String? = null,
     val isStreaming: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val reasoning: String = ""
 )
 
 internal data class AiConversationSummary(
@@ -67,11 +105,16 @@ internal enum class AiErrorKind(val userMessage: String) {
     NOT_CONFIGURED("尚未配置 AI 服务，请前往设置填写 API 地址、密钥和模型。"),
     DISABLED("AI 功能当前已关闭，可在设置中重新开启。"),
     INVALID_URL("API Base URL 无效，必须为安全的 HTTPS 公网地址。"),
-    UNAUTHORIZED("API Key 无效或无权限（HTTP 401/403），请检查密钥配置。"),
+    BAD_REQUEST("请求参数或模型不被服务商接受（HTTP 400）。"),
+    UNAUTHORIZED("API Key 无效或已失效（HTTP 401），请检查密钥是否复制完整且无多余空格。"),
+    FORBIDDEN("访问被拒绝或被安全网关拦截（HTTP 403），请检查密钥权限、余额或中转站限制。"),
+    NOT_FOUND("接口路径或模型不存在（HTTP 404），请检查 Base URL（通常以 /v1 结尾）与模型名。"),
     QUOTA_OR_RATE_LIMIT("请求频率受限或账户余额不足（HTTP 402/429），请稍后重试。"),
-    SERVER_ERROR("模型服务暂时异常，请稍后重试。"),
-    TIMEOUT("请求超时，请检查网络或稍后重试。"),
-    NETWORK("网络连接失败，请检查当前网络状态。"),
+    SERVER_ERROR("模型服务暂时异常（HTTP 5xx），请稍后重试。"),
+    DNS_ERROR("无法解析服务商域名，请检查 Base URL 拼写与当前网络 DNS。"),
+    TLS_ERROR("HTTPS 证书校验失败，请检查系统时间或服务商 SSL 证书配置。"),
+    TIMEOUT("请求超时，请检查网络或代理状态后重试。"),
+    NETWORK("网络连接失败，请检查当前网络或服务商可达性。"),
     CANCELLED("已停止生成。"),
     UNKNOWN("请求失败，请稍后重试。")
 }
@@ -79,7 +122,10 @@ internal enum class AiErrorKind(val userMessage: String) {
 internal class AiProviderException(
     val kind: AiErrorKind,
     val detail: String = kind.userMessage,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    val endpoint: String = "",
+    val httpCode: Int? = null,
+    val serverMessage: String? = null
 ) : Exception(detail, cause)
 
 internal enum class AiQuickActionKind(
