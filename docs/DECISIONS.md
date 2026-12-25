@@ -76,7 +76,7 @@
 - 所有者确认品牌名为 Campora，Android Application ID 固定为 `cn.campora.app`。
 - 未来 iOS Bundle Identifier 采用 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，正式上架前核验可用性与平台规则。
 - Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包统一为 `cn.campora.app`；不保留双命名空间。
-- 所有者提供的品牌图标资源用于 Android：深浅色两套 Adaptive Icon、单色图层与设置页预览。浅色 `#F6F4EF` / `#0E4F43` / `#299D7C`；深色 `#101917` / `#F4F1E8`。iOS AppIcon 资源待 iOS 工程建立时导入；鸿蒙图标待原生工程建立时适配。
+- 所有者提供的品牌图标资源用于 Android：深浅色两套 Adaptive Icon、单色图层与设置页预览。浅色 `#F4F1E8` / `#0E4F43` / `#299D7C`；深色 `#000000` / `#F4F1E8`。iOS AppIcon 资源待 iOS 工程建立时导入；鸿蒙图标待原生工程建立时适配。
 - 正式 APK 使用 V2 + V3，关闭 V1/V4；签名身份固定为所有者生成的 Campora JKS，Alias 小写 `campora`。新证书 MD5 与 SHA-256 已记录于 `docs/SIGNING.md`；六项 GitHub Secrets 与 QQ 互联 `cn.campora.app` / MD5 配置已完成并在 `main` 发布构建中验证通过。
 
 # 1.2.15 动画镜像与扫码

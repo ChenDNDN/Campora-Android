@@ -1,3 +1,10 @@
+# 1.3.74 / 168（更新深浅品牌图标底色）
+
+- **深浅品牌图标底色更新**：按所有者提供的 `campora-icon-master-dark.svg` 与 `campora-icon-master.svg` 母稿更新品牌底色：
+  - 深色图标：`#101917` → `#000000` 纯黑底色（标志 `#F4F1E8`）。
+  - 浅色图标：`#F6F4EF` → `#F4F1E8` 暖米白底色（标志 `#0E4F43` / `#299D7C`）。
+- 同步更新 `brand_colors.xml`、`CampusPalette.kt`、`AGENTS.md`、`docs/BRAND_IDENTITY.md`、`docs/DECISIONS.md` 与 `docs/DESIGN_SYSTEM.md`；真机验证 — 未验证。
+
 # 1.3.73 / 167（AI 助手第一版与多高校校园资讯扩展架构）
 
 - **多高校校园资讯与微信公众号扩展架构（`cn.campora.app.news`）**：

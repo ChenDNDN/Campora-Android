@@ -63,10 +63,10 @@ internal object CampusPalette {
     val darkDanger=Color(0xFFFF8379)
 
     // Brand colors reserved for app icon, Welcome screen, and brand showcases
-    val brandLightBg=Color(0xFFF6F4EF)
+    val brandLightBg=Color(0xFFF4F1E8)
     val brandLightPrimary=Color(0xFF0E4F43)
-    val brandLightSecondary=Color(0xFF20765E) // WCAG AA on #F6F4EF
-    val brandDarkBg=Color(0xFF101917)
+    val brandLightSecondary=Color(0xFF20765E) // WCAG AA on #F4F1E8
+    val brandDarkBg=Color(0xFF000000)
     val brandDarkPrimary=Color(0xFF2EC492)
     val brandDarkSecondary=Color(0xFFF4F1E8)
 

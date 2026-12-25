@@ -17,7 +17,7 @@
 - Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试根包统一为 `cn.campora.app`；源码目录必须位于 `cn/campora/app`。禁止重新引入旧命名空间或保留旧版备份兼容。
 - 版本从 `1.0.0` / `versionCode 1` 开始，按下方版本规范递增
 - APK 文件名 `Campora-<versionName>.apk`
-- 使用所有者提供的 Campora 品牌图标：浅色背景 `#F6F4EF`、标志 `#0E4F43` / `#299D7C`；深色背景 `#101917`、标志 `#F4F1E8`。图标不得改用北邮蓝；既有 UI 主题语义色不因图标配色而自动重配。学校真实标识继续保留。
+- 使用所有者提供的 Campora 品牌图标：浅色背景 `#F4F1E8`、标志 `#0E4F43` / `#299D7C`；深色背景 `#000000`、标志 `#F4F1E8`。图标不得改用北邮蓝；既有 UI 主题语义色不因图标配色而自动重配。学校真实标识继续保留。
 - `compileSdk 37.1` / `targetSdk 36` / `minSdk 31`；AGP `9.4.1` / Gradle `9.6` / Kotlin `2.4.21` / JDK `21`；主要测试设备 iQOO 13（Android 16、OriginOS）
 - CI：GitHub Actions，Ubuntu 24.04、JDK 21、Gradle 9.6（使用仓库 Gradle Wrapper）、Android SDK 37.1
 
