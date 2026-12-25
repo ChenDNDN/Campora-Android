@@ -66,6 +66,7 @@ internal data class AiConfig(
     val protocol: AiProtocol = AiProtocol.OPENAI_COMPATIBLE,
     val baseUrl: String = "https://api.openai.com/v1",
     val model: String = "gpt-4o-mini",
+    val autoGenerateTitle: Boolean = true,
     val authorizedScopes: Set<AiContextScope> = emptySet(),
     val userPrefs: AiUserPrefs = AiUserPrefs()
 ) {
@@ -98,8 +99,52 @@ internal data class AiConversation(
     val title: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val messages: List<AiMessage> = emptyList()
+    val messages: List<AiMessage> = emptyList(),
+    val titleCustomized: Boolean = false
 )
+
+/** Pure detent snapping math for the 50% -> 80% draggable AI bottom drawer. */
+internal object AiDrawerMath {
+    const val HALF_FRACTION = 0.50f
+    const val EXPANDED_FRACTION = 0.80f
+    const val MAX_FRACTION = 0.85f
+    const val DISMISS_THRESHOLD = 0.30f
+    const val EXPAND_MIDPOINT = 0.65f
+    private const val FLING_THRESHOLD_PX_PER_SEC = 900f
+
+    fun resolveAiDrawerTarget(currentFraction: Float, velocityY: Float): Float {
+        val f = currentFraction.coerceIn(0f, MAX_FRACTION)
+        return when {
+            velocityY > FLING_THRESHOLD_PX_PER_SEC -> {
+                if (f > EXPAND_MIDPOINT) HALF_FRACTION else 0f
+            }
+            velocityY < -FLING_THRESHOLD_PX_PER_SEC -> {
+                if (f < DISMISS_THRESHOLD) HALF_FRACTION else EXPANDED_FRACTION
+            }
+            f < DISMISS_THRESHOLD -> 0f
+            f >= EXPAND_MIDPOINT -> EXPANDED_FRACTION
+            else -> HALF_FRACTION
+        }
+    }
+}
+
+private val titleMarkdownChars = Regex("[`*_~>#]+")
+private val titleWhitespace = Regex("\\s+")
+private val titleLeadingFiller = Regex("^(请问|麻烦|帮我看看|帮我分析|帮我|请帮我|看看|你好|您好|可以帮我|能不能|我想问|我想知道|请|嘿|嗨)[，,、：:。!！\\s]*")
+private val titleTrailingPunct = Regex("[，,。！？!?；;：:“”\"'（）()]+$")
+
+/** Produces a clean, concise fallback conversation title locally without extra token cost. */
+internal fun fallbackConversationTitle(raw: String, maxChars: Int = 18): String {
+    var s = raw.replace('\r', ' ').replace('\n', ' ')
+        .replace(titleMarkdownChars, "")
+        .replace(titleWhitespace, " ")
+        .trim()
+    repeat(2) { s = s.replace(titleLeadingFiller, "").trim() }
+    s = s.replace(titleTrailingPunct, "").trim()
+    if (s.isEmpty()) return "新对话"
+    val firstClause = s.split(Regex("[。！？!?；;\n]")).firstOrNull()?.trim().orEmpty().ifBlank { s }
+    return if (firstClause.length <= maxChars) firstClause else firstClause.take(maxChars).trimEnd()
+}
 
 internal enum class AiErrorKind(val userMessage: String) {
     NOT_CONFIGURED("尚未配置 AI 服务，请前往设置填写 API 地址、密钥和模型。"),

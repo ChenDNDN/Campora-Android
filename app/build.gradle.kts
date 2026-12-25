@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 172
-        versionName = "1.3.78"
+        versionCode = 173
+        versionName = "1.3.79"
         val apiBaseUrl=System.getenv("CAMPORA_API_BASE_URL").orEmpty().trim().trimEnd('/').ifBlank { "https://api.campora.cn" }
         require(apiBaseUrl.startsWith("https://") && apiBaseUrl.length in 10..256) { "Invalid CAMPORA_API_BASE_URL" }
         buildConfigField("String", "CAMPORA_API_BASE_URL", "\"$apiBaseUrl\"")
@@ -88,7 +88,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     debugImplementation("androidx.metrics:metrics-performance:1.0.0")
     implementation("androidx.compose.ui:ui")
-    implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.6")
+    implementation("io.github.kyant0:backdrop:2.0.1")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
@@ -123,8 +123,7 @@ tasks.register("scanRuntimeLicenses") {
         val poms=dependencies.createArtifactResolutionQuery().forComponents(ids)
             .withArtifacts(org.gradle.maven.MavenModule::class.java,org.gradle.maven.MavenPomArtifact::class.java).execute()
         val lines=mutableListOf("Resolved release runtime license inventory; inspect UNKNOWN and embedded notices.",
-            "Local binary: QQ Open SDK 3.5.20 (third-party SDK; not an OSS license).",
-            "Included Glasmio project sources: see docs/LICENSE_AUDIT.md and pinned THIRD_PARTY_NOTICES.md.")
+            "Local binary: QQ Open SDK 3.5.20 (third-party SDK; not an OSS license).")
         val byId=poms.resolvedComponents.associateBy { it.id }
         ids.sortedBy { it.displayName }.forEach { id ->
             val declarations=runCatching {

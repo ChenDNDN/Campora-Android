@@ -471,14 +471,37 @@ import cn.campora.app.school.*
         }
         val downloadsVisible by remember { derivedStateOf { downloadsAnim.value > 0.001f } }
         val downloadsActive = downloadsOpen || downloadsVisible
-        val aiAnim = remember { Animatable(if (aiOpen) 1f else 0f) }
+        val aiSheetFraction = remember { Animatable(if (aiOpen) cn.campora.app.feature.ai.AiDrawerMath.HALF_FRACTION else 0f) }
+        val aiConversation by vm.aiAssistant.conversation.collectAsStateWithLifecycle()
+        val aiImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         LaunchedEffect(aiOpen) {
-            aiAnim.animateTo(
-                targetValue = if (aiOpen) 1f else 0f,
-                animationSpec = PageMotion.scalar()
-            )
+            if (aiOpen) {
+                val target = if (aiConversation.messages.isNotEmpty()) {
+                    cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION
+                } else {
+                    cn.campora.app.feature.ai.AiDrawerMath.HALF_FRACTION
+                }
+                aiSheetFraction.animateTo(targetValue = target, animationSpec = PageMotion.scalar())
+            } else {
+                aiSheetFraction.animateTo(targetValue = 0f, animationSpec = PageMotion.scalar())
+            }
         }
-        val aiVisible by remember { derivedStateOf { aiAnim.value > 0.001f } }
+        LaunchedEffect(aiOpen, aiImeVisible, aiConversation.messages.isNotEmpty()) {
+            if (aiOpen && (aiImeVisible || aiConversation.messages.isNotEmpty()) &&
+                aiSheetFraction.value < cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION - 0.01f
+            ) {
+                aiSheetFraction.animateTo(
+                    targetValue = cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION,
+                    animationSpec = PageMotion.scalar()
+                )
+            }
+        }
+        val aiMorph by remember {
+            derivedStateOf {
+                (aiSheetFraction.value / cn.campora.app.feature.ai.AiDrawerMath.HALF_FRACTION).coerceIn(0f, 1f)
+            }
+        }
+        val aiVisible by remember { derivedStateOf { aiSheetFraction.value > 0.005f } }
         val aiActive = aiOpen || aiVisible
         var onboardingStepName by rememberSaveable { mutableStateOf(AuthFlowStep.WELCOME.name) }
         val onboardingStep = runCatching { AuthFlowStep.valueOf(onboardingStepName) }.getOrDefault(AuthFlowStep.WELCOME)
@@ -667,8 +690,8 @@ import cn.campora.app.school.*
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .graphicsLayer {
-                        val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
-                        val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                        val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,onboardingFormExitProgress)
+                        val overlayFade=if(authOverlayActive || downloadsActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                         alpha=motion.planeAlpha(CampusPagePlane.Main)*overlayFade
                     }.background(MaterialTheme.colorScheme.background),
                     content={
@@ -836,11 +859,16 @@ import cn.campora.app.school.*
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(bottomShowing) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
-                            val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
-                            val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
-                            alpha=motion.contentVisibility { it.bottom }*overlayFade
+                            val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,onboardingFormExitProgress)
+                            val overlayFade=if(authOverlayActive || downloadsActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                            val aiNavFade = if (aiActive) (1f - (aiMorph / 0.48f).coerceIn(0f, 1f)) else 1f
+                            alpha=motion.contentVisibility { it.bottom }*overlayFade*aiNavFade
+                            val aiScale = 1f - 0.06f * aiMorph
+                            scaleX = aiScale
+                            scaleY = aiScale
+                            translationY = aiMorph * 10.dp.toPx()
                             translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
-                        }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
+                        }.then(if(motion.busy || aiActive) Modifier.clearAndSetSemantics { } else Modifier)) {
                             CampusBottomNav(
                                 route = activeTab,
                                 style = design,
@@ -903,8 +931,8 @@ import cn.campora.app.school.*
             }
             if(settingsShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value)
-                    val overlayFade=if(authOverlayActive || downloadsActive || aiActive) PageMotion.outgoingAlpha(fadeDriver) else 1f
+                    val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value)
+                    val overlayFade=if(authOverlayActive || downloadsActive) PageMotion.outgoingAlpha(fadeDriver) else 1f
                     alpha=motion.planeAlpha(CampusPagePlane.Settings)*overlayFade
                     translationX=size.width*motion.planeOffset(CampusPagePlane.Settings)
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
@@ -1025,12 +1053,16 @@ import cn.campora.app.school.*
             val aiGenerating by vm.aiAssistant.generating.collectAsStateWithLifecycle()
             val aiAttachment by vm.aiAssistant.pendingAttachment.collectAsStateWithLifecycle()
             var showContextPreview by remember { mutableStateOf(false) }
-            Box(Modifier.fillMaxSize()) {
-                // Dimmed scrim behind the rising AI drawer so underlying tabs stay visible & untouched.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val containerHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                val fraction = aiSheetFraction.value.coerceIn(0f, cn.campora.app.feature.ai.AiDrawerMath.MAX_FRACTION)
+                val sheetHeightDp = maxHeight * fraction
+
+                // Dimmed scrim behind the 50% -> 80% AI drawer so exposed tabs remain visible & dismiss on tap.
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.28f * aiAnim.value.coerceIn(0f, 1f)))
+                        .background(Color.Black.copy(alpha = 0.34f * (fraction / cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION).coerceIn(0f, 1f)))
                         .pointerInput(Unit) {
                             detectTapGestures {
                                 focusManager.clearFocus(force = true)
@@ -1039,21 +1071,39 @@ import cn.campora.app.school.*
                             }
                         }
                 )
-                // Slide-up rounded drawer AI home.
+                // Draggable 50% -> 80% rounded bottom drawer AI screen.
                 Box(
                     Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = aiAnim.value.coerceIn(0f, 1f)
-                            translationY = size.height * (1f - p)
-                            alpha = (0.4f + 0.6f * p).coerceIn(0f, 1f)
-                        }
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(sheetHeightDp)
                 ) {
                     Box(Modifier.fillMaxSize().blockChromeTouches())
                     CampusAiPage(
                         assistant = vm.aiAssistant,
                         configRepo = vm.aiConfig,
                         academicData = data,
+                        isExpanded = fraction >= cn.campora.app.feature.ai.AiDrawerMath.EXPAND_MIDPOINT,
+                        onHeaderDragDelta = { deltaPx ->
+                            val next = (aiSheetFraction.value - deltaPx / containerHeightPx)
+                                .coerceIn(0f, cn.campora.app.feature.ai.AiDrawerMath.MAX_FRACTION)
+                            scope.launch { aiSheetFraction.snapTo(next) }
+                        },
+                        onHeaderDragEnd = { velocityY ->
+                            val target = cn.campora.app.feature.ai.AiDrawerMath.resolveAiDrawerTarget(
+                                currentFraction = aiSheetFraction.value,
+                                velocityY = velocityY
+                            )
+                            if (target <= 0.01f) {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                aiOpen = false
+                            } else {
+                                scope.launch {
+                                    aiSheetFraction.animateTo(target, PageMotion.scalar())
+                                }
+                            }
+                        },
                         onOpenSettings = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
@@ -1075,17 +1125,17 @@ import cn.campora.app.school.*
                         }
                     )
                 }
-                // Morphing bottom composer occupying the same capsule slot as the bottom tab bar.
+                // Seamless morphing bottom composer occupying the same capsule anchor as the bottom tab bar.
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .graphicsLayer {
-                            val p = aiAnim.value.coerceIn(0f, 1f)
-                            alpha = p
-                            scaleX = 0.90f + 0.10f * p
-                            scaleY = 0.92f + 0.08f * p
-                            translationY = (1f - p) * 24.dp.toPx()
+                            val p = aiMorph
+                            alpha = ((p - 0.18f) / 0.82f).coerceIn(0f, 1f)
+                            scaleX = 0.92f + 0.08f * p
+                            scaleY = 0.94f + 0.06f * p
+                            translationY = (1f - p) * 18.dp.toPx()
                         }
                 ) {
                     cn.campora.app.feature.ai.AiComposerBar(
@@ -1096,6 +1146,16 @@ import cn.campora.app.school.*
                         onDraftChange = vm.aiAssistant::updateDraft,
                         onSend = vm.aiAssistant::sendDraft,
                         onStop = vm.aiAssistant::stopGeneration,
+                        onInputFocused = {
+                            scope.launch {
+                                if (aiSheetFraction.value < cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION - 0.01f) {
+                                    aiSheetFraction.animateTo(
+                                        cn.campora.app.feature.ai.AiDrawerMath.EXPANDED_FRACTION,
+                                        PageMotion.scalar()
+                                    )
+                                }
+                            }
+                        },
                         onAttachClick = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
@@ -1133,7 +1193,7 @@ import cn.campora.app.school.*
                     cameraVisible=scannerCameraVisible,
                     drawerProgress={ drawerProgress },
                     drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !aiActive && !authOverlayShowing && !showOnboarding,
-                    authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value, aiAnim.value) },
+                    authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value) },
                     downloadsProgress={ downloadsAnim.value },
                     downloadsHasItems=downloadItems.isNotEmpty(),
                     downloadsOnRequestClearAll={ confirmClearDownloads = true },
