@@ -99,17 +99,19 @@ internal class AiConfigRepository(
     }
 
     suspend fun saveApiKey(rawKey: String) = withContext(Dispatchers.IO) {
-        val trimmed = rawKey.trim()
-        if (trimmed.isEmpty()) {
+        val clean = sanitizeApiKey(rawKey)
+        if (clean.isEmpty()) {
             clearApiKey()
             return@withContext
         }
-        apiKeyVault.writeString(VAULT_API_KEY_FIELD, trimmed, VAULT_AAD)
-        refreshKeyState(trimmed)
+        apiKeyVault.writeString(VAULT_API_KEY_FIELD, clean, VAULT_AAD)
+        refreshKeyState(clean)
     }
 
     suspend fun readApiKey(): String? = withContext(Dispatchers.IO) {
-        apiKeyVault.readString(VAULT_API_KEY_FIELD, VAULT_AAD)?.takeIf { it.isNotBlank() }
+        apiKeyVault.readString(VAULT_API_KEY_FIELD, VAULT_AAD)
+            ?.let(::sanitizeApiKey)
+            ?.takeIf { it.isNotBlank() }
     }
 
     suspend fun clearApiKey() = withContext(Dispatchers.IO) {
@@ -145,5 +147,15 @@ internal class AiConfigRepository(
         private val KEY_PREF_MAJOR = stringPreferencesKey("ai_pref_major")
         private val KEY_PREF_GRADE = stringPreferencesKey("ai_pref_grade")
         private val KEY_PREF_KEYWORDS = stringPreferencesKey("ai_pref_keywords")
+
+        private val invisibleChars = Regex("[\\u0000-\\u001F\\u007F\\u200B-\\u200F\\uFEFF]")
+        private val bearerPrefix = Regex("^(?:bearer\\s+)+", RegexOption.IGNORE_CASE)
+
+        /** Strips invisible copy/paste characters, whitespace, and accidental `Bearer ` prefixes. */
+        internal fun sanitizeApiKey(raw: String): String =
+            raw.replace(invisibleChars, "")
+                .trim()
+                .replace(bearerPrefix, "")
+                .trim()
     }
 }

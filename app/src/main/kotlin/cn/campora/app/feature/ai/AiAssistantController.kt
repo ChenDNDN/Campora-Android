@@ -45,8 +45,20 @@ internal class AiAssistantController(
     private val _testStatus = MutableStateFlow<String?>(null)
     val testStatus: StateFlow<String?> = _testStatus.asStateFlow()
 
+    private val _diagnostic = MutableStateFlow<AiDiagnosticResult?>(null)
+    val diagnostic: StateFlow<AiDiagnosticResult?> = _diagnostic.asStateFlow()
+
     private val _testing = MutableStateFlow(false)
     val testing: StateFlow<Boolean> = _testing.asStateFlow()
+
+    private val _availableModels = MutableStateFlow<List<String>>(emptyList())
+    val availableModels: StateFlow<List<String>> = _availableModels.asStateFlow()
+
+    private val _fetchingModels = MutableStateFlow(false)
+    val fetchingModels: StateFlow<Boolean> = _fetchingModels.asStateFlow()
+
+    private val _modelsError = MutableStateFlow<String?>(null)
+    val modelsError: StateFlow<String?> = _modelsError.asStateFlow()
 
     var savedScrollIndex: Int = 0
     var savedScrollOffset: Int = 0
@@ -224,18 +236,30 @@ internal class AiAssistantController(
             }
 
             val buffer = StringBuilder()
+            val reasoningBuffer = StringBuilder()
             try {
                 client.streamChat(cfg.baseUrl, apiKey, cfg.model, wireMessages).collect { chunk ->
-                    buffer.append(chunk)
-                    updateAssistantChunk(assistantMsgId, buffer.toString())
+                    if (chunk.reasoning.isNotEmpty()) reasoningBuffer.append(chunk.reasoning)
+                    if (chunk.content.isNotEmpty()) buffer.append(chunk.content)
+                    updateAssistantChunk(assistantMsgId, buffer.toString(), reasoningBuffer.toString())
                 }
-                finishAssistantMessage(assistantMsgId, buffer.toString().ifBlank { "未返回内容。" }, null)
+                finishAssistantMessage(
+                    assistantMsgId,
+                    buffer.toString().ifBlank { "未返回内容。" },
+                    null,
+                    reasoningBuffer.toString()
+                )
             } catch (_: CancellationException) {
-                finishAssistantMessage(assistantMsgId, buffer.toString(), if (buffer.isEmpty()) AiErrorKind.CANCELLED.userMessage else null)
+                finishAssistantMessage(
+                    assistantMsgId,
+                    buffer.toString(),
+                    if (buffer.isEmpty() && reasoningBuffer.isEmpty()) AiErrorKind.CANCELLED.userMessage else null,
+                    reasoningBuffer.toString()
+                )
             } catch (e: AiProviderException) {
-                finishAssistantMessage(assistantMsgId, buffer.toString(), e.detail)
+                finishAssistantMessage(assistantMsgId, buffer.toString(), e.detail, reasoningBuffer.toString())
             } catch (_: Throwable) {
-                finishAssistantMessage(assistantMsgId, buffer.toString(), AiErrorKind.UNKNOWN.userMessage)
+                finishAssistantMessage(assistantMsgId, buffer.toString(), AiErrorKind.UNKNOWN.userMessage, reasoningBuffer.toString())
             }
         }
     }
@@ -286,9 +310,11 @@ internal class AiAssistantController(
             )
             val buffer = StringBuilder()
             try {
-                client.streamChat(cfg.baseUrl, apiKey, cfg.model, messages).collect { delta ->
-                    buffer.append(delta)
-                    _quickSheet.value = _quickSheet.value?.copy(answer = buffer.toString(), generating = true, error = null)
+                client.streamChat(cfg.baseUrl, apiKey, cfg.model, messages).collect { chunk ->
+                    if (chunk.content.isNotEmpty()) {
+                        buffer.append(chunk.content)
+                        _quickSheet.value = _quickSheet.value?.copy(answer = buffer.toString(), generating = true, error = null)
+                    }
                 }
                 _quickSheet.value = _quickSheet.value?.copy(generating = false)
             } catch (_: CancellationException) {
@@ -353,39 +379,67 @@ internal class AiAssistantController(
         if (_testing.value) return
         _testing.value = true
         _testStatus.value = "正在测试连接…"
+        _diagnostic.value = null
         scope.launch {
-            val key = pendingApiKey?.trim()?.takeIf { it.isNotBlank() } ?: configRepo.readApiKey()
+            val key = pendingApiKey?.let(AiConfigRepository::sanitizeApiKey)?.takeIf { it.isNotBlank() }
+                ?: configRepo.readApiKey()
             if (key.isNullOrBlank()) {
-                _testStatus.value = "请先输入 API Key"
+                val res = AiDiagnosticResult(ok = false, summary = "请先输入 API Key", endpoint = "")
+                _diagnostic.value = res
+                _testStatus.value = res.summary
                 _testing.value = false
                 return@launch
             }
             val result = client.testConnection(baseUrl, key, model)
-            _testStatus.value = result.fold(
-                onSuccess = { ms -> "连接成功（${ms}ms）" },
-                onFailure = { err ->
-                    (err as? AiProviderException)?.detail ?: AiErrorKind.UNKNOWN.userMessage
-                }
-            )
+            _diagnostic.value = result
+            _testStatus.value = result.summary
             _testing.value = false
         }
     }
 
-    private fun updateAssistantChunk(messageId: String, content: String) {
+    fun fetchModels(baseUrl: String, pendingApiKey: String?) {
+        if (_fetchingModels.value) return
+        _fetchingModels.value = true
+        _modelsError.value = null
+        scope.launch {
+            val key = pendingApiKey?.let(AiConfigRepository::sanitizeApiKey)?.takeIf { it.isNotBlank() }
+                ?: configRepo.readApiKey()
+            if (key.isNullOrBlank()) {
+                _modelsError.value = "请先输入 API Key 再拉取模型列表"
+                _fetchingModels.value = false
+                return@launch
+            }
+            val result = client.listModels(baseUrl, key)
+            result.onSuccess { list ->
+                _availableModels.value = list
+                _modelsError.value = null
+            }.onFailure { err ->
+                _availableModels.value = emptyList()
+                _modelsError.value = (err as? AiProviderException)?.detail ?: "获取模型列表失败，请手动输入模型名"
+            }
+            _fetchingModels.value = false
+        }
+    }
+
+    fun clearModelsError() {
+        _modelsError.value = null
+    }
+
+    private fun updateAssistantChunk(messageId: String, content: String, reasoning: String = "") {
         val conv = _conversation.value
         _conversation.value = conv.copy(
             messages = conv.messages.map {
-                if (it.id == messageId) it.copy(content = content, isStreaming = true) else it
+                if (it.id == messageId) it.copy(content = content, reasoning = reasoning, isStreaming = true) else it
             }
         )
     }
 
-    private fun finishAssistantMessage(messageId: String, content: String, error: String?) {
+    private fun finishAssistantMessage(messageId: String, content: String, error: String?, reasoning: String = "") {
         val now = System.currentTimeMillis()
         val conv = _conversation.value.copy(
             updatedAt = now,
             messages = _conversation.value.messages.map {
-                if (it.id == messageId) it.copy(content = content, isStreaming = false, error = error) else it
+                if (it.id == messageId) it.copy(content = content, reasoning = reasoning, isStreaming = false, error = error) else it
             }
         )
         _conversation.value = conv

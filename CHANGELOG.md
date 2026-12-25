@@ -1,3 +1,15 @@
+# 1.3.77 / 171（AI 服务连接兼容性修复、服务商预设、模型拉取与思考过程折叠）
+
+- **AI 服务连接兼容性与诊断**：
+  - `AiConfigRepository.kt` 新增 `sanitizeApiKey()`，保存与读取时自动清理首尾空白、换行、零宽不可见字符以及重复粘贴的 `Bearer ` 前缀。
+  - `OpenAiCompatibleClient.kt` 增加 URL 智能补全与裸域名 `/v1` 回退（`completionsCandidates` / `modelsCandidates`）、显式 `User-Agent: Campora-Android/1.0 (OpenAI-Compatible)`、移除 `testConnection()` 硬编码的 `max_tokens: 8` 以兼容推理模型、支持非 SSE `application/json` 响应回退、解析服务端 `error.message`（`extractServerError()`），并细分 `BAD_REQUEST` / `FORBIDDEN` / `NOT_FOUND` / `DNS_ERROR` / `TLS_ERROR` / `TIMEOUT` 等错误类型与 `AiDiagnosticResult`。
+  - `AiSettingsPage.kt` 新增常用服务商一键预设（OpenAI、DeepSeek、阿里云百炼、智谱 GLM、Kimi、SiliconFlow、OpenRouter、自定义）、可搜索的「获取模型」选择弹窗与结构化诊断反馈卡片（不暴露 API Key）。
+- **思考过程与对话体验**：
+  - `AiModels.kt`、`AiChatStore.kt`、`AiAssistantController.kt` 支持 `reasoning_content` 与正文双通道流式解析及向后兼容的本地持久化。
+  - `CampusAiPage.kt` 新增可折叠「思考过程」展示块，并在欢迎页显示当前启用模型徽章。
+  - `AiComposerBar.kt` 增加 `ImeAction.Send` 键盘发送支持。
+- 扩展 `OpenAiSseParserTest.kt`（覆盖 `/v1` 候选路径、`sanitizeApiKey`、`reasoning_content`、非流式 JSON 回退、`extractModelIds`、`extractServerError` 及 HTTP 状态码映射）；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过；真机验证 — 未验证。
+
 # 1.3.76 / 170（丝绒深石墨深色模式、默认浅色图标、启动动画设置与 QQ 授权排版优化）
 
 - **丝绒深石墨深色模式**：
