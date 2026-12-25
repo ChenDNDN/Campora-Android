@@ -253,12 +253,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val latestHeaderInfo by rememberUpdatedState<()->Unit>({openInfoMenu()})
     val latestHeaderSection by rememberUpdatedState<(String)->Unit>({openSection(it)})
     val latestHeaderOpen by rememberUpdatedState(open)
-    val headerBinding=remember(section,infoMenu) {
-        SettingsHeaderBinding(section,infoMenu,{latestHeaderBack()},{latestHeaderInfo()},
-            {latestHeaderSection(it)},{latestHeaderOpen(it)})
-    }
-    SideEffect { if(active) onHeaderBinding(headerBinding) }
-    DisposableEffect(infoMenu) { onDispose { onHeaderBinding(null) } }
     LaunchedEffect(infoEligible) {
         if(!infoEligible) pendingInfoMenu=false
     }
@@ -278,6 +272,37 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val academicRepo=if(SchoolProviders.resolve(selectedSchool.id).supportsMobileAcademic) vm.schools.academicFor(selectedSchool.id) else null
     val academicState=academicRepo?.state?.collectAsStateWithLifecycle()?.value
     val academicConnected=verifiedForSchool && academicState?.connected==true && academicState.account==identity?.studentId
+    val authInfoNotes=remember(section,verifiedForSchool,schoolLoginSucceeded,academicConnected,selectedSchool.id) {
+        when {
+            section=="统一身份认证" && verifiedForSchool && !schoolLoginSucceeded -> buildList {
+                add("身份与会话均通过本机 AndroidKeyStore 加密保存，不上传第三方服务器。")
+                if(SchoolProviders.resolve(selectedSchool.id).auth == SchoolAuthMode.SINGLE_SIGN_ON) {
+                    add("保存统一认证密码为可选项，仅加密保存在本机，用于会话过期时自动续期。")
+                }
+            }
+            section=="教务查询" && academicConnected -> listOf(
+                "教务会话与课表、成绩、考试结果均通过本机 AndroidKeyStore 加密保存，按学校与学号隔离。",
+                "开启自动刷新或保存教务密码后，会在过期时尝试自动重连；密码仅加密留在本地。",
+                "所有教务数据均直接来自学校官方移动教务接口，仅供参考。"
+            )
+            else -> emptyList()
+        }
+    }
+    val showAuthErrorLink=section=="统一身份认证" && verifiedForSchool && !schoolLoginSucceeded
+    val headerBinding=remember(section,infoMenu,authInfoNotes,showAuthErrorLink) {
+        SettingsHeaderBinding(
+            section=section,
+            menu=infoMenu,
+            back={latestHeaderBack()},
+            showInfo={latestHeaderInfo()},
+            openSection={latestHeaderSection(it)},
+            open={latestHeaderOpen(it)},
+            infoNotes=authInfoNotes,
+            showAuthErrorLink=showAuthErrorLink
+        )
+    }
+    SideEffect { if(active) onHeaderBinding(headerBinding) }
+    DisposableEffect(infoMenu) { onDispose { onHeaderBinding(null) } }
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
     val hasSchool=CampusSchools.isSelected(selectedSchool.id)
     var schoolCandidate by rememberSaveable { mutableStateOf("none") }

@@ -22,10 +22,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cn.campora.app.motion.*
 
 internal enum class HeaderRight { Plus, Info, AuthInfo }
@@ -41,7 +45,7 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
         fun resolve(mainRoot:Boolean,settings:Boolean,section:String,scanner:Boolean)=when {
             scanner -> Scanner
             settings && section.isEmpty() -> SettingsRoot
-            settings && section=="统一身份认证" -> SettingsAuth
+            settings && (section=="统一身份认证" || section=="教务查询") -> SettingsAuth
             settings -> SettingsDetail
             mainRoot -> Root
             else -> Detail
@@ -49,8 +53,16 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
     }
 }
 
-internal class SettingsHeaderBinding(val section:String,val menu:CampusOverflowSelection,
-    val back:()->Unit,val showInfo:()->Unit,val openSection:(String)->Unit,val open:(String)->Unit)
+internal class SettingsHeaderBinding(
+    val section:String,
+    val menu:CampusOverflowSelection,
+    val back:()->Unit,
+    val showInfo:()->Unit,
+    val openSection:(String)->Unit,
+    val open:(String)->Unit,
+    val infoNotes:List<String> = emptyList(),
+    val showAuthErrorLink:Boolean = false
+)
 
 internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info, MoreVert }
 
@@ -239,7 +251,8 @@ internal object CampusHeaderGeometry {
     if(menuEligible) CampusOverflowSelectionEffect(quickMenu)
     val settingsMenu=settings?.menu
     val settingsEligible=destination.right==HeaderRight.Info && right==HeaderRight.Info && settingsMenu!=null && !motion.busy && motion.settled.header==destination
-    if(settingsEligible && settingsMenu!=null) CampusOverflowSelectionEffect(settingsMenu)
+    val authInfoMenuEligible=destination.right==HeaderRight.AuthInfo && right==HeaderRight.AuthInfo && settingsMenu!=null && settings.infoNotes.isNotEmpty() && !motion.busy && motion.settled.header==destination
+    if((settingsEligible || authInfoMenuEligible) && settingsMenu!=null) CampusOverflowSelectionEffect(settingsMenu)
     val downloadsMenu=remember(inDownloadsSlot) { CampusOverflowSelection() }
     if(inDownloadsSlot && downloadsHasItems) CampusOverflowSelectionEffect(downloadsMenu)
     val menuClosing=quickMenu.awaitingAction || settingsMenu?.awaitingAction==true || downloadsMenu.awaitingAction
@@ -271,17 +284,18 @@ internal object CampusHeaderGeometry {
             }
         }
         if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
+            val hideAuthDisc=right==HeaderRight.AuthInfo && settings?.section=="教务查询" && settings.infoNotes.isEmpty()
             val label=when {
                 inDownloadsSlot -> if(downloadsMenu.state.targetState) "收起下载菜单" else "下载菜单"
                 right==HeaderRight.Plus -> if(quickMenu.state.targetState) "收起快捷操作" else "展开快捷操作"
                 right==HeaderRight.Info -> "应用菜单"
-                right==HeaderRight.AuthInfo -> "认证错误码说明"
+                right==HeaderRight.AuthInfo -> if(settings?.infoNotes?.isNotEmpty()==true) "说明" else "认证错误码说明"
                 else -> ""
             }
             val rightEnabled=if(inDownloadsSlot) {
                 downloadsHasItems && !menuClosing
             } else {
-                right!=null && authFrac<0.05f && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
+                !hideAuthDisc && right!=null && authFrac<0.05f && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
                     (right==HeaderRight.Plus || settings!=null)
             }
             FixedHeaderDisc(fill,discBorder,discElevated,rightEnabled,label,{
@@ -290,10 +304,16 @@ internal object CampusHeaderGeometry {
                     } else when(right) {
                         HeaderRight.Plus -> quickMenu.state.targetState=!quickMenu.state.targetState
                         HeaderRight.Info -> settings?.showInfo?.invoke()
-                        HeaderRight.AuthInfo -> settings?.openSection?.invoke("认证错误码说明")
+                        HeaderRight.AuthInfo -> {
+                            if(settings?.infoNotes?.isNotEmpty()==true) {
+                                settings.menu.state.targetState=!settings.menu.state.targetState
+                            } else {
+                                settings?.openSection?.invoke("认证错误码说明")
+                            }
+                        }
                         null -> Unit
                     }
-                },Modifier.graphicsLayer { alpha=rightOpacity() }) {
+                },Modifier.graphicsLayer { alpha=if(hideAuthDisc) 0f else rightOpacity() }) {
                 val rightInk=if(downloadsHasItems || downloadsFrac<=0.001f) ink
                     else androidx.compose.ui.graphics.lerp(ink,CampusPalette.disabled(dark),downloadsFrac)
                 HeaderMorphIcon(
@@ -336,6 +356,29 @@ internal object CampusHeaderGeometry {
                     FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { settings.menu.select { settings.openSection("使用条款") } }
                     FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { settings.menu.select { settings.openSection("隐私政策") } }
                     FloatingMenuRow("开源许可",SettingsGlyphs.code,ink,last=true) { settings.menu.select { settings.openSection("开源许可") } }
+                }
+            } else if(authInfoMenuEligible && settings!=null) {
+                CampusOverflowMenu(settings.menu.state,belowTrigger=true,menuWidth=272.dp) {
+                    val muted=CampusPalette.muted(dark)
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),
+                        verticalArrangement=Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("说明",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=muted)
+                        settings.infoNotes.forEach { note ->
+                            Text(note,fontSize=13.sp,lineHeight=19.sp,color=ink)
+                        }
+                    }
+                    if(settings.showAuthErrorLink) {
+                        HorizontalDivider(
+                            modifier=Modifier.padding(horizontal=16.dp),
+                            thickness=.5.dp,
+                            color=CampusPalette.divider(dark)
+                        )
+                        FloatingMenuRow("认证错误码说明",SettingsGlyphs.info,ink,last=true) {
+                            settings.menu.select { settings.openSection("认证错误码说明") }
+                        }
+                    }
                 }
             }
         }

@@ -153,13 +153,10 @@ private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.g
     val buttonInk=if(dark) Color.Black else Color.White
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         SchoolIdentityHeader(school,panel,ink,busy,invisible=hideHeader)
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            AccountCard(panel,outline) {
-                AccountValue("姓名",identity?.name.orEmpty(),ink)
-                SettingsCapsuleDivider()
-                AccountValue("学号",identity?.studentId.orEmpty(),ink)
-            }
-            CampusHintNote("身份与会话均以本机 AndroidKeyStore 加密保存",color=muted,modifier=Modifier.padding(horizontal=16.dp))
+        AccountCard(panel,outline) {
+            AccountValue("姓名",identity?.name.orEmpty(),ink)
+            SettingsCapsuleDivider()
+            AccountValue("学号",identity?.studentId.orEmpty(),ink)
         }
         if(SchoolProviders.resolve(school.id).auth == SchoolAuthMode.SINGLE_SIGN_ON) {
             AccountCard(panel,outline) {
@@ -177,22 +174,18 @@ private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.g
                     AccountValue("教学云平台",cloudStatus,ink)
                 }
             }
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
-                        .toggleable(value=savedPassword,enabled=!busy,role=Role.Switch,
-                            interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
-                            onValueChange={ on ->
-                                if(on) { passwordInput="";passwordDialog=true } else confirmForgetPassword=true
-                            })
-                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                    verticalAlignment=Alignment.CenterVertically
-                ) {
-                    Text("保存统一身份认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                    CampusToggle(savedPassword)
-                }
-                CampusHintNote("可选。密码仅加密保存在本机，登录过期时自动续期。",
-                    color=muted,modifier=Modifier.padding(horizontal=16.dp))
+            Row(
+                Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
+                    .toggleable(value=savedPassword,enabled=!busy,role=Role.Switch,
+                        interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
+                        onValueChange={ on ->
+                            if(on) { passwordInput="";passwordDialog=true } else confirmForgetPassword=true
+                        })
+                    .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                verticalAlignment=Alignment.CenterVertically
+            ) {
+                Text("保存统一身份认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                CampusToggle(savedPassword)
             }
         }
         AccountActionButton("退出认证",!busy,destructive=true) { confirmClear=true }

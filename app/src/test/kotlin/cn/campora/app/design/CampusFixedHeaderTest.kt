@@ -9,6 +9,7 @@ class CampusFixedHeaderTest {
         assertEquals(CampusHeaderScene.Detail,CampusHeaderScene.resolve(false,false,"",false))
         assertEquals(CampusHeaderScene.SettingsRoot,CampusHeaderScene.resolve(true,true,"",false))
         assertEquals(CampusHeaderScene.SettingsAuth,CampusHeaderScene.resolve(true,true,"统一身份认证",false))
+        assertEquals(CampusHeaderScene.SettingsAuth,CampusHeaderScene.resolve(true,true,"教务查询",false))
         assertEquals(CampusHeaderScene.SettingsDetail,CampusHeaderScene.resolve(true,true,"通知",false))
         assertEquals(CampusHeaderScene.Scanner,CampusHeaderScene.resolve(true,true,"",true))
         assertEquals(HeaderRight.Plus,CampusHeaderScene.Root.right)

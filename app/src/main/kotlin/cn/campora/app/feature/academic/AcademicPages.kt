@@ -247,18 +247,12 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
             }
             item {
                 val live = s.optBoolean("mobileLive")
-                val fetched = s.text("fetchedAt").ifBlank { "未提供" }
-                val meta = buildList {
-                    add(if (live) "学校移动教务 · 已查询" else "上次同步")
-                    if (s.text("termId").isNotBlank()) add(s.text("termId"))
-                    add("获取时间：$fetched")
-                }.joinToString(" · ")
-                CampusHintNote(
-                    text = "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+                AcademicFooterNote(
+                    source = if (live) "学校移动教务" else "本地缓存",
+                    detail = s.text("termId"),
+                    fetchedAt = s.text("fetchedAt"),
+                    disclaimer = "课程信息仅供参考，请以学校官方教务系统为准。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

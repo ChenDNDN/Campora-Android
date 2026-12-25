@@ -344,31 +344,17 @@ internal object AcademicExamsLogic {
             }
         }
 
-        // Compact footer note matching Schedule (with outlined exclamation circle)
+        // Compact footer note unified across Daily pages
         item(key = "exam-footer") {
-            val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
-            val termTag = snapshot?.text("termId").orEmpty()
-            val statusNote = when {
-                mobile != null && MobileQuery.EXAMS in mobile.failedQueries -> "最近一次刷新失败 · "
-                else -> ""
-            }
-            val meta = buildList {
-                add(if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "上次同步")
-                if (termTag.isNotBlank()) add(termTag)
-                add("获取时间：$fetched")
-            }.joinToString(" · ")
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CampusHintNote(
-                    text = "${statusNote}$meta\n考试时间与考场安排仅供参考，请以学校官方教务系统为准。",
-                    color = muted,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
-                cn.campora.app.feature.home.LocalSchoolProvider.current.academicPortals["exams"]?.let { External(it, "在浏览器打开学校教务系统", open) }
-            }
+            val statusNote = if (mobile != null && MobileQuery.EXAMS in mobile.failedQueries) "最近一次刷新失败 · " else ""
+            AcademicFooterNote(
+                source = if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "本地缓存",
+                detail = snapshot?.text("termId"),
+                fetchedAt = snapshot?.text("fetchedAt").orEmpty(),
+                statusPrefix = statusNote,
+                disclaimer = "考试时间与考场安排仅供参考，请以学校官方教务系统为准。",
+                color = muted
+            )
         }
     }
 }

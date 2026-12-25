@@ -53,8 +53,8 @@ class CampusPaletteTest {
     @Test fun glassBarUsesTunedDiffusionAndUnifiedPalette() {
         val light = glassBarAppearance(dark = false)
         val dark = glassBarAppearance(dark = true)
-        assertEquals(0.18f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.22f, dark.resolvedGlassDiffusion, 1e-4f)
+        assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
+        assertEquals(0.48f, dark.resolvedGlassDiffusion, 1e-4f)
         assertTrue(light.usesBackdrop && dark.usesBackdrop)
         assertTrue(light.liquidGlassEnabled && dark.liquidGlassEnabled)
         assertFalse(light.adaptiveColorScheme || dark.adaptiveColorScheme)
@@ -66,7 +66,8 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInk, darkColors.accent)
         assertEquals(CampusPalette.darkInk, darkColors.content)
         assertEquals(CampusPalette.darkMuted, darkColors.secondaryContent)
-        assertEquals(Color(0xFF242426).copy(alpha = 0.60f), darkColors.container)
+        assertEquals(Color(0xFF1C1C1E).copy(alpha = 0.54f), darkColors.container)
+        assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), lightColors.container)
     }
 
     @Test fun neutralSurfaceHierarchyRemainsOrderedAndAccessible() {
