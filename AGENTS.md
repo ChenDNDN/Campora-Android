@@ -31,7 +31,7 @@
 - 新增或升级依赖（如 Jetpack Glance）时，检查 `releaseRuntimeClasspath` 是否传递引入过旧的启动组件（例如 `androidx.work:work-runtime` 需显式锁定兼容 `targetSdk 36` 的版本 `>= 2.12.0`），并按需补充 `app/proguard-rules.pro` 的 R8 keep 规则及本地验证 `:app:assembleRelease`
 
 ## 设计（Campus Design System）
-- 双设计主题：经典（Classic）与 Liquid Glass（基于 `io.github.kyant0:backdrop`）；浅色采用 `#F2F2F7` 画布 + 无边框纯白卡，深色采用丝绒深石墨 `#111113` 画布 + `#1A1A1D`（4% 白高光细边）层级
+- 双设计主题：经典（Classic）与 Liquid Glass（基于 `third_party/glasmio` v0.1.6 子模块）；浅色采用 `#F2F2F7` 画布 + 无边框纯白卡，深色采用丝绒深石墨 `#111113` 画布 + `#1A1A1D`（4% 白高光细边）层级
 - 四个独立返回栈主标签（主页、日常、功能、我的）；顶部左右 `48dp` 固定槽位配合 `CampusMorph` 连续矢量形变；左上角按钮打开 80% 宽侧推面板（平移主页面并带半透明遮罩，不支持内容页横向滑出）；右上角 `+` 快捷卡片提供扫一扫与设置入口
 - 独立全屏设置页（隐藏主导航，包含顶部溢出菜单与随 IME 联动的底部搜索框）；学校管理与认证入口位于「我的」标签页
 - 页面转场由全局唯一 `CampusMotionController`（Campus Motion 2.1）驱动，支持镜像进退；Edge-to-Edge 全屏绘制且系统栏图标随主题同步

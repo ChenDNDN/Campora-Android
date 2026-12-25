@@ -7,4 +7,14 @@
         <item name="android:windowSplashScreenBackground">@color/brand_bg_light</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_light</item>
     </style>
+
+    <style name="AppTheme.SplashLight" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/brand_bg_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_light</item>
+    </style>
+
+    <style name="AppTheme.SplashDark" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/brand_bg_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_dark</item>
+    </style>
 </resources>

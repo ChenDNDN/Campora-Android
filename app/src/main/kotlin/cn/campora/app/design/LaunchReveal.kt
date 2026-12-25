@@ -127,6 +127,23 @@ internal enum class LaunchRevealPreset(val id: String, val label: String) {
 }
 
 /**
+ * Resolves the persisted Android 12+ system splash screen theme resource so SystemUI draws
+ * the exact matching light/dark background and brand mark BEFORE the app process forks.
+ */
+internal fun resolveSystemSplashThemeRes(
+    preset: LaunchRevealPreset,
+    appThemeMode: String
+): Int = when (preset) {
+    LaunchRevealPreset.LIGHT_ARC -> R.style.AppTheme_SplashLight
+    LaunchRevealPreset.DARK_ARC -> R.style.AppTheme_SplashDark
+    LaunchRevealPreset.FOLLOW_SYSTEM -> when (appThemeMode) {
+        "light" -> R.style.AppTheme_SplashLight
+        "dark" -> R.style.AppTheme_SplashDark
+        else -> android.content.res.Resources.ID_NULL
+    }
+}
+
+/**
  * Full-window cold-start overlay matching the system splash screen on frame 0, then revealing
  * the underlying rendered UI via a soft downward-convex arc with a subtle `#2EC492` edge glow.
  *

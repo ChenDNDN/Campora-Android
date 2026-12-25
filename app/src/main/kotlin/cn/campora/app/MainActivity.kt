@@ -146,6 +146,13 @@ class MainActivity : ComponentActivity() {
                         else -> UiModeManager.MODE_NIGHT_AUTO
                     })
                 }
+                LaunchedEffect(resolvedRevealPreset, mode) {
+                    runCatching {
+                        splashScreen.setSplashScreenTheme(
+                            resolveSystemSplashThemeRes(resolvedRevealPreset, mode)
+                        )
+                    }
+                }
                 val systemDark = isSystemInDarkTheme()
                 val appDark = when (mode) {
                     "dark" -> true

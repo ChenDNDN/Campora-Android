@@ -5,10 +5,11 @@ import org.junit.Test
 import cn.campora.app.data.*
 
 class CampusOverflowMetricsTest {
-    @Test fun menuKeepsIconGapAndPitch() {
+    @Test fun nativeMenuKeepsIconGapAndPitch() {
         val m=CampusOverflowMetrics
-        assertEquals(24f,m.iconSize.value,.001f)
-        assertEquals(16f,m.iconGap.value,.001f)
+        val right=m.nativeRowHorizontal.value+m.nativeIconSlot.value/2+m.nativeIconOffset.value+m.iconSize.value/2
+        val text=m.nativeRowHorizontal.value+m.nativeIconSlot.value+m.nativeIconGap.value
+        assertEquals(m.iconGap.value,text-right,.001f)
         assertEquals(48f,m.pitch.value,.001f)
         assertEquals(54f,SettingsCapsule.smallHeight.value,.001f)
     }

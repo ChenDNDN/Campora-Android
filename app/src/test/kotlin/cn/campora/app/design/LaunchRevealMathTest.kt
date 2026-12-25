@@ -66,4 +66,28 @@ class LaunchRevealMathTest {
         )
         assertTrue(LaunchRevealMath.GLOW_PEAK_ALPHA_DARK > LaunchRevealMath.GLOW_PEAK_ALPHA_LIGHT)
     }
+
+    @Test
+    fun systemSplashThemeMatchesPresetAndAppAppearance() {
+        assertEquals(
+            cn.campora.app.R.style.AppTheme_SplashLight,
+            resolveSystemSplashThemeRes(LaunchRevealPreset.LIGHT_ARC, "dark")
+        )
+        assertEquals(
+            cn.campora.app.R.style.AppTheme_SplashDark,
+            resolveSystemSplashThemeRes(LaunchRevealPreset.DARK_ARC, "light")
+        )
+        assertEquals(
+            cn.campora.app.R.style.AppTheme_SplashLight,
+            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "light")
+        )
+        assertEquals(
+            cn.campora.app.R.style.AppTheme_SplashDark,
+            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "dark")
+        )
+        assertEquals(
+            android.content.res.Resources.ID_NULL,
+            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "system")
+        )
+    }
 }

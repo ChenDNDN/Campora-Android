@@ -53,12 +53,21 @@ internal fun AppearanceSettings(
 ) {
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
+    val activity = androidx.activity.compose.LocalActivity.current
+    val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.FOLLOW_SYSTEM
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Capsule 1: Appearance theme
         AccountCard(panel, outline) {
             GeneralChoiceRow("外观", mode,
                 listOf("system" to "系统", "light" to "浅色", "dark" to "深色"),
-                ink, muted, onSelect = { vm.theme(it) })
+                ink, muted, onSelect = { nextMode ->
+                    vm.theme(nextMode)
+                    runCatching {
+                        activity?.splashScreen?.setSplashScreenTheme(
+                            resolveSystemSplashThemeRes(launchRevealPreset, nextMode)
+                        )
+                    }
+                })
         }
         // Capsule 2: Tab bar style
         AccountCard(panel, outline) {
@@ -115,7 +124,6 @@ internal fun AppearanceSettings(
             }
         }
         // Capsule 5: Launch splash animation (defaults to following app appearance; extensible for custom presets)
-        val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.FOLLOW_SYSTEM
         AccountCard(panel, outline) {
             GeneralChoiceRow(
                 "启动动画",
@@ -123,7 +131,15 @@ internal fun AppearanceSettings(
                 LaunchRevealPreset.entries.map { it.id to it.label },
                 ink,
                 muted,
-                onSelect = { vm.setLaunchRevealPreset(LaunchRevealPreset.fromId(it)) }
+                onSelect = { id ->
+                    val nextPreset = LaunchRevealPreset.fromId(id)
+                    vm.setLaunchRevealPreset(nextPreset)
+                    runCatching {
+                        activity?.splashScreen?.setSplashScreenTheme(
+                            resolveSystemSplashThemeRes(nextPreset, mode)
+                        )
+                    }
+                }
             )
         }
     }
