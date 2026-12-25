@@ -54,7 +54,7 @@ class CampusPaletteTest {
         val light = glassBarAppearance(dark = false)
         val dark = glassBarAppearance(dark = true)
         assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.24f, dark.resolvedGlassDiffusion, 1e-4f)
+        assertEquals(0.14f, dark.resolvedGlassDiffusion, 1e-4f)
         assertTrue(light.usesBackdrop && dark.usesBackdrop)
         assertTrue(light.liquidGlassEnabled && dark.liquidGlassEnabled)
         assertFalse(light.adaptiveColorScheme || dark.adaptiveColorScheme)
@@ -66,8 +66,8 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInk, darkColors.accent)
         assertEquals(CampusPalette.darkInk, darkColors.content)
         assertEquals(CampusPalette.darkMuted, darkColors.secondaryContent)
-        assertEquals(Color(0xFF141417).copy(alpha = 0.46f), darkColors.container)
-        assertEquals(Color.White.copy(alpha = 0.09f), darkColors.subtleStroke)
+        assertEquals(Color(0xFF0A0A0C).copy(alpha = 0.56f), darkColors.container)
+        assertEquals(Color.White.copy(alpha = 0.08f), darkColors.subtleStroke)
         assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), lightColors.container)
     }
 

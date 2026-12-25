@@ -129,9 +129,11 @@ class MainActivity : ComponentActivity() {
             val vm=campusVm
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
+            val revealPreset by campusVm.launchRevealPreset.collectAsStateWithLifecycle()
             val mode=savedMode
-            if(mode!=null && savedDesign!=null) {
+            if(mode!=null && savedDesign!=null && revealPreset!=null) {
                 val design=requireNotNull(savedDesign)
+                val resolvedRevealPreset=requireNotNull(revealPreset)
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
                     window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
@@ -150,7 +152,7 @@ class MainActivity : ComponentActivity() {
                     "light" -> false
                     else -> systemDark
                 }
-                val revealPreset by campusVm.launchRevealPreset.collectAsStateWithLifecycle()
+                val initialRevealPreset = remember { resolvedRevealPreset }
                 var showReveal by remember { mutableStateOf(playLaunchReveal) }
                 val startTrigger by launchRevealTrigger
                 Box(Modifier.fillMaxSize()) {
@@ -159,7 +161,7 @@ class MainActivity : ComponentActivity() {
                         LaunchRevealOverlay(
                             systemDark = appDark,
                             startTrigger = startTrigger,
-                            preset = revealPreset,
+                            preset = initialRevealPreset,
                             onFinished = { showReveal = false }
                         )
                     }

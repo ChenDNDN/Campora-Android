@@ -304,6 +304,7 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
     selectedOption: T,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    height: androidx.compose.ui.unit.Dp = CampusSpacing.segmentedHeight,
     onSelect: (T) -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -314,7 +315,7 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
     val stroke = CampusPalette.cardBorder(dark)
     Row(
         modifier = modifier
-            .heightIn(min = CampusSpacing.segmentedHeight)
+            .heightIn(min = height)
             .clip(CampusShapes.pill)
             .background(trackColor)
             .then(if (stroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, stroke, CampusShapes.pill) else Modifier)
@@ -326,7 +327,7 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = CampusSpacing.segmentedHeight - 6.dp)
+                    .heightIn(min = (height - 6.dp).coerceAtLeast(24.dp))
                     .clip(CampusShapes.pill)
                     .background(if (isSelected) thumbColor else Color.Transparent)
                     .campusClickable(enabled = enabled, role = Role.Tab) {

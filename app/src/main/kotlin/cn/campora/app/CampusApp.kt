@@ -764,21 +764,7 @@ import cn.campora.app.school.*
                                     EmptyDailyPage(business, goLatest)
                                 } else DailyPager(dailyPager, dailyChannels) { dailyRoute ->
                                     AcademicDestination(dailyRoute, business, data, reference,
-                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler) { title, prompt, scope ->
-                                        val cfg = vm.aiConfig.config.value
-                                        val attachment = cn.campora.app.feature.ai.CampusContextBuilder.build(
-                                            requestedScopes = setOf(scope),
-                                            authorizedScopes = cfg.authorizedScopes,
-                                            academicData = data,
-                                            newsItems = vm.campusNews.state.value.items,
-                                            userPrefs = cfg.userPrefs
-                                        )
-                                        if (attachment == null) {
-                                            toast.show("请先在「设置 → AI 服务」授权${scope.label}数据且确保有可用内容", isError = true)
-                                        } else {
-                                            vm.aiAssistant.openQuickSheet(title, prompt, attachment)
-                                        }
-                                    }
+                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                                 }
                             }
                         }
@@ -786,21 +772,7 @@ import cn.campora.app.school.*
                     listOf("schedule/detail", "grades", "exams", "assignments", "rooms", "map", "bus").forEach { dailyRoute ->
                         campusPage(dailyRoute) {
                             AcademicDestination(dailyRoute, business, data, reference,
-                                vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler) { title, prompt, scope ->
-                                val cfg = vm.aiConfig.config.value
-                                val attachment = cn.campora.app.feature.ai.CampusContextBuilder.build(
-                                    requestedScopes = setOf(scope),
-                                    authorizedScopes = cfg.authorizedScopes,
-                                    academicData = data,
-                                    newsItems = vm.campusNews.state.value.items,
-                                    userPrefs = cfg.userPrefs
-                                )
-                                if (attachment == null) {
-                                    toast.show("请先在「设置 → AI 服务」授权${scope.label}数据且确保有可用内容", isError = true)
-                                } else {
-                                    vm.aiAssistant.openQuickSheet(title, prompt, attachment)
-                                }
-                            }
+                                vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
                         }
                     }
                     val registeredWebRoutes = buildSet {

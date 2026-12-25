@@ -75,27 +75,26 @@ internal fun AppearanceSettings(
         // Capsule 3: Liquid Glass AI button side (strictly fixed small capsule height)
         val disabledInk = muted.copy(alpha = 0.55f)
         AccountCard(panel, outline) {
-            if (isGlass) {
-                GeneralChoiceRow(
+            Row(
+                Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight)
+                    .padding(horizontal = SettingsCapsule.horizontal),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
                     "AI 助手位置",
-                    aiButtonSide,
-                    listOf("left" to "左侧", "right" to "右侧"),
-                    ink,
-                    muted,
-                    onSelect = { vm.setAiButtonSide(it) }
+                    Modifier.weight(1f),
+                    fontSize = 16.sp,
+                    color = if (isGlass) ink else disabledInk
                 )
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight)
-                        .padding(horizontal = SettingsCapsule.horizontal),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "AI 助手位置",
-                        Modifier.weight(1f),
-                        fontSize = 16.sp,
-                        color = disabledInk
+                if (isGlass) {
+                    CampusSegmentedControl(
+                        options = listOf("left" to "左侧", "right" to "右侧"),
+                        selectedOption = aiButtonSide,
+                        modifier = Modifier.width(116.dp),
+                        height = 34.dp,
+                        onSelect = { vm.setAiButtonSide(it) }
                     )
+                } else {
                     Text(
                         "仅在标签栏为 Liquid Glass 时可用",
                         fontSize = 12.sp,
@@ -116,7 +115,7 @@ internal fun AppearanceSettings(
             }
         }
         // Capsule 5: Launch splash animation (defaults to following app appearance; extensible for custom presets)
-        val launchRevealPreset by vm.launchRevealPreset.collectAsStateWithLifecycle()
+        val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.FOLLOW_SYSTEM
         AccountCard(panel, outline) {
             GeneralChoiceRow(
                 "启动动画",

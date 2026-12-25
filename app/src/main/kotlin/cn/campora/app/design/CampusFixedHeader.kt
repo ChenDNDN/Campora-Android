@@ -334,15 +334,12 @@ internal object CampusHeaderGeometry {
                     }
                 }
             } else if(right==HeaderRight.Plus && menuEligible) {
-                CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","下载内容","设置")),revealState=quickReveal) {
+                CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","下载内容")),revealState=quickReveal) {
                     FloatingMenuRow("扫一扫",scanGlyph,ink,first=true) {
                         navigateFromMenu("scanner")
                     }
-                    FloatingMenuRow("下载内容",SettingsGlyphs.download,ink) {
+                    FloatingMenuRow("下载内容",SettingsGlyphs.download,ink,last=true) {
                         navigateFromMenu("downloads")
-                    }
-                    FloatingMenuRow("设置",Icons.Outlined.Settings,ink,last=true) {
-                        navigateFromMenu("settings")
                     }
                 }
             } else if(settingsEligible && settings!=null) {

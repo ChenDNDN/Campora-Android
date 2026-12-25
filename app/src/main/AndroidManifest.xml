@@ -17,8 +17,8 @@
     <!-- Share the default adaptive launcher icon with the package icon so APK and desktop match 1:1. -->
     <application
         android:label="@string/brand_app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_light"
+        android:roundIcon="@mipmap/ic_launcher_light"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/system_data_extraction_rules"

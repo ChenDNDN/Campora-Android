@@ -185,7 +185,7 @@ class AppIconTest {
         }
         val app = xml("AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
         assertEquals("@string/brand_app_name", app.getAttribute("android:label"))
-        checkIcons(app, "@mipmap/ic_launcher")
+        checkIcons(app, "@mipmap/ic_launcher_light")
         val aliases = app.getElementsByTagName("activity-alias")
         val expected = mapOf(".LauncherDark" to "ic_launcher", ".LauncherLight" to "ic_launcher_light")
         assertEquals(expected.size, aliases.length)
