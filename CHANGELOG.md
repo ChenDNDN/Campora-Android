@@ -1,3 +1,19 @@
+# 1.3.73 / 167（AI 助手第一版与多高校校园资讯扩展架构）
+
+- **多高校校园资讯与微信公众号扩展架构（`cn.campora.app.news`）**：
+  - 与 AI 调用彻底解耦，预留 `OFFICIAL_WEBSITE`、`FEED`（RSS/Atom/JSON Feed）、`WECHAT_AUTHORIZED`、`COMPLIANT_THIRD_PARTY_API`、`USER_IMPORT` 五类统一数据源模型与标准化接口。
+  - 新增 `NewsUrlSafetyValidator`（强制 HTTPS、阻止内网/回环/链路本地/嵌入凭据防 SSRF 与域名白名单）。
+  - 预留版本化服务端集中同步适配器 `CamporaBackendNewsAdapter`（`/v1/campus-news`，默认未启用，**绝不读取/上传用户 AI API Key**）。
+  - 新增学校隔离适配器扩展点（`SchoolProvider.newsSources()` / `newsAdapters()`），并在 `school/bupt/BuptNewsAdapters.kt` 隔离注册北邮公开官方通知页；公共模块零北邮硬编码。
+  - 新增独立「校园资讯」浏览与导入页（无 AI 配置也可使用）及轻量 `ShareImportActivity`（支持系统 `ACTION_SEND` 分享导入公开链接或正文）。
+  - 附带扩展指南 `docs/AI_NEWS_EXTENSION.md`，说明未来低成本接入 RSS 或经授权微信公众号数据源的步骤。
+- **AI 助手第一版（BYOK）**：
+  - 新增「设置 → AI 服务」：总开关、OpenAI 兼容接口配置、HTTPS 校验、`KeyStoreAesGcmVault` 加密保存 API Key、测试连接、5 项默认关闭的校园上下文授权开关及本地数据清理。
+  - 重构 `CampusAiPage` 为自下而上滑入的圆角抽屉页，底栏胶囊随转场进度丝滑切换为 `AiComposerBar`（兼容 Classic / Liquid Glass 与 IME 联动）；支持欢迎态 4 个校园快捷入口、SSE 流式对话、自研零依赖原生 Markdown 渲染、复制/重新生成/停止生成及本地多会话历史管理。
+  - 新增 `CampusContextBuilder` 脱敏与 `<external_campus_document>` 防提示词注入隔离；通用对话默认不附带个人校园数据。
+  - 资讯详情、课表、作业、考试页接入统一轻量 `AiQuickActionSheet` 底部抽屉，支持「在 AI 助手中继续」无缝交接。
+- 新增 6 组单元测试（`NewsUrlSafetyValidatorTest`、`CampusNewsRepositoryTest`、`OpenAiSseParserTest`、`CampusContextBuilderTest`、`AiMarkdownParserTest`、`AiChatStoreTest`）；真机验证 — 未验证。
+
 # 1.3.72 / 166（液态玻璃底栏调优、单色深色图标、说明菜单与日常底部统一）
 
 - **Liquid Glass 标签栏调优**：优化 `glassDiffusion` 参数、使用原生 `defaultGlassColors` 容器、支持滚动收起（`GlassBarScrollReducer`）及宽屏横排样式。

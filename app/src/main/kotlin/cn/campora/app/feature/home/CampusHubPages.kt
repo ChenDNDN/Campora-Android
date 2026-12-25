@@ -69,6 +69,17 @@ import cn.campora.app.navigation.BusinessNavigation
                 )
             }
         }
+        item(key = "functions-campus-news") {
+            CampusListGroup {
+                CampusListRow(
+                    icon = SettingsGlyphs.info,
+                    title = "校园资讯",
+                    subtitle = "公开通知聚合、文章导入与 AI 总结（不配置 AI 亦可浏览）",
+                    large = true,
+                    onClick = { go("news") }
+                )
+            }
+        }
     }
 }
 

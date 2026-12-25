@@ -32,6 +32,8 @@ internal interface SchoolProvider {
     fun assignmentSnapshot(state: AssignmentState): JSONObject? = null
     fun matchesCallback(uri: android.net.Uri): Boolean = false
     fun attachmentUrl(id: String): String = ""
+    fun newsSources(): List<cn.campora.app.news.CampusNewsSourceDescriptor> = emptyList()
+    fun newsAdapters(http: okhttp3.OkHttpClient): List<cn.campora.app.news.CampusNewsSourceAdapter> = emptyList()
     fun buses(reference: JSONObject, campus: String, day: java.time.LocalDate):
         List<cn.campora.app.reminder.ReminderEvent> = emptyList()
 }

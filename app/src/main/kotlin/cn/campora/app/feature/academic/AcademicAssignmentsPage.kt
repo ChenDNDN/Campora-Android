@@ -189,7 +189,8 @@ import cn.campora.app.motion.CampusMorphPair
     onLoadDetail: (String) -> Unit = {},
     onOpenLearningWeb: (() -> Unit)? = null,
     onOpenAssignmentWeb: ((String) -> Unit)? = null,
-    onDownloadAttachment: ((url: String, fileName: String) -> Unit)? = null
+    onDownloadAttachment: ((url: String, fileName: String) -> Unit)? = null,
+    onAiAnalyze: (() -> Unit)? = null
 ) {
     val dark = LocalCampusDark.current
     val cardFill = CampusPalette.card(dark)
@@ -241,6 +242,19 @@ import cn.campora.app.motion.CampusMorphPair
                         contentDescription = "同步作业",
                         onClick = onSyncAssignments
                     )
+                    if (onAiAnalyze != null) {
+                        Box(
+                            Modifier.height(CampusSpacing.segmentedHeight)
+                                .clip(CampusShapes.pill)
+                                .background(cardFill)
+                                .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, CampusShapes.pill) else Modifier)
+                                .campusClickable(role = Role.Button, onClick = onAiAnalyze)
+                                .padding(horizontal = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("AI", style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 1)
+                        }
+                    }
                     if (onOpenLearningWeb != null) {
                         Box(
                             Modifier.height(CampusSpacing.segmentedHeight)

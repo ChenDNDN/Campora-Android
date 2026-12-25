@@ -140,7 +140,8 @@ internal object AcademicExamsLogic {
     mobile: MobileAcademicState?,
     repo: AcademicProvider?,
     campus: String,
-    open: (String) -> Unit
+    open: (String) -> Unit,
+    onAiAnalyze: (() -> Unit)? = null
 ) {
     val dark = LocalCampusDark.current
     val cardFill = CampusPalette.card(dark)
@@ -190,6 +191,19 @@ internal object AcademicExamsLogic {
                             contentDescription = "刷新考试",
                             onClick = { repo.query(MobileQuery.EXAMS, selectedTerm, campus) }
                         )
+                    }
+                    if (onAiAnalyze != null) {
+                        Box(
+                            Modifier.height(CampusSpacing.segmentedHeight)
+                                .clip(CampusShapes.pill)
+                                .background(cardFill)
+                                .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, CampusShapes.pill) else Modifier)
+                                .campusClickable(role = Role.Button, onClick = onAiAnalyze)
+                                .padding(horizontal = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("AI", style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 1)
+                        }
                     }
                 }
                 if (online && mobile != null && repo != null && mobile.terms.isNotEmpty()) {

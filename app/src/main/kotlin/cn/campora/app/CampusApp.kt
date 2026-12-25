@@ -793,7 +793,21 @@ import cn.campora.app.school.*
                                     EmptyDailyPage(business, goLatest)
                                 } else DailyPager(dailyPager, dailyChannels) { dailyRoute ->
                                     AcademicDestination(dailyRoute, business, data, reference,
-                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
+                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler) { title, prompt, scope ->
+                                        val cfg = vm.aiConfig.config.value
+                                        val attachment = cn.campora.app.feature.ai.CampusContextBuilder.build(
+                                            requestedScopes = setOf(scope),
+                                            authorizedScopes = cfg.authorizedScopes,
+                                            academicData = data,
+                                            newsItems = vm.campusNews.state.value.items,
+                                            userPrefs = cfg.userPrefs
+                                        )
+                                        if (attachment == null) {
+                                            toast.show("请先在「设置 → AI 服务」授权${scope.label}数据且确保有可用内容", isError = true)
+                                        } else {
+                                            vm.aiAssistant.openQuickSheet(title, prompt, attachment)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -801,7 +815,21 @@ import cn.campora.app.school.*
                     listOf("schedule/detail", "grades", "exams", "assignments", "rooms", "map", "bus").forEach { dailyRoute ->
                         campusPage(dailyRoute) {
                             AcademicDestination(dailyRoute, business, data, reference,
-                                        vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler)
+                                vm.schools, ::open, goLatest, downloadHandler.attachmentDownloadHandler) { title, prompt, scope ->
+                                val cfg = vm.aiConfig.config.value
+                                val attachment = cn.campora.app.feature.ai.CampusContextBuilder.build(
+                                    requestedScopes = setOf(scope),
+                                    authorizedScopes = cfg.authorizedScopes,
+                                    academicData = data,
+                                    newsItems = vm.campusNews.state.value.items,
+                                    userPrefs = cfg.userPrefs
+                                )
+                                if (attachment == null) {
+                                    toast.show("请先在「设置 → AI 服务」授权${scope.label}数据且确保有可用内容", isError = true)
+                                } else {
+                                    vm.aiAssistant.openQuickSheet(title, prompt, attachment)
+                                }
+                            }
                         }
                     }
                     val registeredWebRoutes = buildSet {
@@ -826,6 +854,17 @@ import cn.campora.app.school.*
 
                     campusPage("services") { FunctionsHubPage(business) { goLatest(it) } }
                     campusPage("services/detail") { MorePage(business, homeShortcuts, vm::setHomeShortcuts) { goLatest(it) } }
+                    campusPage("news") {
+                        val pendingImport by vm.pendingShareImport.collectAsStateWithLifecycle()
+                        cn.campora.app.feature.ai.CampusNewsPage(
+                            schoolId = business.school.id,
+                            newsRepo = vm.campusNews,
+                            assistant = vm.aiAssistant,
+                            onOpenExternal = ::open,
+                            pendingImportText = pendingImport,
+                            onConsumePendingImport = vm::consumePendingShareImport
+                        )
+                    }
                     campusPage("my") { MyPage(qqState.profile,business,{ goLatest(it) },scopedCosmetics) }
                     campusPage("notices") { GatedBusiness(business,"notices",{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},"school_web/notices" in business.provider.webRoutes && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
@@ -1034,18 +1073,106 @@ import cn.campora.app.school.*
             }
         }
         if(aiActive) {
-            BackHandler(enabled = aiOpen) { aiOpen = false }
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        val p = aiAnim.value.coerceIn(0f, 1f)
-                        translationX = size.width * PageMotion.distance * (1f - p)
-                        alpha = PageMotion.incomingAlpha(p)
+            BackHandler(enabled = aiOpen) {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+                aiOpen = false
+            }
+            val aiDraft by vm.aiAssistant.draft.collectAsStateWithLifecycle()
+            val aiGenerating by vm.aiAssistant.generating.collectAsStateWithLifecycle()
+            val aiAttachment by vm.aiAssistant.pendingAttachment.collectAsStateWithLifecycle()
+            var showContextPreview by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxSize()) {
+                // Dimmed scrim behind the rising AI drawer so underlying tabs stay visible & untouched.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.28f * aiAnim.value.coerceIn(0f, 1f)))
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                aiOpen = false
+                            }
+                        }
+                )
+                // Slide-up rounded drawer AI home.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = aiAnim.value.coerceIn(0f, 1f)
+                            translationY = size.height * (1f - p)
+                            alpha = (0.4f + 0.6f * p).coerceIn(0f, 1f)
+                        }
+                ) {
+                    Box(Modifier.fillMaxSize().blockChromeTouches())
+                    CampusAiPage(
+                        assistant = vm.aiAssistant,
+                        configRepo = vm.aiConfig,
+                        academicData = data,
+                        onOpenSettings = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            aiOpen = false
+                            settingsTarget = "AI 服务"
+                            settingsStack = PersonalManagementNavigation.initialStack("AI 服务").toList()
+                            settingsOpen = true
+                        },
+                        onOpenNews = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            aiOpen = false
+                            goLatest("news")
+                        },
+                        onCloseDrawer = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            aiOpen = false
+                        }
+                    )
+                }
+                // Morphing bottom composer occupying the same capsule slot as the bottom tab bar.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val p = aiAnim.value.coerceIn(0f, 1f)
+                            alpha = p
+                            scaleX = 0.90f + 0.10f * p
+                            scaleY = 0.92f + 0.08f * p
+                            translationY = (1f - p) * 24.dp.toPx()
+                        }
+                ) {
+                    cn.campora.app.feature.ai.AiComposerBar(
+                        draft = aiDraft,
+                        generating = aiGenerating,
+                        style = design,
+                        attachment = aiAttachment,
+                        onDraftChange = vm.aiAssistant::updateDraft,
+                        onSend = vm.aiAssistant::sendDraft,
+                        onStop = vm.aiAssistant::stopGeneration,
+                        onAttachClick = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            aiOpen = false
+                            goLatest("news")
+                        },
+                        onPreviewAttachment = { showContextPreview = true },
+                        onClearAttachment = vm.aiAssistant::clearPendingAttachment
+                    )
+                }
+            }
+            if (showContextPreview && aiAttachment != null) {
+                AlertDialog(
+                    onDismissRequest = { showContextPreview = false },
+                    title = { Text("本次附带的脱敏上下文") },
+                    text = { Text(aiAttachment!!.previewText) },
+                    confirmButton = {
+                        TextButton(onClick = { showContextPreview = false }) { Text("知道了") }
                     }
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                Box(Modifier.fillMaxSize().blockChromeTouches())
-                CampusAiPage()
+                )
             }
         }
         // Keep one unified 48dp top-left header above onboarding form steps AND downloads/AI so exiting to Home morphs <- to = without sliding or double-disc ghosting.
@@ -1115,6 +1242,29 @@ import cn.campora.app.school.*
                 onConfirm = {
                     confirmClearDownloads = false
                     vm.downloads.clearAll()
+                }
+            )
+        }
+        val aiQuickSheet by vm.aiAssistant.quickSheet.collectAsStateWithLifecycle()
+        val pendingShare by vm.pendingShareImport.collectAsStateWithLifecycle()
+        LaunchedEffect(pendingShare) {
+            if (!pendingShare.isNullOrBlank()) {
+                goLatest("news")
+            }
+        }
+        LaunchedEffect(route, activeTab) {
+            vm.aiAssistant.closeQuickSheet()
+        }
+        aiQuickSheet?.let { sheetState ->
+            cn.campora.app.feature.ai.AiQuickActionSheet(
+                state = sheetState,
+                onDismiss = vm.aiAssistant::closeQuickSheet,
+                onContinueInAssistant = {
+                    if (vm.aiAssistant.continueQuickSheetInAssistant()) {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        aiOpen = true
+                    }
                 }
             )
         }
