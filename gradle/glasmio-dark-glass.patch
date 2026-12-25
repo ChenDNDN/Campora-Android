@@ -1,0 +1,24 @@
+--- a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NavigationMaterialRenderer.kt
++++ b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NavigationMaterialRenderer.kt
+@@ -86,8 +86,8 @@
+                 nativeFace = true,
+                 automaticSize = material == null,
+                 saturation = if (clear) 1.06f else if (isDark) 1.3f else 1.2f,
+-                black = if (clear || isDark) .125f else .4f,
+-                white = if (clear) 1.08f else if (isDark) 1.125f else 1.03f,
++                black = if (clear) .125f else if (isDark) .025f else .4f,
++                white = if (clear) 1.08f else if (isDark) 1.04f else 1.03f,
+                 faceFill = if (clear) Color.White.copy(alpha = 0f) else regularGlassDiffusionFaceFill(isDark, diffusion),
+                 luminanceRollOff = if (clear) 0f else regularGlassDiffusionRollOff(baseRollOff, diffusion = diffusion),
+                 fills = emptyList(),
+--- a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/PressHighlightRenderer.kt
++++ b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/PressHighlightRenderer.kt
+@@ -130,7 +130,7 @@
+         val rgb = tint.convert(ColorSpaces.Srgb)
+         val luma = (.2126f * rgb.red + .7152f * rgb.green + .0722f * rgb.blue).coerceIn(0f, 1f)
+         .7f - .45f * luma.pow(1.25f)
+-    } else if (clear) .7f else if (isDark) .75f else .4f
++    } else if (clear) .7f else if (isDark) .38f else .4f
+     return 1f / (1f - white)
+ }
+ 

@@ -1,5 +1,5 @@
 # Campora Release shrink-only R8 rules:
-# - Strip unused third-party classes and unused dependency resources (call/notification/ZXing assets).
+# - Strip unused third-party classes and 55+ unused dependency resources (2.2MB+ Glasmio stickers, unused call/notification/ZXing assets).
 # - Keep all Campora app classes and official Tencent QQ SDK intact without obfuscation or bytecode rewriting.
 # Strip original source file names while preserving line numbers so CI mapping.txt can retrace crashes.
 -renamesourcefileattribute SourceFile

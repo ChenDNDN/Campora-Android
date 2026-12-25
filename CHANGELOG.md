@@ -1,3 +1,19 @@
+# 1.3.80 / 174（恢复 Glasmio 液态玻璃并修复深色发灰、系统启动屏防闪与 AI 校园上下文读取修复）
+
+- **恢复 Glasmio 并从着色器源头根治深色发灰**：
+  - 恢复 `third_party/glasmio` 子模块与完整 iOS 26 物理交互（保留 `1.3.79` 全部 AI 升级），移除 `LiquidGlassBottomBar.kt`。
+  - 新增 `gradle/glasmio-dark-glass.patch` 并由 `settings.gradle.kts` 在编译期自动应用至 `.gradle/campora-glasmio/glasmio-glass`（不修改子模块）：
+    - `NavigationMaterialRenderer.kt`：深色 `black` 抬黑 `.125f → .025f`，`white` `1.125f → 1.04f`。
+    - `PressHighlightRenderer.kt`：深色按压提亮 `nativePressDodgeGain` 系数 `.75f → .38f`。
+  - 清理 `CampusDesignTheme.kt` 中的临时 `darkenGlassBackdrop` / `drawBehind` 压灰补丁，`glassBarAppearance(dark = true)` 恢复 `0.24f`。
+- **修复冷启动深色动画闪过浅色**：
+  - `res/theme/values/theme_styles.xml` 新增 `AppTheme.SplashLight` 与 `AppTheme.SplashDark`；`values-night/theme_styles.xml` 默认深色启动画面。
+  - `LaunchReveal.kt` 新增 `resolveSystemSplashThemeRes(preset, appThemeMode)`；`MainActivity.kt` 与 `GeneralSettings.kt` 调用 Android 12+ `splashScreen.setSplashScreenTheme(...)` 持久化系统启动画面主题（下一次冷启动生效）。
+- **AI 校园上下文读取修复**：
+  - `CampusContextBuilder.kt` 修复课表路径（`academicSchedule.courses`、`startSlot`/`endSlot`、具体时间与 `weeks` 连续周次压缩）、作业截止时间（`due` 与章节 `chapter`）、考试学期 `termId` 与可选教师 `teacher`，并自动注入东八区 `[当前时间]` 与当前教学周。
+  - `AiModels.kt` 的「学习规划」补充 `AiContextScope.PROFILE_PREFS`。
+- 新增 `LaunchRevealMathTest` 系统启动屏主题单测，扩展 `CampusContextBuilderTest` 覆盖真实教务 JSON 结构，同步更新 `GlassBarTuningTest` 与 `CampusPaletteTest`；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过（本地 Windows 下 `packageLibrarySfComposeAssets` 缺少 `python3` 别名，Lint/Release 将由 Ubuntu CI 完整校验）；真机验证 — 未验证。
+
 # 1.3.79 / 173（Liquid Glass 迁移至 Backdrop、50%→80% AI 抽屉与全链路 AI 体验升级）
 
 - **Liquid Glass 迁移至 `io.github.kyant0:backdrop:2.0.1`**：

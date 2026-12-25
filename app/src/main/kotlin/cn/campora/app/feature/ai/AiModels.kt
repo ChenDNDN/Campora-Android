@@ -200,7 +200,12 @@ internal enum class AiQuickActionKind(
     STUDY_PLAN(
         label = "学习规划",
         subtitle = "结合课表、作业与考试安排",
-        requestedScopes = setOf(AiContextScope.TIMETABLE, AiContextScope.ASSIGNMENTS, AiContextScope.EXAMS),
+        requestedScopes = setOf(
+            AiContextScope.TIMETABLE,
+            AiContextScope.ASSIGNMENTS,
+            AiContextScope.EXAMS,
+            AiContextScope.PROFILE_PREFS
+        ),
         defaultPrompt = "请结合我已授权的课表、待办作业与考试安排，生成一份本周可执行的学习规划和优先级建议。"
     )
 }
