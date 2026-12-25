@@ -1,3 +1,11 @@
+# 1.3.75 / 169（液态玻璃深色标签栏去灰与关闭滚动收缩）
+
+- **关闭滚动自动收缩**：`CampusApp.kt` 移除液态玻璃底栏滚动监听，固定 `compact = false` 保持完整展开态。
+- **深色液态玻璃去灰调优（烟熏黑晶）**：
+  - `glassBarAppearance(dark = true)` 将 `glassDiffusion` 由 `0.48f` 下调至 `0.24f`（浅色模式保持 `0.42f`）。
+  - `glassBarColors(dark = true)` 将容器底色由 `#1C1C1E @ 54%` 压深至 `#0B0B0D @ 38%`，`subtleStroke` 由 `17%` 白边降至 `11%`，在纯黑画布下消除泛灰雾感并保留折射层次。
+- 更新 `GlassBarTuningTest`；真机验证 — 未验证。
+
 # 1.3.74 / 168（更新深浅品牌图标底色）
 
 - **深浅品牌图标底色更新**：按所有者提供的 `campora-icon-master-dark.svg` 与 `campora-icon-master.svg` 母稿更新品牌底色：
