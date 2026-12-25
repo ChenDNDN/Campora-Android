@@ -51,6 +51,8 @@ internal object BuptSchoolProvider : SchoolProvider {
             BuptUcloudClient.toAssignmentSnapshotJson(state.assignments, state.fetchedAt)
         else null
     override fun attachmentUrl(id: String) = BuptUcloudClient.resourceDownloadUrl(id)
+    override fun newsSources() = BuptNewsSources.all
+    override fun newsAdapters(http: okhttp3.OkHttpClient) = BuptNewsSources.adapters(http)
     override fun matchesCallback(uri: android.net.Uri) = SchoolCas.matchesCallback(uri)
 
     override fun buses(reference:JSONObject,campus:String,day:LocalDate):List<ReminderEvent> {

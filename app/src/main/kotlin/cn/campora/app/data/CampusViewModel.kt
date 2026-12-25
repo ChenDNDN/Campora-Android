@@ -22,6 +22,27 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val cloud=CamporaCloudRepository(viewModelScope, context = app)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val downloads=CampusDownloadsRepository(app,viewModelScope)
+    internal val aiConfig=cn.campora.app.feature.ai.AiConfigRepository(app,viewModelScope)
+    private val aiHttpClient by lazy { okhttp3.OkHttpClient() }
+    internal val campusNews by lazy {
+        val registry = cn.campora.app.news.CampusNewsRegistry(
+            http = aiHttpClient,
+            backendSyncEnabled = false
+        )
+        cn.campora.app.news.CampusNewsRepository(
+            storageDir = java.io.File(app.filesDir, "campus_news"),
+            registry = registry
+        )
+    }
+    internal val aiAssistant by lazy {
+        cn.campora.app.feature.ai.AiAssistantController(
+            scope = viewModelScope,
+            configRepo = aiConfig,
+            newsRepo = campusNews,
+            chatStore = cn.campora.app.feature.ai.AiChatStore(java.io.File(app.filesDir, "ai_chats")),
+            client = cn.campora.app.feature.ai.OpenAiCompatibleClient(aiHttpClient)
+        )
+    }
     internal val pageScrollMemory=PageScrollMemory()
     internal val schools = SchoolSessionManager(app, viewModelScope, repo, qqAccount) {
         downloads.endSchoolSession()
@@ -73,10 +94,13 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal var messagePage = ""
     private val _message = MutableStateFlow<Pair<String, String>?>(null)
     val message = _message.asStateFlow()
+    internal val pendingShareImport = MutableStateFlow<String?>(null)
+    internal fun consumePendingShareImport() { pendingShareImport.value = null }
     init {
         cloud.refreshStartup()
         viewModelScope.launch {
             selectedSchool.collectLatest { school ->
+                campusNews.loadSchool(school.id)
                 _reference.value = JSONObject()
                 val origin = messagePage
                 val asset = SchoolProviders.resolve(school.id).referenceAsset ?: return@collectLatest

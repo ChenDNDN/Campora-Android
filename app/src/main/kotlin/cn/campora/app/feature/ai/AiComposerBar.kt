@@ -1,0 +1,209 @@
+package cn.campora.app.feature.ai
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.campora.app.design.CampusDesignTheme
+import cn.campora.app.design.CampusPalette
+import cn.campora.app.design.LocalCampusDark
+import cn.campora.app.design.campusClickable
+
+/** Bottom pill message composer that shares the same visual language (Classic / Liquid Glass)
+ *  as the Campora bottom navigation bar and morphs in with the AI drawer transition progress. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AiComposerBar(
+    draft: String,
+    generating: Boolean,
+    style: CampusDesignTheme,
+    attachment: AiContextAttachment?,
+    onDraftChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onAttachClick: () -> Unit,
+    onPreviewAttachment: () -> Unit,
+    onClearAttachment: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dark = LocalCampusDark.current
+    val ink = CampusPalette.ink(dark)
+    val muted = CampusPalette.muted(dark)
+    val accent = CampusPalette.accent(dark)
+    val onAccent = CampusPalette.onAccent(dark)
+    val isGlass = style == CampusDesignTheme.LIQUID_GLASS
+    val capsuleFill = when {
+        isGlass && dark -> Color(0xFF1C1C1E).copy(alpha = 0.86f)
+        isGlass -> Color.White.copy(alpha = 0.88f)
+        dark -> CampusPalette.card(true)
+        else -> Color.White
+    }
+    val capsuleBorder = when {
+        dark -> Color.White.copy(alpha = if (isGlass) 0.14f else 0.08f)
+        else -> Color.Black.copy(alpha = if (isGlass) 0.08f else 0.06f)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .imePadding()
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        AnimatedVisibility(
+            visible = attachment != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            attachment?.let { ctx ->
+                Row(
+                    Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(capsuleFill)
+                        .border(0.75.dp, capsuleBorder, RoundedCornerShape(50))
+                        .campusClickable(onClick = onPreviewAttachment)
+                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = ctx.label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .campusClickable(role = Role.Button, onClick = onClearAttachment)
+                            .semantics { contentDescription = "移除本次上下文" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = muted, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
+        }
+
+        Row(
+            Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .then(
+                    if (!dark) Modifier.shadow(elevation = if (isGlass) 14.dp else 6.dp, shape = RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.12f))
+                    else Modifier
+                )
+                .clip(RoundedCornerShape(28.dp))
+                .background(capsuleFill)
+                .border(0.85.dp, capsuleBorder, RoundedCornerShape(28.dp))
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(CampusPalette.control(dark))
+                    .campusClickable(role = Role.Button, onClick = onAttachClick)
+                    .semantics { contentDescription = "导入资讯或上下文" },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+            }
+
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp, max = 128.dp)
+                    .padding(horizontal = 4.dp, vertical = 9.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (draft.isEmpty()) {
+                    Text(
+                        text = "问点什么，或导入校园通知…",
+                        fontSize = 15.sp,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = ink),
+                    cursorBrush = SolidColor(accent),
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            val canSend = draft.isNotBlank()
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            generating -> CampusPalette.control(dark)
+                            canSend -> accent
+                            else -> CampusPalette.control(dark)
+                        }
+                    )
+                    .campusClickable(
+                        enabled = generating || canSend,
+                        role = Role.Button,
+                        onClick = { if (generating) onStop() else onSend() }
+                    )
+                    .semantics { contentDescription = if (generating) "停止生成" else "发送" },
+                contentAlignment = Alignment.Center
+            ) {
+                if (generating) {
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(ink))
+                } else {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = null,
+                        tint = if (canSend) onAccent else muted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}

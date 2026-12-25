@@ -90,6 +90,13 @@
                 <data android:scheme="https" android:host="${campusCasHost}" android:path="/campora/cas" />
             </intent-filter>
         </activity>
+        <activity android:name=".ShareImportActivity" android:exported="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <activity-alias
             android:name=".LauncherDark"
             android:enabled="true"

@@ -40,6 +40,12 @@ class MainActivity : ComponentActivity() {
         return ValueAnimator.areAnimatorsEnabled()
     }
     private fun handleSchoolLink(value:Intent?) {
+        if(value?.action==ShareImportActivity.ACTION_IMPORT_NEWS) {
+            val shared = value.getStringExtra(ShareImportActivity.EXTRA_SHARED_TEXT)?.trim().orEmpty()
+            if(shared.isNotEmpty()) campusVm.pendingShareImport.value = shared
+            setIntent(Intent(this,MainActivity::class.java))
+            return
+        }
         value?.data?.let { campusVm.schools.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
             val route=value.getStringExtra("destination").orEmpty()
