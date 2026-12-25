@@ -108,8 +108,8 @@ internal fun glassBarColors(dark: Boolean): GlassColors {
     )
     return if (dark) {
         base.copy(
-            container = Color(0xFF0B0B0D).copy(alpha = 0.38f),
-            subtleStroke = Color.White.copy(alpha = 0.11f),
+            container = Color(0xFF141417).copy(alpha = 0.46f),
+            subtleStroke = Color.White.copy(alpha = 0.09f),
             content = CampusPalette.ink(true),
             secondaryContent = CampusPalette.muted(true)
         )

@@ -114,6 +114,18 @@ internal object LaunchRevealState {
     var playedInProcess: Boolean = false
 }
 
+/** Extensible registry of cold-start reveal animations. Defaults to [FOLLOW_SYSTEM].
+ *  Future custom launch animations can be appended here without touching MainActivity. */
+internal enum class LaunchRevealPreset(val id: String, val label: String) {
+    FOLLOW_SYSTEM("system", "跟随外观"),
+    LIGHT_ARC("light_arc", "浅色"),
+    DARK_ARC("dark_arc", "深色");
+
+    companion object {
+        fun fromId(id: String?): LaunchRevealPreset = entries.firstOrNull { it.id == id } ?: FOLLOW_SYSTEM
+    }
+}
+
 /**
  * Full-window cold-start overlay matching the system splash screen on frame 0, then revealing
  * the underlying rendered UI via a soft downward-convex arc with a subtle `#2EC492` edge glow.
@@ -125,13 +137,19 @@ internal fun LaunchRevealOverlay(
     systemDark: Boolean,
     startTrigger: Int,
     onFinished: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    preset: LaunchRevealPreset = LaunchRevealPreset.FOLLOW_SYSTEM
 ) {
     val elapsedMs = remember { Animatable(0f) }
-    val bgColor = if (systemDark) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
-    val glowPeakAlpha = if (systemDark) LaunchRevealMath.GLOW_PEAK_ALPHA_DARK else LaunchRevealMath.GLOW_PEAK_ALPHA_LIGHT
+    val useDarkArtwork = when (preset) {
+        LaunchRevealPreset.FOLLOW_SYSTEM -> systemDark
+        LaunchRevealPreset.LIGHT_ARC -> false
+        LaunchRevealPreset.DARK_ARC -> true
+    }
+    val bgColor = if (useDarkArtwork) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
+    val glowPeakAlpha = if (useDarkArtwork) LaunchRevealMath.GLOW_PEAK_ALPHA_DARK else LaunchRevealMath.GLOW_PEAK_ALPHA_LIGHT
     val logoPainter = painterResource(
-        if (systemDark) R.drawable.brand_artwork_dark else R.drawable.brand_artwork_light
+        if (useDarkArtwork) R.drawable.brand_artwork_dark else R.drawable.brand_artwork_light
     )
     val glowTransparent = LaunchRevealMath.GLOW_COLOR.copy(alpha = 0f)
 

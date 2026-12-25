@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.campora.app.data.CampusViewModel
 import cn.campora.app.design.*
 import cn.campora.app.school.AccountCard
@@ -71,28 +72,30 @@ internal fun AppearanceSettings(
                     }
                 })
         }
-        // Capsule 3: Liquid Glass AI button side (compact capsule; hint shown inside when Classic)
+        // Capsule 3: Liquid Glass AI button side (strictly fixed small capsule height)
         val disabledInk = muted.copy(alpha = 0.55f)
         AccountCard(panel, outline) {
-            Row(
-                Modifier.fillMaxWidth().settingsRowHeight()
-                    .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
+            if (isGlass) {
+                GeneralChoiceRow(
                     "AI 助手位置",
-                    Modifier.weight(1f),
-                    fontSize = 16.sp,
-                    color = if (isGlass) ink else disabledInk
+                    aiButtonSide,
+                    listOf("left" to "左侧", "right" to "右侧"),
+                    ink,
+                    muted,
+                    onSelect = { vm.setAiButtonSide(it) }
                 )
-                if (isGlass) {
-                    CampusSegmentedControl(
-                        options = listOf("left" to "左侧", "right" to "右侧"),
-                        selectedOption = aiButtonSide,
-                        onSelect = { vm.setAiButtonSide(it) },
-                        modifier = Modifier.width(120.dp)
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight)
+                        .padding(horizontal = SettingsCapsule.horizontal),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "AI 助手位置",
+                        Modifier.weight(1f),
+                        fontSize = 16.sp,
+                        color = disabledInk
                     )
-                } else {
                     Text(
                         "仅在标签栏为 Liquid Glass 时可用",
                         fontSize = 12.sp,
@@ -111,6 +114,18 @@ internal fun AppearanceSettings(
                 Spacer(Modifier.width(7.dp))
                 Icon(Icons.Default.KeyboardArrowRight, "进入", tint = muted, modifier = Modifier.size(20.dp))
             }
+        }
+        // Capsule 5: Launch splash animation (defaults to following app appearance; extensible for custom presets)
+        val launchRevealPreset by vm.launchRevealPreset.collectAsStateWithLifecycle()
+        AccountCard(panel, outline) {
+            GeneralChoiceRow(
+                "启动动画",
+                launchRevealPreset.id,
+                LaunchRevealPreset.entries.map { it.id to it.label },
+                ink,
+                muted,
+                onSelect = { vm.setLaunchRevealPreset(LaunchRevealPreset.fromId(it)) }
+            )
         }
     }
 }

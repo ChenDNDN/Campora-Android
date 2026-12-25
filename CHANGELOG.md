@@ -1,3 +1,15 @@
+# 1.3.76 / 170（丝绒深石墨深色模式、默认浅色图标、启动动画设置与 QQ 授权排版优化）
+
+- **丝绒深石墨深色模式**：
+  - `CampusPalette.kt` 与 `theme_colors.xml` 统一调整为丝绒深石墨：画布 `#000000` → `#111113`、卡片 `#1C1C1E` → `#1A1A1D`、浮层 `#242428`、控件 `#2A2A2F`、选中态 `#212125`、主文 `#E8E8EC`、次文 `#94949B`，卡片细边降至 `4%` 白高光，分割线降至 `7%`。
+  - `CampusDesignTheme.kt` 深色液态玻璃容器同步为 `#141417 @ 46%`、`9%` 白高光细边；`AiComposerBar.kt` 修复深色液态玻璃输入框硬编码为 `#1A1A1D @ 88%`。
+- **默认浅色应用图标**：`AndroidManifest.xml` 默认启用 `.LauncherLight`，`AppIcon.kt`、`CampusViewModel.kt` 及 `AppIconTest.kt` 默认回退改为 `AppIconOption.LIGHT`。
+- **个性化与启动动画**：
+  - 「AI 助手位置」在 Liquid Glass 可用时改用小胶囊 `GeneralChoiceRow`，不再撑高。
+  - 「应用图标」下方新增「启动动画」（`跟随外观 / 浅色 / 深色`，默认 `跟随外观`），底层 `LaunchRevealPreset` 预留未来扩展自定义开屏动画；系统静态启动画面统一为浅色（`@color/brand_bg_light` + `@drawable/launcher_foreground_light`）。
+- **QQ 授权说明排版优化**：`CampusAccountDialogs.kt` 拆分为分组卡片内的「授权用途 / 信息处理 / 自主控制」三段清晰层级，完整保留原 SDK 与隐私声明信息。
+- 同步更新 `AGENTS.md`（写入多轮改动攒 PR 规则及丝绒深石墨描述）及 `AppIconTest`、`CampusPaletteTest`、`GlassBarTuningTest`、`GlassTabIconTest`；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过；真机验证 — 未验证。
+
 # 1.3.75 / 169（液态玻璃深色标签栏去灰与关闭滚动收缩）
 
 - **关闭滚动自动收缩**：`CampusApp.kt` 移除液态玻璃底栏滚动监听，固定 `compact = false` 保持完整展开态。

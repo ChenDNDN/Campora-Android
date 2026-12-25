@@ -145,14 +145,21 @@ class MainActivity : ComponentActivity() {
                     })
                 }
                 val systemDark = isSystemInDarkTheme()
+                val appDark = when (mode) {
+                    "dark" -> true
+                    "light" -> false
+                    else -> systemDark
+                }
+                val revealPreset by campusVm.launchRevealPreset.collectAsStateWithLifecycle()
                 var showReveal by remember { mutableStateOf(playLaunchReveal) }
                 val startTrigger by launchRevealTrigger
                 Box(Modifier.fillMaxSize()) {
                     CampusApp(vm,mode,design)
                     if (showReveal) {
                         LaunchRevealOverlay(
-                            systemDark = systemDark,
+                            systemDark = appDark,
                             startTrigger = startTrigger,
+                            preset = revealPreset,
                             onFinished = { showReveal = false }
                         )
                     }

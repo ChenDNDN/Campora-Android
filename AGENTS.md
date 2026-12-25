@@ -9,6 +9,7 @@
 - 分支命名统一使用通用语义前缀：`feat/*`、`fix/*`、`refactor/*`、`docs/*`、`chore/*`；提交信息与 PR 标题遵循 **Conventional Commits**（如 `feat(timetable): ...`、`fix(auth): ...`、`chore: ...`）。不得擅自修改 `main`、强推、回退其他开发者成果或修改版本号、包名、品牌决策。通过 PR 提交变更，经审查并通过 CI 后合并。
 - GitHub 是共享状态的唯一来源；任务登记在 Issues，进展记录在 PR 与交接文档。修改同一模块前检查冲突；未完成、失败或阻塞也必须记录。交接必须包含分支、提交、PR、实际测试与构建链接、剩余问题。
 - 所有者授权后续 PR 使用 GitHub Auto-merge：提交后启用自动合并，确保 CI 必须通过后才允许进入 `main`；不绕过保护规则，自动合并不可用时先检查 CI 再合并。
+- 默认将连续多轮小改动与调优攒在同一个本地分支中迭代并先做本地单测与编译；不要每次小改动都单独递增版本号或开启 PR，待所有者明确指示提交/合入时，再一次性更新版本号、`CHANGELOG.md` 并提交单个 PR 走 CI。
 - 不得用 `continue-on-error` 掩盖必须通过的 Lint、单元测试或 APK 验证；未验证不得宣称成功。版本发布需要稳定签名、构建产物校验及明确真机测试状态。
 - 代码优先于过时文档；发现矛盾先核验再修正文档。
 
@@ -30,7 +31,7 @@
 - 新增或升级依赖（如 Jetpack Glance）时，检查 `releaseRuntimeClasspath` 是否传递引入过旧的启动组件（例如 `androidx.work:work-runtime` 需显式锁定兼容 `targetSdk 36` 的版本 `>= 2.12.0`），并按需补充 `app/proguard-rules.pro` 的 R8 keep 规则及本地验证 `:app:assembleRelease`
 
 ## 设计（Campus Design System）
-- 双设计主题：经典（Classic）与 Liquid Glass（基于 `third_party/glasmio` v0.1.6 子模块）；浅色采用 `#F2F2F7` 画布 + 无边框纯白卡，深色采用 OLED 纯黑 `#000000` 画布 + `#1C1C1E`（6% 白高光细边）层级
+- 双设计主题：经典（Classic）与 Liquid Glass（基于 `third_party/glasmio` v0.1.6 子模块）；浅色采用 `#F2F2F7` 画布 + 无边框纯白卡，深色采用丝绒深石墨 `#111113` 画布 + `#1A1A1D`（4% 白高光细边）层级
 - 四个独立返回栈主标签（主页、日常、功能、我的）；顶部左右 `48dp` 固定槽位配合 `CampusMorph` 连续矢量形变；左上角按钮打开 80% 宽侧推面板（平移主页面并带半透明遮罩，不支持内容页横向滑出）；右上角 `+` 快捷卡片提供扫一扫与设置入口
 - 独立全屏设置页（隐藏主导航，包含顶部溢出菜单与随 IME 联动的底部搜索框）；学校管理与认证入口位于「我的」标签页
 - 页面转场由全局唯一 `CampusMotionController`（Campus Motion 2.1）驱动，支持镜像进退；Edge-to-Edge 全屏绘制且系统栏图标随主题同步

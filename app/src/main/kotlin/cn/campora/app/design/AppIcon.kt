@@ -35,7 +35,7 @@ enum class AppIconOption(
     );
 
     companion object {
-        fun fromId(id: String?): AppIconOption = entries.firstOrNull { it.id == id } ?: DARK
+        fun fromId(id: String?): AppIconOption = entries.firstOrNull { it.id == id } ?: LIGHT
     }
 }
 
@@ -67,17 +67,17 @@ object AppIconSwitcher {
     fun currentActive(context: Context): AppIconOption {
         val pm = context.packageManager
         val pkg = context.packageName
-        val lightState = pm.getComponentEnabledSetting(ComponentName(pkg, AppIconOption.LIGHT.aliasClassName))
-        if (lightState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-            return AppIconOption.LIGHT
-        }
         val darkState = pm.getComponentEnabledSetting(ComponentName(pkg, AppIconOption.DARK.aliasClassName))
-        if (darkState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-            darkState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        ) {
+        if (darkState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
             return AppIconOption.DARK
         }
-        return AppIconOption.DARK
+        val lightState = pm.getComponentEnabledSetting(ComponentName(pkg, AppIconOption.LIGHT.aliasClassName))
+        if (lightState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+            lightState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        ) {
+            return AppIconOption.LIGHT
+        }
+        return AppIconOption.LIGHT
     }
 
     fun stage(option: AppIconOption) {

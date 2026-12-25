@@ -65,9 +65,13 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
-    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.Eagerly,AppIconOption.DARK)
+    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.Eagerly,AppIconOption.LIGHT)
     val aiButtonSide = repo.aiButtonSide.stateIn(viewModelScope,SharingStarted.Eagerly,"right")
     fun setAiButtonSide(side:String) = run { repo.setAiButtonSide(side) }
+    internal val launchRevealPreset = repo.launchRevealPreset.stateIn(
+        viewModelScope, SharingStarted.Eagerly, LaunchRevealPreset.FOLLOW_SYSTEM
+    )
+    internal fun setLaunchRevealPreset(preset: LaunchRevealPreset) = run { repo.setLaunchRevealPreset(preset) }
     val homeShortcuts = repo.homeShortcuts.stateIn(viewModelScope,SharingStarted.Eagerly,repo.defaultHomeShortcuts)
     fun setHomeShortcuts(routes:List<String>) = run { repo.setHomeShortcuts(selectedSchool.value.id, routes) }
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
