@@ -1,5 +1,7 @@
 package cn.campora.app.design
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -88,21 +91,62 @@ internal val LocalCampusDark = staticCompositionLocalOf { false }
     }
 }
 
-// Dark mode uses slightly higher diffusion (0.22f) for clearer depth over OLED #000000;
-// light mode keeps clear-frosted 0.18f diffusion untouched.
+// Match iOS 26 .regular optical balance near Glasmio's 0.50f default while keeping
+// adaptiveColorScheme off so light mode never flips unexpectedly over dark cards.
 internal fun glassBarAppearance(dark: Boolean) = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = if (dark) 0.22f else 0.18f
+    glassDiffusion = if (dark) 0.48f else 0.42f
 )
 
+// Keep Glasmio's native defaultGlassColors container (#1C1C1E @ 54% dark / #F8F8FA @ 64% light)
+// while overriding foreground ink to Campora's palette.
 internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
     isDark = dark,
     accent = CampusPalette.ink(dark)
 ).copy(
     content = CampusPalette.ink(dark),
-    secondaryContent = CampusPalette.muted(dark),
-    container = if (dark) Color(0xFF242426).copy(alpha = 0.60f) else Color(0xFFF8F8FA).copy(alpha = 0.64f)
+    secondaryContent = CampusPalette.muted(dark)
 )
+
+/**
+ * Pure scroll-delta accumulator driving iOS 26-style bottom bar minimization.
+ * Content scrolling down yields negative [consumedY]; scrolling up yields positive [consumedY].
+ */
+internal class GlassBarScrollReducer(
+    private val collapseThresholdPx: Float,
+    private val expandThresholdPx: Float
+) {
+    var compact: Boolean = false
+        private set
+    private var downwardAccum = 0f
+    private var upwardAccum = 0f
+
+    fun onPostScroll(consumedY: Float): Boolean {
+        if (consumedY < -0.5f) {
+            upwardAccum = 0f
+            downwardAccum += -consumedY
+            if (!compact && downwardAccum >= collapseThresholdPx) {
+                compact = true
+                downwardAccum = 0f
+            }
+        } else if (consumedY > 0.5f) {
+            downwardAccum = 0f
+            upwardAccum += consumedY
+            if (compact && upwardAccum >= expandThresholdPx) {
+                compact = false
+                upwardAccum = 0f
+            }
+        }
+        return compact
+    }
+
+    fun expand(): Boolean {
+        compact = false
+        downwardAccum = 0f
+        upwardAccum = 0f
+        return false
+    }
+}
 
 /** Crisp monochrome 4-point sparkle glyph for the AI assistant entry button. */
 @Composable internal fun AiSparkleIcon(color: Color, modifier: Modifier = Modifier.size(24.dp)) {
@@ -160,6 +204,8 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
     aiButtonSide: String = "right",
     onBounds: (Rect) -> Unit,
     onOpenAi: () -> Unit,
+    compact: Boolean = false,
+    onExpand: () -> Unit = {},
     onSelect: (String) -> Unit
 ) {
     val items = remember {
@@ -171,7 +217,13 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
         )
     }
     val feedback = rememberCampusTapFeedback()
-    val expanded = remember { mutableFloatStateOf(0f) }
+    val expanded = animateFloatAsState(
+        targetValue = if (compact) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+        label = "glassBarCompact"
+    )
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    val barStyle = if (isWide) GlasmioNavigationBarStyle.Horizontal else GlasmioNavigationBarStyle.Portrait
     val homeTab = ClassicTabVectors.get("home")
     val scheduleTab = ClassicTabVectors.get("schedule")
     val servicesTab = ClassicTabVectors.get("services")
@@ -222,7 +274,7 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
                 val aiBtn: @Composable () -> Unit = {
                     GlasmioIconButton(
                         onClick = { feedback(); onOpenAi() },
-                        size = NavigationBarSurfaceHeight,
+                        size = barStyle.surfaceHeight,
                         nativeNavigationFlex = true,
                         modifier = Modifier.semantics { contentDescription = "AI 助手" }
                     ) {
@@ -239,9 +291,10 @@ internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
                         selectedKey = route,
                         onSelected = { feedback(); onSelect(it) },
                         onReselect = { feedback(); onSelect(it) },
-                        onExpand = {},
+                        onExpand = { feedback(); onExpand() },
                         compactProgress = expanded,
                         compactSize = 44.dp,
+                        style = barStyle,
                         modifier = Modifier.weight(1f)
                             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                     )

@@ -534,18 +534,12 @@ import cn.campora.app.motion.CampusMorphPair
         }
 
         item(key = "assignments-footer") {
-            val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
-            val meta = listOfNotNull(
-                "教学云",
-                if (assignmentState.courses.isNotEmpty()) "${assignmentState.courses.size} 门课程" else null,
-                "获取时间：$fetched"
-            ).joinToString(" · ")
-            CampusHintNote(
-                text = "$meta\n作业状态与截止时间仅供参考，请以学校官方教学云为准。",
-                color = muted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+            AcademicFooterNote(
+                source = "教学云",
+                detail = if (assignmentState.courses.isNotEmpty()) "${assignmentState.courses.size} 门课程" else null,
+                fetchedAt = snapshot?.text("fetchedAt").orEmpty(),
+                disclaimer = "作业状态与截止时间仅供参考，请以学校官方教学云为准。",
+                color = muted
             )
         }
     }

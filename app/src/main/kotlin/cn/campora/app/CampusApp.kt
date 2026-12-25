@@ -11,6 +11,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import cn.campora.app.motion.PageMotion
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -652,6 +656,34 @@ import cn.campora.app.school.*
                     val classicRoot=bottomShowing && !glassMode
                     val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
                     val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
+                    var glassBarCompact by remember { mutableStateOf(false) }
+                    val localDensity = androidx.compose.ui.platform.LocalDensity.current
+                    val scrollReducer = remember(localDensity) {
+                        with(localDensity) {
+                            GlassBarScrollReducer(
+                                collapseThresholdPx = 36.dp.toPx(),
+                                expandThresholdPx = 16.dp.toPx()
+                            )
+                        }
+                    }
+                    LaunchedEffect(activeTab, glassMode, drawerVisible, settingsOpen) {
+                        glassBarCompact = scrollReducer.expand()
+                    }
+                    val glassScrollConnection = remember(scrollReducer, glassMode) {
+                        object : NestedScrollConnection {
+                            override fun onPostScroll(
+                                consumed: Offset,
+                                available: Offset,
+                                source: NestedScrollSource
+                            ): Offset {
+                                if (glassMode) {
+                                    val next = scrollReducer.onPostScroll(consumed.y)
+                                    if (next != glassBarCompact) glassBarCompact = next
+                                }
+                                return Offset.Zero
+                            }
+                        }
+                    }
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
                 // Lazy-mount main tabs on first visit; newly mounted non-home tabs play a light 200ms fade + 10dp slide-up.
                 val mountedTabs = remember { mutableStateListOf(activeTab) }
@@ -661,7 +693,9 @@ import cn.campora.app.school.*
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
                 val visibleTabs=tabs.filter { (tab,_) -> tab in mountedTabs || tab==activeTab }
                 Layout(
-                    modifier=Modifier.fillMaxSize().imePadding().graphicsLayer {
+                    modifier=Modifier.fillMaxSize().imePadding()
+                        .then(if (glassMode) Modifier.nestedScroll(glassScrollConnection) else Modifier)
+                        .graphicsLayer {
                         val fadeDriver=maxOf(authOverlayAnim.value,downloadsAnim.value,aiAnim.value,onboardingFormExitProgress)
                         val overlayFade=if(authOverlayActive || downloadsActive || aiActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                         alpha=motion.planeAlpha(CampusPagePlane.Main)*overlayFade
@@ -829,6 +863,8 @@ import cn.campora.app.school.*
                                 route = activeTab,
                                 style = design,
                                 aiButtonSide = aiButtonSide,
+                                compact = glassBarCompact,
+                                onExpand = { glassBarCompact = scrollReducer.expand() },
                                 onOpenAi = {
                                     focusManager.clearFocus(force=true)
                                     keyboard?.hide()

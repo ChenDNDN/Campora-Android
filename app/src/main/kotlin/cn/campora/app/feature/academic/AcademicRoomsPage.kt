@@ -472,18 +472,12 @@ import cn.campora.app.motion.CampusMorphPair
         }
 
         item(key = "rooms-footer") {
-            val fetched = snapshot?.text("fetchedAt").orEmpty().ifBlank { "尚未同步" }
-            val meta = listOf(
-                if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "上次同步",
-                campusName(provider, selectedCampus),
-                "获取时间：$fetched"
-            ).joinToString(" · ")
-            CampusHintNote(
-                text = "$meta\n空闲教室数据仅供参考，请以学校官方教务系统为准。",
-                color = muted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+            AcademicFooterNote(
+                source = if (snapshot?.optBoolean("mobileLive") == true) "学校移动教务" else "本地缓存",
+                detail = campusName(provider, selectedCampus),
+                fetchedAt = snapshot?.text("fetchedAt").orEmpty(),
+                disclaimer = "空闲教室数据仅供参考，请以学校官方教务系统为准。",
+                color = muted
             )
         }
     }

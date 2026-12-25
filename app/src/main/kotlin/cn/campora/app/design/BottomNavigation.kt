@@ -46,10 +46,12 @@ internal val destinations = listOf(
     aiButtonSide:String="right",
     onGlassBounds:(Rect)->Unit={},
     onOpenAi:()->Unit={},
+    compact:Boolean=false,
+    onExpand:()->Unit={},
     onSelect:(String)->Unit
 ) {
     if(style==CampusDesignTheme.LIQUID_GLASS) {
-        CampusGlasmioBottomBar(route,aiButtonSide,onGlassBounds,onOpenAi,onSelect)
+        CampusGlasmioBottomBar(route,aiButtonSide,onGlassBounds,onOpenAi,compact,onExpand,onSelect)
         return
     }
     val selected=route
