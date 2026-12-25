@@ -8,21 +8,22 @@ import org.junit.Test
 
 class GlassBarTuningTest {
     @Test
-    fun appearanceUsesRegularDiffusionAndManualTheme() {
+    fun appearanceUsesClearSmokedDarkAndRegularLight() {
         val light = glassBarAppearance(dark = false)
         val dark = glassBarAppearance(dark = true)
         assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.48f, dark.resolvedGlassDiffusion, 1e-4f)
+        assertEquals(0.24f, dark.resolvedGlassDiffusion, 1e-4f)
         assertFalse(light.adaptiveColorScheme)
         assertFalse(dark.adaptiveColorScheme)
     }
 
     @Test
-    fun colorsKeepNativeGlasmioContainerWithCamporaInk() {
+    fun colorsUseSmokedDarkGlassAndNativeLightContainerWithCamporaInk() {
         val light = glassBarColors(dark = false)
         val dark = glassBarColors(dark = true)
         assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), light.container)
-        assertEquals(Color(0xFF1C1C1E).copy(alpha = 0.54f), dark.container)
+        assertEquals(Color(0xFF0B0B0D).copy(alpha = 0.38f), dark.container)
+        assertEquals(Color.White.copy(alpha = 0.11f), dark.subtleStroke)
         assertEquals(CampusPalette.lightInk, light.content)
         assertEquals(CampusPalette.darkInk, dark.content)
         assertEquals(CampusPalette.lightMuted, light.secondaryContent)

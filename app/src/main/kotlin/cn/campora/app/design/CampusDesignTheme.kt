@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.GlassColors
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.defaultGlassColors
@@ -91,22 +92,34 @@ internal val LocalCampusDark = staticCompositionLocalOf { false }
     }
 }
 
-// Match iOS 26 .regular optical balance near Glasmio's 0.50f default while keeping
-// adaptiveColorScheme off so light mode never flips unexpectedly over dark cards.
+// Match iOS 26 .regular optical balance on light mode while using Clear-smoked tuning on dark
+// OLED canvases so the bar never washes out to gray; adaptiveColorScheme stays off.
 internal fun glassBarAppearance(dark: Boolean) = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = if (dark) 0.48f else 0.42f
+    glassDiffusion = if (dark) 0.24f else 0.42f
 )
 
-// Keep Glasmio's native defaultGlassColors container (#1C1C1E @ 54% dark / #F8F8FA @ 64% light)
-// while overriding foreground ink to Campora's palette.
-internal fun glassBarColors(dark: Boolean) = defaultGlassColors(
-    isDark = dark,
-    accent = CampusPalette.ink(dark)
-).copy(
-    content = CampusPalette.ink(dark),
-    secondaryContent = CampusPalette.muted(dark)
-)
+// Keep Glasmio's native light container (#F8F8FA @ 64%) while deepening the dark container to
+// smoked obsidian (#0B0B0D @ 38%) with a subtler 11% highlight stroke to eliminate graying.
+internal fun glassBarColors(dark: Boolean): GlassColors {
+    val base = defaultGlassColors(
+        isDark = dark,
+        accent = CampusPalette.ink(dark)
+    )
+    return if (dark) {
+        base.copy(
+            container = Color(0xFF0B0B0D).copy(alpha = 0.38f),
+            subtleStroke = Color.White.copy(alpha = 0.11f),
+            content = CampusPalette.ink(true),
+            secondaryContent = CampusPalette.muted(true)
+        )
+    } else {
+        base.copy(
+            content = CampusPalette.ink(false),
+            secondaryContent = CampusPalette.muted(false)
+        )
+    }
+}
 
 /**
  * Pure scroll-delta accumulator driving iOS 26-style bottom bar minimization.
