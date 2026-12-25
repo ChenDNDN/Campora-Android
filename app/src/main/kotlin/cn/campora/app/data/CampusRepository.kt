@@ -155,10 +155,24 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("ai_button_side")] = clean }
     }
 
-    internal val launchRevealPreset = safeSettings.map {
-        cn.campora.app.design.LaunchRevealPreset.fromId(it[stringPreferencesKey("launch_reveal_preset")])
+    private val startupCache by lazy {
+        context.getSharedPreferences("campus_startup_cache", Context.MODE_PRIVATE)
+    }
+
+    internal fun launchRevealPresetSync(): cn.campora.app.design.LaunchRevealPreset? {
+        val raw = startupCache.getString("launch_reveal_preset", null) ?: return null
+        return cn.campora.app.design.LaunchRevealPreset.fromId(raw)
+    }
+
+    internal val launchRevealPreset = safeSettings.map { prefs ->
+        val resolved = cn.campora.app.design.LaunchRevealPreset.fromId(prefs[stringPreferencesKey("launch_reveal_preset")])
+        if (startupCache.getString("launch_reveal_preset", null) != resolved.id) {
+            startupCache.edit().putString("launch_reveal_preset", resolved.id).apply()
+        }
+        resolved
     }
     internal suspend fun setLaunchRevealPreset(preset: cn.campora.app.design.LaunchRevealPreset) {
+        startupCache.edit().putString("launch_reveal_preset", preset.id).apply()
         context.settings.edit { it[stringPreferencesKey("launch_reveal_preset")] = preset.id }
     }
 

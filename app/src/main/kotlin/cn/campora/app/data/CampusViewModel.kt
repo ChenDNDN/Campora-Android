@@ -68,8 +68,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.Eagerly,AppIconOption.LIGHT)
     val aiButtonSide = repo.aiButtonSide.stateIn(viewModelScope,SharingStarted.Eagerly,"right")
     fun setAiButtonSide(side:String) = run { repo.setAiButtonSide(side) }
-    internal val launchRevealPreset = repo.launchRevealPreset.stateIn(
-        viewModelScope, SharingStarted.Eagerly, LaunchRevealPreset.FOLLOW_SYSTEM
+    internal val launchRevealPreset: StateFlow<LaunchRevealPreset?> = repo.launchRevealPreset.stateIn(
+        viewModelScope, SharingStarted.Eagerly, repo.launchRevealPresetSync()
     )
     internal fun setLaunchRevealPreset(preset: LaunchRevealPreset) = run { repo.setLaunchRevealPreset(preset) }
     val homeShortcuts = repo.homeShortcuts.stateIn(viewModelScope,SharingStarted.Eagerly,repo.defaultHomeShortcuts)
@@ -81,14 +81,21 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         SharingStarted.Eagerly,
         if(repo.isOnboardingSeenSync()) true else null
     )
-    internal val startupReady: StateFlow<Boolean> = combine(
+    internal val startupReady: StateFlow<Boolean> = combine<Any?, Boolean>(
         theme,
         designTheme,
         businessContext.map { it.ready }.distinctUntilChanged(),
         qqAccount.state.map { it.ready }.distinctUntilChanged(),
-        accountOnboardingSeen
-    ) { savedTheme, savedDesign, bizReady, qqReady, seen ->
-        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null
+        accountOnboardingSeen,
+        launchRevealPreset
+    ) { values ->
+        val savedTheme = values[0]
+        val savedDesign = values[1]
+        val bizReady = values[2] as Boolean
+        val qqReady = values[3] as Boolean
+        val seen = values[4]
+        val revealPreset = values[5]
+        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null && revealPreset != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun markAccountOnboardingSeen() {
         repo.markAccountOnboardingSeenSync()

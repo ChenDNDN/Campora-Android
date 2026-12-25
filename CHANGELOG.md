@@ -1,3 +1,13 @@
+# 1.3.78 / 172（深色液态玻璃底栏去灰、启动动画首帧修复、浅色默认安装包图标与界面细节调整）
+
+- **AI 助手位置控件**：`CampusSegmentedControl` 新增可选 `height` 参数；启用 Liquid Glass 时在固定小胶囊高度内恢复「左侧 / 右侧」左右点击式分段控件（`height = 34.dp`），未启用时隐藏「左侧 / 右侧」，原位保留「仅在标签栏为 Liquid Glass 时可用」。
+- **浅色安装包图标与选项排序**：`AndroidManifest.xml` 中 `<application>` 的 `android:icon` / `android:roundIcon` 统一为 `@mipmap/ic_launcher_light`；`AppIconOption` 枚举顺序调整为浅色在前、深色在后，设置页呈现「浅色在左、深色在右」。
+- **启动动画首帧修复**：`CampusRepository` 为 `launch_reveal_preset` 增加同步 `SharedPreferences` 缓存并纳入 `CampusViewModel.startupReady` 门控，`MainActivity` 在首帧冻结 `initialRevealPreset`，避免用户自定义启动动画时闪过几帧默认配色画面。
+- **课程表、作业、考试界面整理**：移除三个页面的顶部「AI」按钮及 `AcademicDestination` 回调透传（保留校园资讯页的 AI 摘要），恢复原有控件完整显示空间。
+- **深色液态玻璃底栏去灰**：在不改动 `third_party/glasmio` 子模块的前提下，深色 `glassDiffusion` 调整至 `0.14f`、`container` 压深至 `#0A0A0C @ 56%`、`subtleStroke` 降至 `8%`；通过 `darkenGlassBackdrop(backdrop, 0.62f)` 预压暗采样输入抵消 AGSL 着色器的 `black = 0.125f` 抬黑，并在底栏与 AI 按钮玻璃层上方、图标文字下方叠加 `#060608 @ 42%` 半透黑晶层。
+- **首页右上角 `+` 菜单精简**：移除「设置」入口，仅保留「扫一扫」与「下载内容」。
+- 同步更新 `AppIconTest`、`CampusPaletteTest`、`GlassBarTuningTest`；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过；真机验证 — 未验证。
+
 # 1.3.77 / 171（AI 服务连接兼容性修复、服务商预设、模型拉取与思考过程折叠）
 
 - **AI 服务连接兼容性与诊断**：

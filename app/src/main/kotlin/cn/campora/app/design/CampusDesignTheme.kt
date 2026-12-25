@@ -14,19 +14,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlassColors
@@ -35,6 +43,7 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.defaultGlassColors
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.glass.*
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -96,11 +105,11 @@ internal val LocalCampusDark = staticCompositionLocalOf { false }
 // OLED canvases so the bar never washes out to gray; adaptiveColorScheme stays off.
 internal fun glassBarAppearance(dark: Boolean) = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = if (dark) 0.24f else 0.42f
+    glassDiffusion = if (dark) 0.14f else 0.42f
 )
 
 // Keep Glasmio's native light container (#F8F8FA @ 64%) while deepening the dark container to
-// smoked obsidian (#0B0B0D @ 38%) with a subtler 11% highlight stroke to eliminate graying.
+// smoked obsidian (#0A0A0C @ 56%) with a subtle 8% highlight stroke to reduce graying.
 internal fun glassBarColors(dark: Boolean): GlassColors {
     val base = defaultGlassColors(
         isDark = dark,
@@ -108,8 +117,8 @@ internal fun glassBarColors(dark: Boolean): GlassColors {
     )
     return if (dark) {
         base.copy(
-            container = Color(0xFF141417).copy(alpha = 0.46f),
-            subtleStroke = Color.White.copy(alpha = 0.09f),
+            container = Color(0xFF0A0A0C).copy(alpha = 0.56f),
+            subtleStroke = Color.White.copy(alpha = 0.08f),
             content = CampusPalette.ink(true),
             secondaryContent = CampusPalette.muted(true)
         )
@@ -118,6 +127,20 @@ internal fun glassBarColors(dark: Boolean): GlassColors {
             content = CampusPalette.ink(false),
             secondaryContent = CampusPalette.muted(false)
         )
+    }
+}
+
+/** Pre-darkens the sampled backdrop in dark mode to counteract Glasmio's AGSL shader black lift (0.125f). */
+private fun darkenGlassBackdrop(source: Backdrop, scrimAlpha: Float): Backdrop = object : Backdrop {
+    override val isCoordinatesDependent: Boolean get() = source.isCoordinatesDependent
+    override fun observeSourceChanges(observer: () -> Unit): () -> Unit = source.observeSourceChanges(observer)
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?
+    ) {
+        with(source) { drawBackdrop(density, coordinates, layerBlock) }
+        drawRect(color = Color.Black.copy(alpha = scrimAlpha))
     }
 }
 
@@ -275,13 +298,18 @@ internal class GlassBarScrollReducer(
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
+        val backdrop = LocalGlassBackdrop.current
+        val barBackdrop = remember(backdrop, dark) {
+            if (dark) darkenGlassBackdrop(backdrop, 0.62f) else backdrop
+        }
+        val darkGlassTint = Color(0xFF060608).copy(alpha = 0.42f)
         CompositionLocalProvider(
             LocalCampusHaptics provides false,
             LocalGlassColors provides navigationColors,
             LocalNavigationLensIcon provides lensIcon
         ) {
             BottomNavigationContact(
-                backdrop = LocalGlassBackdrop.current,
+                backdrop = barBackdrop,
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
             ) {
                 val aiBtn: @Composable () -> Unit = {
@@ -289,7 +317,18 @@ internal class GlassBarScrollReducer(
                         onClick = { feedback(); onOpenAi() },
                         size = barStyle.surfaceHeight,
                         nativeNavigationFlex = true,
-                        modifier = Modifier.semantics { contentDescription = "AI 助手" }
+                        modifier = Modifier
+                            .then(
+                                if (dark) {
+                                    Modifier.drawBehind {
+                                        drawCircle(
+                                            color = darkGlassTint,
+                                            radius = (size.minDimension / 2f - 0.5.dp.toPx()).coerceAtLeast(0f)
+                                        )
+                                    }
+                                } else Modifier
+                            )
+                            .semantics { contentDescription = "AI 助手" }
                     ) {
                         AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp))
                     }
@@ -309,6 +348,23 @@ internal class GlassBarScrollReducer(
                         compactSize = 44.dp,
                         style = barStyle,
                         modifier = Modifier.weight(1f)
+                            .then(
+                                if (dark) {
+                                    Modifier.drawBehind {
+                                        val inset = 0.5.dp.toPx()
+                                        val r = (size.height - inset * 2f) / 2f
+                                        drawRoundRect(
+                                            color = darkGlassTint,
+                                            topLeft = Offset(inset, inset),
+                                            size = Size(
+                                                (size.width - inset * 2f).coerceAtLeast(0f),
+                                                (size.height - inset * 2f).coerceAtLeast(0f)
+                                            ),
+                                            cornerRadius = CornerRadius(r, r)
+                                        )
+                                    }
+                                } else Modifier
+                            )
                             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                     )
                 }

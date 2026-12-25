@@ -19,19 +19,19 @@ enum class AppIconOption(
     // Original, full-canvas artwork shared by the settings preview and SuperX.
     @DrawableRes val artworkRes: Int
 ) {
-    DARK(
-        id = "dark",
-        label = "深色",
-        labelRes = R.string.launcher_icon_dark,
-        aliasClassName = "cn.campora.app.LauncherDark",
-        artworkRes = R.drawable.brand_artwork_dark
-    ),
     LIGHT(
         id = "light",
         label = "浅色",
         labelRes = R.string.launcher_icon_light,
         aliasClassName = "cn.campora.app.LauncherLight",
         artworkRes = R.drawable.brand_artwork_light
+    ),
+    DARK(
+        id = "dark",
+        label = "深色",
+        labelRes = R.string.launcher_icon_dark,
+        aliasClassName = "cn.campora.app.LauncherDark",
+        artworkRes = R.drawable.brand_artwork_dark
     );
 
     companion object {

@@ -105,8 +105,7 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 @Composable internal fun Schedule(
     data: JSONObject,
     open: (String) -> Unit,
-    go: (String) -> Unit,
-    onAiAnalyze: (() -> Unit)? = null
+    go: (String) -> Unit
 ) {
     val s = data.optJSONObject("academicSchedule")
     val start = runCatching { LocalDate.parse(s?.text("termStart")) }.getOrNull()
@@ -160,18 +159,6 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (onAiAnalyze != null) {
-                        Box(
-                            Modifier.height(44.dp).clip(RoundedCornerShape(50))
-                                .background(cardFill)
-                                .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, RoundedCornerShape(50)) else Modifier)
-                                .campusClickable(role = Role.Button, onClick = onAiAnalyze)
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("AI", style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 1)
-                        }
-                    }
                     // Apple Calendar-style floating capsule week switcher
                     Row(
                         Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50))
