@@ -1,3 +1,15 @@
+# 1.3.84 / 178（全应用仅保留浅色模式并切换 Glasmio 预设 Clear 效果）
+
+- **移除深色模式与相关切换控件（保留桌面小组件深浅壁纸适配）**：
+  - 删除 `app/src/main/res/theme/values-night/theme_styles.xml`，清理 `theme_colors.xml`、`CampusPalette.kt` 中所有 `dark*` / `theme_dark_*` 色值及 `brandDarkPrimary` / `brandDarkSecondary`（兼容方法统一返回浅色值）。
+  - `CampusTheme.kt`、`MainActivity.kt`、`CourseWidgetConfigActivity.kt` 锁定浅色主题、浅色系统栏图标与 `UiModeManager.MODE_NIGHT_NO`；`CampusRepository.kt` 与 `CampusViewModel.kt` 移除 `theme` 状态与 `setTheme()`。
+  - `PushDrawerPanel.kt` 移除侧栏底部日夜切换圆钮；`GeneralSettings.kt` 与 `NativeSettings.kt` 移除「个性化 → 外观」卡片及关键词。
+  - 清理各页面对 `CampusPalette.dark*` 的直接引用（扫码/地图/按钮等深底反白文字改为 `Color.White`），同步更新 `AGENTS.md`；`app/src/main/kotlin/cn/campora/app/widget/` 原样保留桌面小组件深浅壁纸适配。
+- **移除深色玻璃补丁并切换 Glasmio 预设 Clear 效果**：
+  - 删除 `gradle/glasmio-dark-glass.patch`，更新 `settings.gradle.kts` 移除 `glasmio-glass` 补丁流程（直接使用 `third_party/glasmio` 原生源码）。
+  - `CampusDesignTheme.kt` 将 `glassBarAppearance()` 设为 Glasmio 预设 Clear（`glassDiffusion = 0f`, `adaptiveColorScheme = false`），`glassBarColors()` 固定原生浅色容器与 Campora 浅色文字色阶。
+- 同步更新 `AppIconTest.kt`、`CampusPaletteTest.kt`、`GlassBarTuningTest.kt` 与 `GlassTabIconTest.kt`；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过（Lint/Release 将由 Ubuntu CI 完整校验）；真机验证 — 未验证。
+
 # 1.3.83 / 177（单浅色品牌图标、280ms 原地淡出启动动画、四主页糯米团子视线跟随与 AI 页面精修）
 
 - **移除应用图标切换、全部深色图标与启动动画切换**：

@@ -64,11 +64,7 @@ internal val welcomePhrases = listOf(
 internal enum class WelcomeTypePhase { TYPING, HOLDING, DELETING, GAP }
 
 @Composable private fun WelcomeNotebookGrid(dark: Boolean) {
-    val gridColor = if (dark) {
-        CampusPalette.brandDarkPrimary.copy(alpha = 0.08f)
-    } else {
-        CampusPalette.brandLightPrimary.copy(alpha = 0.055f)
-    }
+    val gridColor = CampusPalette.brandLightPrimary.copy(alpha = 0.055f)
     Box(
         Modifier.fillMaxSize().drawWithCache {
             val stepPx = 24.dp.toPx()
@@ -215,13 +211,9 @@ internal fun WelcomeAnimatedScreen(
         }
     }
 
-    val heroBg = if (dark) Color.Black else CampusPalette.brandLightBg
-    val heroAccent = if (dark) CampusPalette.brandDarkPrimary else CampusPalette.brandLightPrimary
-    val heroSubAccent = if (dark) {
-        CampusPalette.brandDarkSecondary.copy(alpha = 0.80f)
-    } else {
-        CampusPalette.brandLightSecondary
-    }
+    val heroBg = CampusPalette.brandLightBg
+    val heroAccent = CampusPalette.brandLightPrimary
+    val heroSubAccent = CampusPalette.brandLightSecondary
 
     Box(Modifier.fillMaxSize().background(heroBg)) {
         // Consume unhandled touches on hero/grid so taps never bleed through to underlying App buttons.

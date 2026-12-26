@@ -65,7 +65,7 @@ import cn.campora.app.reminder.*
 import cn.campora.app.school.*
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
-@Composable internal fun CampusApp(vm:CampusViewModel,mode:String,design:CampusDesignTheme) {
+@Composable internal fun CampusApp(vm:CampusViewModel,design:CampusDesignTheme) {
     val business by vm.businessContext.collectAsStateWithLifecycle()
     val school=business.school
     val rawReference by vm.reference.collectAsStateWithLifecycle()
@@ -448,7 +448,7 @@ import cn.campora.app.school.*
         LocalCampusHaptics provides hapticsEnabled,
         LocalScrollMemory provides vm.pageScrollMemory,
         LocalCampusToast provides toast
-    ) { CampusTheme(mode,design) {
+    ) { CampusTheme(design) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
@@ -645,7 +645,6 @@ import cn.campora.app.school.*
                     profile = qqState.profile,
                     business = business,
                     dark = drawerDark,
-                    themeMode = mode,
                     hasUnreadNotices = hasUnreadNotices,
                     hasUnreadInbox = hasUnreadInbox,
                     onOpenProfile = {
@@ -663,11 +662,6 @@ import cn.campora.app.school.*
                     onOpenPersonalization = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings/personalization") } },
                     onOpenHelpFeedback = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings/about") } },
                     onOpenSettings = { settleDrawer(false) { returnToDrawerOnExit = true; goLatest("settings") } },
-                    onToggleTheme = { vm.theme(if (drawerDark) "light" else "dark") },
-                    onResetThemeSystem = {
-                        vm.theme("system")
-                        toast.show("已恢复跟随系统主题")
-                    },
                     activeRing = scopedCosmetics.activeRing,
                     nameplateSlot = scopedCosmetics.activeNameplate?.let { plate ->
                         { cn.campora.app.feature.account.NameplateChip(plate, dark = drawerDark) }
@@ -973,7 +967,7 @@ import cn.campora.app.school.*
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
-                    NativeSettings(mode,campus,hapticsEnabled,vm,
+                    NativeSettings(campus,hapticsEnabled,vm,
                         ::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=it.toList()},motion=motion,

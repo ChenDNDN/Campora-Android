@@ -61,7 +61,6 @@ internal fun PushDrawerPanel(
     profile: QqProfile?,
     business: CampusBusinessContext,
     dark: Boolean,
-    themeMode: String,
     hasUnreadNotices: Boolean = false,
     hasUnreadInbox: Boolean = false,
     onOpenProfile: () -> Unit,
@@ -70,8 +69,6 @@ internal fun PushDrawerPanel(
     onOpenPersonalization: () -> Unit,
     onOpenHelpFeedback: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleTheme: () -> Unit,
-    onResetThemeSystem: () -> Unit,
     modifier: Modifier = Modifier,
     activeRing: AvatarRingItem? = null,
     nameplateSlot: (@Composable () -> Unit)? = null
@@ -229,42 +226,12 @@ internal fun PushDrawerPanel(
                 ink = ink,
                 onClick = onOpenHelpFeedback
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                DrawerActionRow(
-                    icon = Icons.Outlined.Settings,
-                    label = "设置",
-                    ink = ink,
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenSettings
-                )
-                val themeDesc = if (dark) "切换到浅色模式（长按跟随系统）" else "切换到深色模式（长按跟随系统）"
-                // rememberCampusPressSource() already fires a single press haptic — do not fire twice.
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .combinedClickable(
-                            interactionSource = rememberCampusPressSource(),
-                            indication = androidx.compose.foundation.LocalIndication.current,
-                            role = Role.Button,
-                            onClick = onToggleTheme,
-                            onLongClick = onResetThemeSystem
-                        )
-                        .semantics { contentDescription = themeDesc },
-                    contentAlignment = Alignment.Center
-                ) {
-                    DrawerThemeIcon(
-                        isDark = dark,
-                        isSystem = themeMode == "system",
-                        color = ink,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            DrawerActionRow(
+                icon = Icons.Outlined.Settings,
+                label = "设置",
+                ink = ink,
+                onClick = onOpenSettings
+            )
         }
     }
 }

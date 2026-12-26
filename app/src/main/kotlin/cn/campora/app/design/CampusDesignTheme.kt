@@ -75,13 +75,11 @@ internal val LocalCampusDark = staticCompositionLocalOf { false }
         val colors = MaterialTheme.colorScheme
         val shapes = MaterialTheme.shapes
         val typography = MaterialTheme.typography
-        val dark = LocalCampusDark.current
-        val glassAccent = CampusPalette.ink(dark)
-        val appearance = remember(dark) { glassBarAppearance(dark) }
-        val glassColors = remember(dark) { glassBarColors(dark) }
+        val appearance = remember { glassBarAppearance() }
+        val glassColors = remember { glassBarColors() }
         GlasmioTheme(
-            isDark = dark,
-            colorScheme = glasmioColorScheme(isDark = dark, accent = glassAccent),
+            isDark = false,
+            colorScheme = glasmioColorScheme(isDark = false, accent = CampusPalette.lightInk),
             colors = glassColors,
             appearance = appearance
         ) {
@@ -100,35 +98,20 @@ internal val LocalCampusDark = staticCompositionLocalOf { false }
     }
 }
 
-// Match iOS 26 .regular optical balance on light mode while using Clear-smoked tuning on dark
-// OLED canvases so the bar never washes out to gray; adaptiveColorScheme stays off.
-internal fun glassBarAppearance(dark: Boolean) = GlassAppearance(
+// Use Glasmio's built-in Clear preset (glassDiffusion = 0f) on light mode; adaptiveColorScheme stays off.
+internal fun glassBarAppearance(dark: Boolean = false) = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = if (dark) 0.24f else 0.42f
+    glassDiffusion = 0f
 )
 
-// Keep Glasmio's native light container (#F8F8FA @ 64%) while deepening the dark container to
-// smoked obsidian (#0A0A0C @ 56%) with a subtle 8% highlight stroke. Dark AGSL black-lift and
-// press-highlight dodge gain are patched directly in gradle/glasmio-dark-glass.patch.
-internal fun glassBarColors(dark: Boolean): GlassColors {
-    val base = defaultGlassColors(
-        isDark = dark,
-        accent = CampusPalette.ink(dark)
-    )
-    return if (dark) {
-        base.copy(
-            container = Color(0xFF0A0A0C).copy(alpha = 0.56f),
-            subtleStroke = Color.White.copy(alpha = 0.08f),
-            content = CampusPalette.ink(true),
-            secondaryContent = CampusPalette.muted(true)
-        )
-    } else {
-        base.copy(
-            content = CampusPalette.ink(false),
-            secondaryContent = CampusPalette.muted(false)
-        )
-    }
-}
+// Native Glasmio light glass container paired with Campora's crisp light ink/muted roles.
+internal fun glassBarColors(dark: Boolean = false): GlassColors = defaultGlassColors(
+    isDark = false,
+    accent = CampusPalette.lightInk
+).copy(
+    content = CampusPalette.lightInk,
+    secondaryContent = CampusPalette.lightMuted
+)
 
 /**
  * Pure scroll-delta accumulator driving iOS 26-style bottom bar minimization.
@@ -333,8 +316,7 @@ internal class GlassBarScrollReducer(
             }
         }
     }
-    val dark = LocalCampusDark.current
-    val navigationColors = remember(dark) { glassBarColors(dark) }
+    val navigationColors = remember { glassBarColors() }
     // Render every route in the lens source with true transparent cutout for inner lines.
     val lensIcon: @Composable (GlasmioTabItem<*>, Modifier) -> Unit = { item, slot ->
         BottomGlyph(

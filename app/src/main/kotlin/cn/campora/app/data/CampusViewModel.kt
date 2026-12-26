@@ -53,7 +53,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     internal val businessContext get() = schools.businessContext
     private val selectedSchool get() = schools.selectedSchool
-    val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     internal val designTheme:StateFlow<CampusDesignTheme?> = repo.designTheme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     internal fun setDesignTheme(value:CampusDesignTheme,onSaved:()->Unit,onFailure:()->Unit) {
         val origin = messagePage
@@ -77,13 +76,12 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         if(repo.isOnboardingSeenSync()) true else null
     )
     internal val startupReady: StateFlow<Boolean> = combine(
-        theme,
         designTheme,
         businessContext.map { it.ready }.distinctUntilChanged(),
         qqAccount.state.map { it.ready }.distinctUntilChanged(),
         accountOnboardingSeen
-    ) { savedTheme, savedDesign, bizReady, qqReady, seen ->
-        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null
+    ) { savedDesign, bizReady, qqReady, seen ->
+        savedDesign != null && bizReady && qqReady && seen != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun markAccountOnboardingSeen() {
         repo.markAccountOnboardingSeenSync()
@@ -110,7 +108,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     private fun run(action:suspend () -> Unit) { val origin = messagePage; viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = origin to "操作失败：${e.message ?: "数据无效"}" } } }
-    fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run {
         val school=selectedSchool.value
         require(CampusSchools.availableCampuses(school.id)

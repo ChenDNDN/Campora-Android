@@ -119,7 +119,7 @@ internal fun AvatarRingOverlay(
             //   on both #F2F2F7 grouped canvas and pure #FFFFFF cards.
             if (dark) {
                 drawCircle(
-                    color = CampusPalette.darkInk.copy(alpha = 0.78f),
+                    color = CampusPalette.lightInk.copy(alpha = 0.78f),
                     radius = radius,
                     style = Stroke(width = strokePx)
                 )

@@ -73,7 +73,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
-    mode:String,campus:String,hapticsEnabled:Boolean,vm:CampusViewModel,
+    campus:String,hapticsEnabled:Boolean,vm:CampusViewModel,
     open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
     motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
     onOpenAuthFlow:()->Unit={},onAccountLoggedOut:()->Unit={}
@@ -346,7 +346,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("AI 服务",SettingsGlyphs.ai,keywords="AI 助手 模型 API Key OpenAI 授权 上下文 简报 资讯"){openSection("AI 服务")},
             SettingEntry("系统通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车 系统"){openSection("系统通知")},
-            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置"){openSection("个性化")},
+            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置"){openSection("个性化")},
             SettingEntry("桌面组件",SettingsGlyphs.classroom,keywords="桌面 小组件 Widget 课程动态 倒计时 透明度 预览"){openSection("桌面组件")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -621,7 +621,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "个性化" -> item(key = "personalization-group") {
                     val aiButtonSide by vm.aiButtonSide.collectAsStateWithLifecycle()
-                    AppearanceSettings(mode, design, aiButtonSide, vm, panel, outline, ink, muted)
+                    AppearanceSettings(design, aiButtonSide, vm, panel, outline, ink, muted)
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
                     if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
@@ -836,7 +836,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             val indexTop=settingsTopSpace
             val indexBottom=safeBottom+if(schoolPicker) 96.dp else 24.dp
             val currentLetter=pressedLetter
-            val bubbleFill=if(dark) CampusPalette.darkPopup else CampusPalette.lightCard
+            val bubbleFill = CampusPalette.lightCard
             val bubbleStroke=CampusPalette.outlineStrong(dark)
             val railActiveBg=CampusPalette.accent(dark)
             val railActiveInk=CampusPalette.onAccent(dark)

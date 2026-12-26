@@ -243,7 +243,7 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
     val bg = when (style) {
         CampusButtonStyle.PRIMARY -> CampusPalette.accent(dark)
         CampusButtonStyle.SECONDARY -> CampusPalette.control(dark)
-        CampusButtonStyle.GHOST_OUTLINED -> if (dark) CampusPalette.darkBackground else Color.White
+        CampusButtonStyle.GHOST_OUTLINED -> Color.White
     }
     val fg = when (style) {
         CampusButtonStyle.PRIMARY -> CampusPalette.onAccent(dark)

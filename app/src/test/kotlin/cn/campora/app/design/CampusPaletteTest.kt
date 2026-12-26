@@ -11,78 +11,52 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
 class CampusPaletteTest {
-    @Test fun lightAndDarkPalettesRemainNeutral() {
-        assertEquals(Color(0xFFF2F2F7),CampusPalette.lightBackground)
-        assertEquals(Color.White,CampusPalette.lightCard)
-        assertEquals(Color.White,CampusPalette.lightPanel)
-        assertEquals(Color(0xFFE5E5EA),CampusPalette.lightControl)
-        assertEquals(Color(0xFFE5E5EC),CampusPalette.lightSelected)
-        assertEquals(Color(0xFF1C1C1E),CampusPalette.lightAccent)
-        assertEquals(Color(0xFF09090B),CampusPalette.darkBackground)
-        assertEquals(Color(0xFF161618),CampusPalette.darkCard)
-        assertEquals(Color(0xFF1F1F23),CampusPalette.darkPopup)
-        assertEquals(Color(0xFF242429),CampusPalette.darkControl)
-        assertEquals(Color(0xFF1C1C20),CampusPalette.darkSelected)
-        assertEquals(Color(0xFFF2F2F5),CampusPalette.darkAccent)
-        assertEquals(Color.Transparent,CampusPalette.cardBorder(false))
-        assertEquals(Color.White.copy(alpha=.06f),CampusPalette.cardBorder(true))
+    @Test fun lightPaletteRemainsNeutralAndBorderless() {
+        assertEquals(Color(0xFFF2F2F7), CampusPalette.lightBackground)
+        assertEquals(Color.White, CampusPalette.lightCard)
+        assertEquals(Color.White, CampusPalette.lightPanel)
+        assertEquals(Color(0xFFE5E5EA), CampusPalette.lightControl)
+        assertEquals(Color(0xFFE5E5EC), CampusPalette.lightSelected)
+        assertEquals(Color(0xFF1C1C1E), CampusPalette.lightAccent)
+        assertEquals(Color.Transparent, CampusPalette.cardBorder(false))
         assertNull(CampusPalette.cardBorderBrush(false))
-        assertNotNull(CampusPalette.cardBorderBrush(true))
-        assertEquals(CampusPalette.darkSelected,CampusPalette.selected(CampusPalette.darkBackground))
-        assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
+        assertEquals(CampusPalette.lightSelected, CampusPalette.selected(CampusPalette.lightBackground))
+        // Compatibility helpers always resolve to light mode tokens
+        assertEquals(CampusPalette.lightBackground, CampusPalette.background(true))
+        assertEquals(CampusPalette.lightCard, CampusPalette.card(true))
+        assertEquals(CampusPalette.lightInk, CampusPalette.ink(true))
     }
 
-    @Test fun glassLensLabelsAndIconsUseUnifiedPaletteInk() {
+    @Test fun glassLensLabelsAndIconsUseUnifiedLightPaletteInk() {
         val light = glassBarColors(false)
-        val dark = glassBarColors(true)
-        assertEquals(CampusPalette.ink(false), light.accent)
-        assertEquals(CampusPalette.ink(true), dark.accent)
-        assertEquals(CampusPalette.ink(false), light.content)
-        assertEquals(CampusPalette.ink(true), dark.content)
-        assertEquals(CampusPalette.muted(false), light.secondaryContent)
-        assertEquals(CampusPalette.muted(true), dark.secondaryContent)
+        assertEquals(CampusPalette.lightInk, light.accent)
+        assertEquals(CampusPalette.lightInk, light.content)
+        assertEquals(CampusPalette.lightMuted, light.secondaryContent)
         assertFalse(light.isDark)
-        assertTrue(dark.isDark)
         assertEquals(Color(0xFF1C1C1E), CampusPalette.accent(false))
-        assertEquals(Color(0xFFF2F2F5), CampusPalette.accent(true))
-        assertEquals(Color(0xFF8E8E96),CampusPalette.tabInk(true,false,true,CampusPalette.darkInk))
-        assertEquals(Color(0xFF86868B),CampusPalette.tabInk(false,false,true,CampusPalette.lightInk))
-        assertEquals(CampusPalette.darkInk,CampusPalette.tabInk(true,true,true,CampusPalette.darkInk))
-        assertEquals(CampusPalette.darkInk,CampusPalette.tabInk(true,true,false,CampusPalette.darkInk))
-        assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
+        assertEquals(Color(0xFF86868B), CampusPalette.tabInk(false, false, true, CampusPalette.lightInk))
+        assertEquals(CampusPalette.lightInk, CampusPalette.tabInk(false, true, true, CampusPalette.lightInk))
+        assertEquals(CampusPalette.lightInk, CampusPalette.tabInk(false, true, false, CampusPalette.lightInk))
     }
 
-    @Test fun glassBarUsesTunedDiffusionAndUnifiedPalette() {
-        val light = glassBarAppearance(dark = false)
-        val dark = glassBarAppearance(dark = true)
-        assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.24f, dark.resolvedGlassDiffusion, 1e-4f)
-        assertTrue(light.usesBackdrop && dark.usesBackdrop)
-        assertTrue(light.liquidGlassEnabled && dark.liquidGlassEnabled)
-        assertFalse(light.adaptiveColorScheme || dark.adaptiveColorScheme)
-        val lightColors = glassBarColors(dark = false)
-        val darkColors = glassBarColors(dark = true)
-        assertEquals(CampusPalette.lightInk, lightColors.accent)
-        assertEquals(CampusPalette.lightInk, lightColors.content)
-        assertEquals(CampusPalette.lightMuted, lightColors.secondaryContent)
-        assertEquals(CampusPalette.darkInk, darkColors.accent)
-        assertEquals(CampusPalette.darkInk, darkColors.content)
-        assertEquals(CampusPalette.darkMuted, darkColors.secondaryContent)
-        assertEquals(Color(0xFF0A0A0C).copy(alpha = 0.56f), darkColors.container)
-        assertEquals(Color.White.copy(alpha = 0.08f), darkColors.subtleStroke)
-        assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), lightColors.container)
+    @Test fun glassBarUsesNativeClearPresetAndLightPalette() {
+        val appearance = glassBarAppearance()
+        assertEquals(0f, appearance.resolvedGlassDiffusion, 1e-4f)
+        assertTrue(appearance.usesBackdrop)
+        assertTrue(appearance.liquidGlassEnabled)
+        assertFalse(appearance.adaptiveColorScheme)
+        val colors = glassBarColors()
+        assertEquals(CampusPalette.lightInk, colors.accent)
+        assertEquals(CampusPalette.lightInk, colors.content)
+        assertEquals(CampusPalette.lightMuted, colors.secondaryContent)
+        assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), colors.container)
     }
 
-    @Test fun neutralSurfaceHierarchyRemainsOrderedAndAccessible() {
-        assertTrue(CampusPalette.darkBackground.luminance()<CampusPalette.darkCard.luminance())
-        assertTrue(CampusPalette.darkCard.luminance()<CampusPalette.darkSelected.luminance())
-        assertTrue(CampusPalette.darkSelected.luminance()<CampusPalette.darkPopup.luminance())
-        assertTrue(CampusPalette.darkPopup.luminance()<CampusPalette.darkControl.luminance())
-        assertTrue(CampusPalette.lightCard.luminance()>CampusPalette.lightBackground.luminance())
-        assertTrue(CampusPalette.lightBackground.luminance()>CampusPalette.lightSelected.luminance())
-        assertTrue(CampusPalette.lightSelected.luminance()>=CampusPalette.lightControl.luminance())
-        assertTrue((CampusPalette.darkMuted.luminance()+.05f)/(CampusPalette.darkCard.luminance()+.05f)>=4.5f)
-        assertTrue((CampusPalette.lightCard.luminance()+.05f)/(CampusPalette.lightMuted.luminance()+.05f)>=4.5f)
+    @Test fun neutralLightSurfaceHierarchyRemainsOrderedAndAccessible() {
+        assertTrue(CampusPalette.lightCard.luminance() > CampusPalette.lightBackground.luminance())
+        assertTrue(CampusPalette.lightBackground.luminance() > CampusPalette.lightSelected.luminance())
+        assertTrue(CampusPalette.lightSelected.luminance() >= CampusPalette.lightControl.luminance())
+        assertTrue((CampusPalette.lightCard.luminance() + .05f) / (CampusPalette.lightMuted.luminance() + .05f) >= 4.5f)
     }
 
     @Test fun settingsCapsuleUsesSmallAndLargeGeometry() {
@@ -93,7 +67,7 @@ class CampusPaletteTest {
         assertEquals(SettingsCapsule.largeHeight, SettingsCapsule.rowHeight(true))
     }
 
-    @Test fun themeColorsXmlMatchesCampusPaletteTokens() {
+    @Test fun themeColorsXmlContainsOnlyLightPaletteTokens() {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(File("src/main/res/theme/values/theme_colors.xml")).documentElement
         val nodes = doc.getElementsByTagName("color")
@@ -103,6 +77,7 @@ class CampusPaletteTest {
                 put(el.getAttribute("name"), el.textContent.trim().uppercase())
             }
         }
+        assertFalse(xmlColors.keys.any { it.startsWith("theme_dark_") })
         fun hex(color: Color) = String.format("#%08X", color.toArgb())
         val expected = mapOf(
             "theme_light_background" to hex(CampusPalette.lightBackground),
@@ -119,22 +94,7 @@ class CampusPaletteTest {
             "theme_light_on_accent" to hex(CampusPalette.lightOnAccent),
             "theme_light_accent_container" to hex(CampusPalette.lightAccentContainer),
             "theme_light_on_accent_container" to hex(CampusPalette.lightOnAccentContainer),
-            "theme_light_glass_nav_accent" to hex(CampusPalette.glassNavigationAccent(false)),
-            "theme_dark_background" to hex(CampusPalette.darkBackground),
-            "theme_dark_card" to hex(CampusPalette.darkCard),
-            "theme_dark_popup" to hex(CampusPalette.darkPopup),
-            "theme_dark_control" to hex(CampusPalette.darkControl),
-            "theme_dark_selected" to hex(CampusPalette.darkSelected),
-            "theme_dark_ink" to hex(CampusPalette.darkInk),
-            "theme_dark_muted" to hex(CampusPalette.darkMuted),
-            "theme_dark_inactive_glyph" to hex(CampusPalette.darkInactiveGlyph),
-            "theme_dark_outline" to hex(CampusPalette.darkOutline),
-            "theme_dark_outline_strong" to hex(CampusPalette.darkOutlineStrong),
-            "theme_dark_accent" to hex(CampusPalette.darkAccent),
-            "theme_dark_on_accent" to hex(CampusPalette.darkOnAccent),
-            "theme_dark_accent_container" to hex(CampusPalette.darkAccentContainer),
-            "theme_dark_on_accent_container" to hex(CampusPalette.darkOnAccentContainer),
-            "theme_dark_glass_nav_accent" to hex(CampusPalette.glassNavigationAccent(true))
+            "theme_light_glass_nav_accent" to hex(CampusPalette.glassNavigationAccent(false))
         )
         assertEquals(expected, xmlColors)
     }

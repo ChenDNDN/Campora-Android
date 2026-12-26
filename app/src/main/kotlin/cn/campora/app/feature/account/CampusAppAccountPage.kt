@@ -397,7 +397,7 @@ import cn.campora.app.school.*
                     password = false,
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-                    fill = if (dark) CampusPalette.darkControl else Color.White,
+                    fill = Color.White,
                     outline = outline,
                     ink = ink,
                     muted = muted,
@@ -429,7 +429,7 @@ import cn.campora.app.school.*
                             "确认注销",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (dark) CampusPalette.darkInk else Color.White
+                            color = Color.White
                         )
                     }
                 }

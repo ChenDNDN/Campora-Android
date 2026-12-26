@@ -57,7 +57,7 @@ internal val destinations = listOf(
     val selected=route
     val bg=MaterialTheme.colorScheme.background
     val selectedColor=CampusPalette.selected(bg)
-    val dark=bg==CampusPalette.darkBackground
+    val dark = false
     Column(Modifier.fillMaxWidth()) {
         // Only the transition above the bar is translucent. The bar and system
         // navigation area keep the original solid background.

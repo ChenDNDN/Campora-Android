@@ -39,14 +39,13 @@ class CourseWidgetConfigActivity : ComponentActivity() {
         val initialConfig = CourseWidgetStore.readConfig(this, appWidgetId)
         val snapshot = CourseWidgetStore.readSnapshot(this)
         setContent {
-            val dark = isSystemInDarkTheme()
-            CampusTheme(mode = "system", design = CampusDesignTheme.CLASSIC) {
+            CampusTheme(design = CampusDesignTheme.CLASSIC) {
                 var draft by remember { mutableStateOf(initialConfig) }
-                val bg = CampusPalette.background(dark)
-                val panel = CampusPalette.panel(dark)
-                val outline = CampusPalette.divider(dark)
-                val ink = CampusPalette.ink(dark)
-                val muted = CampusPalette.muted(dark)
+                val bg = CampusPalette.lightBackground
+                val panel = CampusPalette.lightPanel
+                val outline = CampusPalette.divider(false)
+                val ink = CampusPalette.lightInk
+                val muted = CampusPalette.lightMuted
                 Box(Modifier.fillMaxSize().background(bg)) {
                     Column(
                         Modifier.fillMaxSize()
@@ -77,7 +76,7 @@ class CourseWidgetConfigActivity : ComponentActivity() {
                         )
                     }
                     Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
-                        CampusHeaderBackDisc(dark = dark, ink = ink, onClick = { finish() })
+                        CampusHeaderBackDisc(dark = false, ink = ink, onClick = { finish() })
                         Box(
                             Modifier.fillMaxWidth().statusBarsPadding().height(68.dp),
                             contentAlignment = Alignment.Center

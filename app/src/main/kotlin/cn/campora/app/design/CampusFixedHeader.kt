@@ -161,7 +161,7 @@ internal object CampusHeaderGeometry {
 /** Standalone top-left back disc matching CampusFixedHeader's exact 48dp geometry and 26dp vector Back glyph. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusHeaderBackDisc(dark:Boolean,ink:Color,onClick:()->Unit) {
-    val fill=if(dark) CampusPalette.darkCard else CampusPalette.lightCard
+    val fill=CampusPalette.lightCard
     val border=CampusPalette.cardBorder(dark)
     Box(
         Modifier.fillMaxWidth()
@@ -202,20 +202,20 @@ internal object CampusHeaderGeometry {
     val dark=LocalCampusDark.current
     fun fillFor(s:CampusHeaderScene)=when {
         s==CampusHeaderScene.Scanner && cameraVisible -> Color(0xFF303030)
-        dark -> CampusPalette.darkCard
+        dark -> CampusPalette.lightCard
         else -> CampusPalette.lightCard
     }
     fun borderFor(s:CampusHeaderScene)=when {
         s==CampusHeaderScene.Scanner && cameraVisible -> Color.Transparent
         else -> CampusPalette.cardBorder(dark)
     }
-    fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) CampusPalette.darkInk else scheme.onSurface
+    fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface
     val source=motion.from.header
     val destination=motion.to.header
     val authFrac=authOverlayProgress().coerceIn(0f,1f)
     val fill=androidx.compose.ui.graphics.lerp(
         androidx.compose.ui.graphics.lerp(fillFor(source),fillFor(destination),motion.fraction),
-        if(dark) CampusPalette.darkCard else CampusPalette.lightCard,
+        CampusPalette.lightCard,
         authFrac
     )
     val discBorder=androidx.compose.ui.graphics.lerp(

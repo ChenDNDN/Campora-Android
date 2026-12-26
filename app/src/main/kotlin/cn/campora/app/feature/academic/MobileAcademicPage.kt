@@ -57,8 +57,8 @@ import cn.campora.app.school.*
     var confirmAction by remember(account) { mutableStateOf("") }
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val dark=bg==CampusPalette.darkBackground
-    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val dark = false
+    val fill = Color.White
     val buttonInk=if(dark) Color.Black else Color.White
     var wasBusy by remember { mutableStateOf(false) }
     var connectFailed by remember { mutableStateOf(false) }

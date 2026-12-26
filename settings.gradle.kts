@@ -8,8 +8,8 @@ val glasmioSource = file("third_party/glasmio")
 check(glasmioSource.resolve("settings.gradle.kts").isFile) {
     "Initialize Glasmio: git submodule update --init --recursive"
 }
-// Stage glasmio-ui and glasmio-glass outside the pinned submodule so reviewed
-// local patches apply reproducibly without dirtying third_party/glasmio.
+// Stage glasmio-ui outside the pinned submodule so the tab-icon patch applies
+// reproducibly without dirtying third_party/glasmio.
 val staged = file(".gradle/campora-glasmio")
 fun stageText(path: String, value: String) {
     val output = staged.resolve(path)
@@ -22,13 +22,11 @@ fun copyInput(path: String) = stageText(path, glasmioSource.resolve(path).readTe
 listOf(
     "build.gradle.kts", "gradle.properties", "LICENSE", "THIRD_PARTY_NOTICES.md",
     "licenses/Apache-2.0.txt", "scripts/package_sfcompose.py", "scripts/generate_sf_symbol_catalog.py",
-    "glasmio-ui/build.gradle.kts", "glasmio-glass/build.gradle.kts",
-    "glasmio-glass/consumer-rules.pro"
+    "glasmio-ui/build.gradle.kts"
 ).forEach { copyInput(it) }
 
-val patchedModules = setOf("glasmio-ui", "glasmio-glass")
 stageText("settings.gradle.kts", glasmioSource.resolve("settings.gradle.kts").readText() + """
-    |rootProject.children.filterNot { it.name in setOf("glasmio-ui", "glasmio-glass") }.forEach {
+    |rootProject.children.filterNot { it.name == "glasmio-ui" }.forEach {
     |    it.projectDir = file("../../third_party/glasmio").resolve(it.name)
     |}
     |""".trimMargin().let { "\n" + it + "\n" })
@@ -54,7 +52,7 @@ fun syncModuleSources(moduleRoot: String, skipPaths: Set<String>): Map<String, F
     return files
 }
 
-// --- Patch 1: glasmio-ui custom tab icons ---
+// --- Patch: glasmio-ui custom tab icons ---
 val uiRoot = "glasmio-ui/src/main"
 val bar = "$uiRoot/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt"
 val uiFiles = syncModuleSources(uiRoot, setOf(bar))
@@ -74,32 +72,6 @@ if (!staged.resolve(bar).isFile || !stamp.isFile || stamp.readText() != inputs) 
     }.result.get().assertNormalExitValue()
     check(staged.resolve(bar).readText().contains("val LocalNavigationLensIcon"))
     stageText("tab-icons.inputs", inputs)
-}
-
-// --- Patch 2: glasmio-glass dark smoked obsidian & restrained press highlight ---
-val glassRoot = "glasmio-glass/src/main"
-val navMaterial = "$glassRoot/java/io/github/neoruaa/glasmio/glass/NavigationMaterialRenderer.kt"
-val pressHighlight = "$glassRoot/java/io/github/neoruaa/glasmio/glass/PressHighlightRenderer.kt"
-val glassFiles = syncModuleSources(glassRoot, setOf(navMaterial, pressHighlight))
-val darkPatchText = file("gradle/glasmio-dark-glass.patch").readText().replace("\r\n", "\n")
-val origNavMaterial = glassFiles.getValue(navMaterial).readText().replace("\r\n", "\n")
-val origPressHighlight = glassFiles.getValue(pressHighlight).readText().replace("\r\n", "\n")
-val darkStamp = staged.resolve("dark-glass.inputs")
-val darkInputs = origNavMaterial + origPressHighlight + darkPatchText
-if (!staged.resolve(navMaterial).isFile || !staged.resolve(pressHighlight).isFile ||
-    !darkStamp.isFile || darkStamp.readText() != darkInputs) {
-    darkStamp.delete()
-    stageText(navMaterial, origNavMaterial)
-    stageText(pressHighlight, origPressHighlight)
-    stageText("dark-glass.patch", darkPatchText)
-    providers.exec {
-        workingDir(settingsDir)
-        commandLine("git", "apply", "--no-index", "--directory=.gradle/campora-glasmio",
-            ".gradle/campora-glasmio/dark-glass.patch")
-    }.result.get().assertNormalExitValue()
-    check(staged.resolve(navMaterial).readText().contains("if (isDark) .025f"))
-    check(staged.resolve(pressHighlight).readText().contains("if (isDark) .38f"))
-    stageText("dark-glass.inputs", darkInputs)
 }
 
 includeBuild(staged) {
