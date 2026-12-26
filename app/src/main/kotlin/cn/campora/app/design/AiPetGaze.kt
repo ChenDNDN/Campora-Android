@@ -18,7 +18,7 @@ internal object AiPetGazeMath {
     const val MAX_EYE_DX: Float = 2.0f
     const val MAX_EYE_DY: Float = 1.9f
     const val REACH_PX: Float = 240f
-    const val IDLE_RETURN_MS: Long = 1800L
+    const val IDLE_RETURN_MS: Long = 1200L
 
     fun computeEyeOffset(
         targetRootX: Float,
@@ -42,23 +42,34 @@ internal object AiPetGazeMath {
 }
 
 /**
- * Shared state holder for non-consuming tap observations on the Home screen.
+ * Shared state holder for non-consuming touch & drag observations across all 4 main tabs.
  */
 @Stable
 internal class AiPetGazeState {
     var targetRootOffset: Offset? by mutableStateOf(null)
         private set
 
-    var tapSeq: Long by mutableLongStateOf(0L)
+    var isPointerActive: Boolean by mutableStateOf(false)
         private set
 
-    fun onScreenTap(rootOffset: Offset) {
+    var interactionSeq: Long by mutableLongStateOf(0L)
+        private set
+
+    fun onPointerPosition(rootOffset: Offset) {
         targetRootOffset = rootOffset
-        tapSeq += 1L
+        isPointerActive = true
+        interactionSeq += 1L
+    }
+
+    fun onPointerReleased() {
+        if (!isPointerActive) return
+        isPointerActive = false
+        interactionSeq += 1L
     }
 
     fun reset() {
         targetRootOffset = null
+        isPointerActive = false
     }
 }
 

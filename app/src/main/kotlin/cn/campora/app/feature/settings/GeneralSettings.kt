@@ -48,14 +48,11 @@ internal fun GeneralSettings(
 
 @Composable
 internal fun AppearanceSettings(
-    mode: String, design: CampusDesignTheme, aiButtonSide: String, appIcon: AppIconOption, vm: CampusViewModel,
-    panel: Color, outline: Color, ink: Color, muted: Color, openSection: (String) -> Unit,
-    applyingLaunchReveal: Boolean = false,
-    onRequestLaunchReveal: (LaunchRevealPreset) -> Unit = {}
+    mode: String, design: CampusDesignTheme, aiButtonSide: String, vm: CampusViewModel,
+    panel: Color, outline: Color, ink: Color, muted: Color
 ) {
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
-    val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.LIGHT
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Capsule 1: Appearance theme
         AccountCard(panel, outline) {
@@ -104,38 +101,6 @@ internal fun AppearanceSettings(
                         color = disabledInk
                     )
                 }
-            }
-        }
-        // Capsule 4: App icon
-        AccountCard(panel, outline) {
-            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("应用图标") }
-                .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("应用图标", Modifier.weight(1f), fontSize = 16.sp, color = ink)
-                Text(androidx.compose.ui.res.stringResource(appIcon.labelRes), fontSize = 14.sp, color = muted)
-                Spacer(Modifier.width(7.dp))
-                Icon(Icons.Default.KeyboardArrowRight, "进入", tint = muted, modifier = Modifier.size(20.dp))
-            }
-        }
-        // Capsule 5: Launch splash animation (user-selected Light / Dark, defaults to Light)
-        AccountCard(panel, outline) {
-            Row(
-                Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight)
-                    .padding(horizontal = SettingsCapsule.horizontal),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("启动动画", Modifier.weight(1f), fontSize = 16.sp, color = ink)
-                CampusSegmentedControl(
-                    options = LaunchRevealPreset.entries.map { it to it.label },
-                    selectedOption = launchRevealPreset,
-                    modifier = Modifier.width(116.dp),
-                    height = 34.dp,
-                    onSelect = { nextPreset ->
-                        if (!applyingLaunchReveal && nextPreset != launchRevealPreset) {
-                            onRequestLaunchReveal(nextPreset)
-                        }
-                    }
-                )
             }
         }
     }

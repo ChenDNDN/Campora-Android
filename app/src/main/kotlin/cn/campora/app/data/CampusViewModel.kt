@@ -65,31 +65,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
-    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.Eagerly,AppIconOption.LIGHT)
     val aiButtonSide = repo.aiButtonSide.stateIn(viewModelScope,SharingStarted.Eagerly,"right")
     fun setAiButtonSide(side:String) = run { repo.setAiButtonSide(side) }
-    internal val launchRevealPreset: StateFlow<LaunchRevealPreset?> = repo.launchRevealPreset.stateIn(
-        viewModelScope, SharingStarted.Eagerly, repo.launchRevealPresetSync()
-    )
-    internal fun setLaunchRevealPreset(
-        preset: LaunchRevealPreset,
-        onSaved: () -> Unit = {},
-        onFailure: () -> Unit = {}
-    ) {
-        val origin = messagePage
-        viewModelScope.launch {
-            try {
-                repo.setLaunchRevealPreset(preset)
-                AppIconSwitcher.stage(appIcon.value, preset)
-                onSaved()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _message.value = origin to "切换启动动画失败：${e.message ?: "无法保存设置"}"
-                onFailure()
-            }
-        }
-    }
     val homeShortcuts = repo.homeShortcuts.stateIn(viewModelScope,SharingStarted.Eagerly,repo.defaultHomeShortcuts)
     fun setHomeShortcuts(routes:List<String>) = run { repo.setHomeShortcuts(selectedSchool.value.id, routes) }
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
@@ -99,21 +76,14 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         SharingStarted.Eagerly,
         if(repo.isOnboardingSeenSync()) true else null
     )
-    internal val startupReady: StateFlow<Boolean> = combine<Any?, Boolean>(
+    internal val startupReady: StateFlow<Boolean> = combine(
         theme,
         designTheme,
         businessContext.map { it.ready }.distinctUntilChanged(),
         qqAccount.state.map { it.ready }.distinctUntilChanged(),
-        accountOnboardingSeen,
-        launchRevealPreset
-    ) { values ->
-        val savedTheme = values[0]
-        val savedDesign = values[1]
-        val bizReady = values[2] as Boolean
-        val qqReady = values[3] as Boolean
-        val seen = values[4]
-        val revealPreset = values[5]
-        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null && revealPreset != null
+        accountOnboardingSeen
+    ) { savedTheme, savedDesign, bizReady, qqReady, seen ->
+        savedTheme != null && savedDesign != null && bizReady && qqReady && seen != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun markAccountOnboardingSeen() {
         repo.markAccountOnboardingSeenSync()
@@ -146,21 +116,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         require(CampusSchools.availableCampuses(school.id)
             .any { it.first==value }) { "请先选择学校及对应校区" }
         repo.setCampus(school.id, value)
-    }
-    fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
-        val origin = messagePage
-        viewModelScope.launch {
-            try {
-                // Persist before staging the alias or closing the task.
-                repo.setAppIcon(value)
-                AppIconSwitcher.stage(value, launchRevealPreset.value ?: LaunchRevealPreset.LIGHT)
-                onSaved()
-            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:Exception) {
-                _message.value = origin to "更换应用图标失败：${e.message ?: "无法保存设置"}"
-                onFailure()
-            }
-        }
     }
     fun showMessage(text: String) { _message.value = messagePage to text }
     fun clearMessage() { _message.value = null }
