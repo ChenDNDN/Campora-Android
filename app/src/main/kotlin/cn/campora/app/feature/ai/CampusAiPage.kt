@@ -2,11 +2,16 @@ package cn.campora.app.feature.ai
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -34,9 +39,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -154,15 +162,20 @@ internal fun CampusAiPage(
                             .verticalScroll(rememberScrollState())
                             .padding(top = if (isExpanded) 0.dp else 10.dp, bottom = 12.dp)
                     ) {
+                        val badgeBorderBrush = CampusPalette.cardBorderBrush(dark)
+                        val badgeShape = CircleShape
                         Box(
                             Modifier
-                                .size(if (isExpanded) 52.dp else 44.dp)
-                                .clip(CircleShape)
+                                .size(if (isExpanded) 56.dp else 48.dp)
+                                .clip(badgeShape)
                                 .background(card)
-                                .border(0.6.dp, CampusPalette.cardBorder(dark), CircleShape),
+                                .then(
+                                    if (badgeBorderBrush != null) Modifier.border(0.75.dp, badgeBorderBrush, badgeShape)
+                                    else Modifier.border(0.6.dp, CampusPalette.cardBorder(dark), badgeShape)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            AiSparkleIcon(color = ink, modifier = Modifier.size(if (isExpanded) 24.dp else 21.dp), gazeEnabled = true)
+                            AiSparkleIcon(color = ink, modifier = Modifier.size(if (isExpanded) 28.dp else 25.dp), gazeEnabled = true)
                         }
                         Text(
                             text = if (ready) "今天需要什么帮助？" else "先配置 AI 服务",
@@ -204,18 +217,23 @@ internal fun CampusAiPage(
                                 actions.chunked(2).forEach { row ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         row.forEach { action ->
+                                            val tileShape = RoundedCornerShape(18.dp)
+                                            val tileBorderBrush = CampusPalette.cardBorderBrush(dark)
                                             Column(
                                                 Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .clip(tileShape)
                                                     .background(card)
-                                                    .border(0.6.dp, CampusPalette.cardBorder(dark), RoundedCornerShape(16.dp))
+                                                    .then(
+                                                        if (tileBorderBrush != null) Modifier.border(0.75.dp, tileBorderBrush, tileShape)
+                                                        else Modifier.border(0.6.dp, CampusPalette.cardBorder(dark), tileShape)
+                                                    )
                                                     .campusClickable { assistant.triggerQuickAction(action, academicData) }
-                                                    .padding(horizontal = 12.dp, vertical = if (isExpanded) 13.dp else 10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    .padding(horizontal = 14.dp, vertical = if (isExpanded) 14.dp else 11.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                Text(action.label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
-                                                Text(action.subtitle, fontSize = 11.5.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(action.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+                                                Text(action.subtitle, fontSize = 11.5.sp, lineHeight = 15.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }
@@ -263,7 +281,7 @@ internal fun CampusAiPage(
                                     Modifier
                                         .widthIn(max = 300.dp)
                                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
-                                        .background(if (dark) CampusPalette.control(true) else Color(0xFFEBEBF0))
+                                        .background(if (dark) Color(0xFF222228) else Color(0xFFECECF1))
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
                                     Text(msg.content, fontSize = 15.sp, lineHeight = 22.sp, color = ink)
@@ -296,13 +314,24 @@ internal fun CampusAiPage(
                                 }
                                 if (msg.reasoning.isNotBlank()) {
                                     var expanded by remember(msg.id) { mutableStateOf(msg.isStreaming && msg.content.isBlank()) }
+                                    val chevronRotation by animateFloatAsState(
+                                        targetValue = if (expanded) 180f else 0f,
+                                        animationSpec = tween(durationMillis = 180),
+                                        label = "reasoningChevron"
+                                    )
+                                    val reasoningShape = RoundedCornerShape(14.dp)
+                                    val reasoningBorder = CampusPalette.cardBorderBrush(dark)
                                     Column(
                                         Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(CampusPalette.control(dark).copy(alpha = 0.65f))
+                                            .clip(reasoningShape)
+                                            .background(CampusPalette.control(dark).copy(alpha = if (dark) 0.52f else 0.72f))
+                                            .then(
+                                                if (reasoningBorder != null) Modifier.border(0.6.dp, reasoningBorder, reasoningShape)
+                                                else Modifier
+                                            )
                                             .campusClickable { expanded = !expanded }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Row(
@@ -310,7 +339,7 @@ internal fun CampusAiPage(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
-                                                text = if (msg.isStreaming && msg.content.isBlank()) "思考过程" else "思考过程",
+                                                text = if (msg.isStreaming && msg.content.isBlank()) "正在思考…" else "已深度思考",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = muted,
@@ -320,7 +349,7 @@ internal fun CampusAiPage(
                                                 Icons.Default.KeyboardArrowDown,
                                                 contentDescription = if (expanded) "收起" else "展开",
                                                 tint = muted,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(16.dp).rotate(chevronRotation)
                                             )
                                         }
                                         AnimatedVisibility(visible = expanded) {
@@ -348,21 +377,34 @@ internal fun CampusAiPage(
                                     }
                                 }
                                 if (!msg.isStreaming) {
+                                    var copied by remember(msg.id) { mutableStateOf(false) }
+                                    LaunchedEffect(copied) {
+                                        if (copied) {
+                                            delay(1500L)
+                                            copied = false
+                                        }
+                                    }
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (msg.content.isNotBlank()) {
-                                            Box(
-                                                Modifier
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .campusClickable {
                                                         clipboard.setText(AnnotatedString(msg.content))
+                                                        copied = true
                                                         toast?.show("已复制回答")
                                                     }
                                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                                             ) {
-                                                Text("复制", fontSize = 12.sp, color = muted)
+                                                if (copied) {
+                                                    Icon(Icons.Default.Check, contentDescription = null, tint = muted, modifier = Modifier.size(13.dp))
+                                                }
+                                                Text(if (copied) "已复制" else "复制", fontSize = 12.sp, color = muted)
                                             }
                                         }
                                         if (idx == conversation.messages.lastIndex && !generating) {
@@ -393,11 +435,33 @@ internal fun CampusAiPage(
             }
         }
 
+        // Soft bottom fade so messages dissolve cleanly behind the floating composer bar.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(bottomComposerReserve + 18.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to bg.copy(alpha = 0f),
+                        0.45f to bg.copy(alpha = 0.72f),
+                        1f to bg
+                    )
+                )
+        )
+
         // Top drawer header: drag handle + history (left) + clickable title/model pill (center) + new chat (right)
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(bg.copy(alpha = 0.94f))
+                .background(
+                    Brush.verticalGradient(
+                        0f to bg,
+                        0.72f to bg.copy(alpha = 0.94f),
+                        1f to bg.copy(alpha = 0f)
+                    )
+                )
+                .padding(bottom = 14.dp)
                 .pointerInput(Unit) {
                     val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
@@ -433,11 +497,14 @@ internal fun CampusAiPage(
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(CampusPalette.control(dark).copy(alpha = 0.65f))
-                        .campusClickable(role = Role.Button, onClick = { historyOpen = true })
+                        .campusClickable(role = Role.Button, onClick = {
+                            titleMenuOpen = false
+                            historyOpen = true
+                        })
                         .semantics { contentDescription = "历史对话" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                    Icon(SettingsGlyphs.clock, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
                 }
 
                 // Center clickable title / model switcher pill
@@ -446,7 +513,10 @@ internal fun CampusAiPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .campusClickable(role = Role.Button, onClick = { titleMenuOpen = true })
+                            .campusClickable(role = Role.Button, onClick = {
+                                historyOpen = false
+                                titleMenuOpen = true
+                            })
                             .padding(horizontal = 12.dp, vertical = 3.dp)
                     ) {
                         Row(
@@ -482,160 +552,195 @@ internal fun CampusAiPage(
                     }
                 }
 
+                val canStartNew = conversation.messages.isNotEmpty()
                 Box(
                     Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(CampusPalette.control(dark).copy(alpha = 0.65f))
-                        .campusClickable(role = Role.Button, onClick = { assistant.startNewConversation() })
+                        .background(CampusPalette.control(dark).copy(alpha = if (canStartNew) 0.65f else 0.35f))
+                        .campusClickable(enabled = canStartNew, role = Role.Button, onClick = { assistant.startNewConversation() })
                         .semantics { contentDescription = "新建对话" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        tint = if (canStartNew) ink else muted.copy(alpha = 0.45f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(divider.copy(alpha = 0.55f)))
         }
-    }
 
-    // Center title quick dialog: rename current conversation, switch fetched model, or open settings.
-    if (titleMenuOpen) {
-        AlertDialog(
-            onDismissRequest = { titleMenuOpen = false },
-            containerColor = card,
-            title = { Text("当前会话", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (conversation.messages.isNotEmpty()) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(CampusPalette.control(dark))
-                                .campusClickable {
-                                    renameTarget = AiConversationSummary(
-                                        id = conversation.id,
-                                        title = conversation.title,
-                                        updatedAt = conversation.updatedAt,
-                                        messageCount = conversation.messages.size
-                                    )
-                                    renameText = conversation.title
-                                    titleMenuOpen = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-                            Text("重命名当前对话", fontSize = 14.sp, color = ink)
+        // In-drawer overlay panel: Session & model switcher (replaces centered AlertDialog)
+        val panelVisible = titleMenuOpen || historyOpen
+        AnimatedVisibility(
+            visible = panelVisible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = if (dark) 0.48f else 0.24f))
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            titleMenuOpen = false
+                            historyOpen = false
                         }
                     }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = titleMenuOpen,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(220)) { it / 5 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 5 },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            val panelShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            val panelBorder = CampusPalette.cardBorderBrush(dark)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(panelShape)
+                    .background(card)
+                    .then(if (panelBorder != null) Modifier.border(0.75.dp, panelBorder, panelShape) else Modifier)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = safeBottom + 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("当前会话", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(CampusPalette.control(dark))
+                            .campusClickable(role = Role.Button) { titleMenuOpen = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = muted, modifier = Modifier.size(16.dp))
+                    }
+                }
+                if (conversation.messages.isNotEmpty()) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(CampusPalette.control(dark))
                             .campusClickable {
+                                renameTarget = AiConversationSummary(
+                                    id = conversation.id,
+                                    title = conversation.title,
+                                    updatedAt = conversation.updatedAt,
+                                    messageCount = conversation.messages.size
+                                )
+                                renameText = conversation.title
                                 titleMenuOpen = false
-                                onOpenSettings()
                             }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Outlined.Settings, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-                        Text("AI 服务设置", fontSize = 14.sp, color = ink)
+                        Icon(Icons.Default.Edit, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+                        Text("重命名当前对话", fontSize = 14.5.sp, color = ink)
                     }
-                    if (availableModels.isNotEmpty()) {
-                        Text("快速切换模型", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = muted)
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            itemsIndexed(availableModels) { _, modelId ->
-                                val selected = modelId == config.model
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (selected) accent.copy(alpha = 0.14f) else CampusPalette.control(dark))
-                                        .campusClickable {
-                                            assistant.selectModel(modelId)
-                                            toast?.show("已切换模型：$modelId")
-                                            titleMenuOpen = false
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        modelId,
-                                        fontSize = 13.sp,
-                                        color = ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (selected) {
-                                        Icon(Icons.Default.Check, contentDescription = "当前", tint = accent, modifier = Modifier.size(16.dp))
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable {
+                            titleMenuOpen = false
+                            onOpenSettings()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+                    Text("AI 服务设置", fontSize = 14.5.sp, color = ink)
+                }
+                if (availableModels.isNotEmpty()) {
+                    Text("快速切换模型", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = muted)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(availableModels) { _, modelId ->
+                            val selected = modelId == config.model
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.14f) else CampusPalette.control(dark))
+                                    .campusClickable {
+                                        assistant.selectModel(modelId)
+                                        toast?.show("已切换模型：$modelId")
+                                        titleMenuOpen = false
                                     }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    modelId,
+                                    fontSize = 13.5.sp,
+                                    color = ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (selected) {
+                                    Icon(Icons.Default.Check, contentDescription = "当前", tint = accent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { titleMenuOpen = false }) { Text("关闭") }
             }
-        )
-    }
-
-    // One-time scope authorization dialog for campus quick actions
-    pendingAuth?.let { action ->
-        AlertDialog(
-            onDismissRequest = { assistant.dismissAuthPrompt() },
-            containerColor = card,
-            title = { Text("授权使用校园上下文？", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("「${action.label}」将读取以下脱敏数据（不包含学号、姓名、密码或登录凭证）：", fontSize = 13.sp, color = muted)
-                    action.requestedScopes.forEach { s ->
-                        Text("• ${s.label}：${s.description}", fontSize = 13.sp, color = ink)
-                    }
-                    Text("后续可随时在「设置 → AI 服务」中撤回授权。", fontSize = 12.sp, color = muted)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { assistant.dismissAuthPrompt() }) { Text("暂不授权") }
-            },
-            confirmButton = {
-                TextButton(onClick = { assistant.authorizeAndRunQuickAction(action, academicData) }) {
-                    Text("授权并继续")
-                }
-            }
-        )
-    }
-
-    // Grouped history dialog ("今天" / "更早")
-    if (historyOpen) {
-        val startOfToday = remember {
-            Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
         }
-        val todayItems = remember(history, startOfToday) { history.filter { it.updatedAt >= startOfToday } }
-        val earlierItems = remember(history, startOfToday) { history.filter { it.updatedAt < startOfToday } }
 
-        AlertDialog(
-            onDismissRequest = { historyOpen = false },
-            containerColor = card,
-            title = { Text("历史对话", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink) },
-            text = {
+        // In-drawer overlay panel: Grouped history conversations ("今天" / "更早")
+        AnimatedVisibility(
+            visible = historyOpen,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(220)) { it / 5 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 5 },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            val startOfToday = remember {
+                Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+            }
+            val todayItems = remember(history, startOfToday) { history.filter { it.updatedAt >= startOfToday } }
+            val earlierItems = remember(history, startOfToday) { history.filter { it.updatedAt < startOfToday } }
+            val panelShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            val panelBorder = CampusPalette.cardBorderBrush(dark)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(panelShape)
+                    .background(card)
+                    .then(if (panelBorder != null) Modifier.border(0.75.dp, panelBorder, panelShape) else Modifier)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = safeBottom + 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("历史对话", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(CampusPalette.control(dark))
+                            .campusClickable(role = Role.Button) { historyOpen = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = muted, modifier = Modifier.size(16.dp))
+                    }
+                }
                 if (history.isEmpty()) {
-                    Text("暂无历史对话记录", fontSize = 13.sp, color = muted)
+                    Text("暂无历史对话记录", fontSize = 13.5.sp, color = muted, modifier = Modifier.padding(vertical = 18.dp))
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
@@ -687,8 +792,33 @@ internal fun CampusAiPage(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // One-time scope authorization dialog for campus quick actions
+    pendingAuth?.let { action ->
+        AlertDialog(
+            onDismissRequest = { assistant.dismissAuthPrompt() },
+            containerColor = card,
+            title = { Text("授权使用校园上下文？", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("「${action.label}」将读取以下脱敏数据（不包含学号、姓名、密码或登录凭证）：", fontSize = 13.sp, color = muted)
+                    action.requestedScopes.forEach { s ->
+                        Text("• ${s.label}：${s.description}", fontSize = 13.sp, color = ink)
+                    }
+                    Text("后续可随时在「设置 → AI 服务」中撤回授权。", fontSize = 12.sp, color = muted)
+                }
             },
-            confirmButton = { TextButton(onClick = { historyOpen = false }) { Text("关闭") } }
+            dismissButton = {
+                TextButton(onClick = { assistant.dismissAuthPrompt() }) { Text("暂不授权") }
+            },
+            confirmButton = {
+                TextButton(onClick = { assistant.authorizeAndRunQuickAction(action, academicData) }) {
+                    Text("授权并继续")
+                }
+            }
         )
     }
 

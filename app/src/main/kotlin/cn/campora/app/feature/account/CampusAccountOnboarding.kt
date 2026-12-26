@@ -52,7 +52,6 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun CampusAccountOnboardingScreen(
     repo: QqAccountRepository,
-    appIcon: AppIconOption,
     open: (String) -> Unit,
     startAtWelcome: Boolean = true,
     showTopBackButton: Boolean = true,
@@ -342,7 +341,6 @@ internal fun CampusAccountOnboardingScreen(
         ) { currentStep ->
             if (currentStep == AuthFlowStep.WELCOME) {
                 WelcomeAnimatedScreen(
-                    appIcon = appIcon,
                     dark = dark,
                     panel = panel,
                     qqBusy = qqBusy,
@@ -402,7 +400,7 @@ internal fun CampusAccountOnboardingScreen(
                                 verticalArrangement = Arrangement.spacedBy(24.dp)
                             ) {
                                 Image(
-                                    painter = painterResource(appIcon.artworkRes),
+                                    painter = painterResource(cn.campora.app.R.drawable.brand_artwork_light),
                                     contentDescription = "Campora 图标",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(50.dp)

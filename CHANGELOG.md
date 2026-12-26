@@ -1,3 +1,19 @@
+# 1.3.83 / 177（单浅色品牌图标、280ms 原地淡出启动动画、四主页糯米团子视线跟随与 AI 页面精修）
+
+- **移除应用图标切换、全部深色图标与启动动画切换**：
+  - 删除 `brand_artwork_dark.xml`、`launcher_foreground_dark.xml`、`ic_launcher_light.xml`、`launcher_strings.xml` 与 `AppIcon.kt`。
+  - `AndroidManifest.xml` 移除全部 4 个 `<activity-alias>`，由 `MainActivity` 直接作为唯一 `MAIN`/`LAUNCHER` 入口；品牌与桌面图标资源统一为单浅色版本（`#F4F1E8` 背景、`#0E4F43` / `#299D7C` 标志），`theme_styles.xml` 仅保留单一 `AppTheme`。
+  - 清理 `CampusPalette`、`CampusRepository`、`CampusViewModel`、`VivoReminder`、`CampusAccountOnboarding`、`WelcomeAnimatedScreen`、`GeneralSettings`（「个性化」移除应用图标与启动动画两项）、`NativeSettings` 与 `AGENTS.md`。
+- **重做启动动画为 280ms 整体原地淡出**：
+  - `LaunchReveal.kt` 移除弧形揭示与绿光扫过逻辑，改为全屏浅色品牌底 + 居中 `192dp` 标志在 `graphicsLayer` 中整体原地 `alpha 1 → 0`（`280ms`，`FastOutSlowInEasing`，无位移缩放），直接透出主页。
+- **放大糯米团子并启用四主页实时手指跟随**：
+  - `CampusDesignTheme.kt` / `BottomNavigation.kt`：液态玻璃底栏与悬浮 AI 按钮放大至 `28dp`，经典底栏放大至 `26dp`。
+  - `AiPetGaze.kt` 与 `CampusApp.kt`：在四个主页面（首页、日常、功能、我的）通过非侵入式 `PointerEventPass.Initial` 监听手指按下与滑动（不消费事件），松手后停留 `1.2s` 再柔和回正。
+- **AI 页面与输入框全面 UI 精修**：
+  - `CampusAiPage.kt`：顶栏历史图标换为 `SettingsGlyphs.clock`，空对话时弱化禁用「新建对话」按钮；顶/底增加柔和纵向渐变融合；欢迎态徽章与糯米团子放大，2×2 快捷卡片接入深色 `cardBorderBrush` 微光细边；消息流优化用户气泡色阶、「思考过程」折叠箭头旋转动效（`正在思考…` / `已深度思考`）与「复制 → 已复制」反馈；「历史对话」与「当前会话 / 模型切换」改为抽屉内嵌滑出面板。
+  - `AiComposerBar.kt`：发送按钮改为极简 `Canvas` 向上箭头，深色胶囊接入 `cardBorderBrush` 微光细边。
+- 同步更新 `AppIconTest.kt` 与 `LaunchRevealMathTest.kt`；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过（Lint/Release 将由 Ubuntu CI 完整校验）；真机验证 — 未验证。
+
 # 1.3.82 / 176（4 组静态启动入口根治深色开屏闪浅色与未解锁装扮预览）
 
 - **4 组静态 `<activity-alias>` 根治深色启动动画闪浅色**：

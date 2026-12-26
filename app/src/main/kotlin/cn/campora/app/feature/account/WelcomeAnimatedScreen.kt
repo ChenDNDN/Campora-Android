@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import cn.campora.app.design.AppIconOption
+import cn.campora.app.R
 import cn.campora.app.design.CampusPalette
 import cn.campora.app.design.blockChromeTouches
 import cn.campora.app.design.rememberCampusTickFeedback
@@ -127,7 +127,6 @@ internal class WelcomeTypewriterState(initialFullLength: Int = 0) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WelcomeAnimatedScreen(
-    appIcon: AppIconOption,
     dark: Boolean,
     panel: Color,
     qqBusy: Boolean,
@@ -216,7 +215,7 @@ internal fun WelcomeAnimatedScreen(
         }
     }
 
-    val heroBg = if (dark) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
+    val heroBg = if (dark) Color.Black else CampusPalette.brandLightBg
     val heroAccent = if (dark) CampusPalette.brandDarkPrimary else CampusPalette.brandLightPrimary
     val heroSubAccent = if (dark) {
         CampusPalette.brandDarkSecondary.copy(alpha = 0.80f)
@@ -248,7 +247,7 @@ internal fun WelcomeAnimatedScreen(
                     modifier = Modifier.padding(bottom = 18.dp)
                 ) {
                     Image(
-                        painter = painterResource(appIcon.artworkRes),
+                        painter = painterResource(R.drawable.brand_artwork_light),
                         contentDescription = "Campora",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(40.dp)

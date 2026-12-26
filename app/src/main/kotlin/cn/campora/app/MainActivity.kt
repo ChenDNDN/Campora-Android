@@ -67,11 +67,6 @@ class MainActivity : ComponentActivity() {
         if (playLaunchReveal) {
             LaunchRevealState.playedInProcess = true
         }
-        campusVm.launchRevealPreset.value?.let { preset ->
-            runCatching {
-                splashScreen.setSplashScreenTheme(resolveSystemSplashThemeRes(preset))
-            }
-        }
         splashScreen.setOnExitAnimationListener { splashView ->
             splashView.remove()
             if (playLaunchReveal && launchRevealTrigger.intValue == 0) {
@@ -134,11 +129,9 @@ class MainActivity : ComponentActivity() {
             val vm=campusVm
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
-            val revealPreset by campusVm.launchRevealPreset.collectAsStateWithLifecycle()
             val mode=savedMode
-            if(mode!=null && savedDesign!=null && revealPreset!=null) {
+            if(mode!=null && savedDesign!=null) {
                 val design=requireNotNull(savedDesign)
-                val resolvedRevealPreset=requireNotNull(revealPreset)
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
                     window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
@@ -151,23 +144,6 @@ class MainActivity : ComponentActivity() {
                         else -> UiModeManager.MODE_NIGHT_AUTO
                     })
                 }
-                LaunchedEffect(resolvedRevealPreset) {
-                    runCatching {
-                        splashScreen.setSplashScreenTheme(
-                            resolveSystemSplashThemeRes(resolvedRevealPreset)
-                        )
-                    }
-                    // Seamless migration from 2-alias builds: align the active alias on next onStop().
-                    if (!AppIconSwitcher.hasStaged() &&
-                        AppIconSwitcher.currentActiveSplash(this@MainActivity) != resolvedRevealPreset
-                    ) {
-                        AppIconSwitcher.stage(
-                            AppIconSwitcher.currentActive(this@MainActivity),
-                            resolvedRevealPreset
-                        )
-                    }
-                }
-                val initialRevealPreset = remember { resolvedRevealPreset }
                 var showReveal by remember { mutableStateOf(playLaunchReveal) }
                 val startTrigger by launchRevealTrigger
                 Box(Modifier.fillMaxSize()) {
@@ -175,7 +151,6 @@ class MainActivity : ComponentActivity() {
                     if (showReveal) {
                         LaunchRevealOverlay(
                             startTrigger = startTrigger,
-                            preset = initialRevealPreset,
                             onFinished = { showReveal = false }
                         )
                     }
@@ -206,7 +181,6 @@ class MainActivity : ComponentActivity() {
     }
     override fun onStop() {
         super.onStop()
-        AppIconSwitcher.applyStagedIfNeeded(applicationContext)
     }
 }
 

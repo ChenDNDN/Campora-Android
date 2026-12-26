@@ -193,10 +193,11 @@ internal class GlassBarScrollReducer(
     val blinkScaleY = remember { Animatable(1f) }
 
     if (gazeEnabled) {
-        LaunchedEffect(gazeState?.tapSeq, gazeState?.targetRootOffset, iconCenterRoot) {
+        LaunchedEffect(gazeState?.interactionSeq, gazeState?.isPointerActive, gazeState?.targetRootOffset, iconCenterRoot) {
             val target = gazeState?.targetRootOffset
             val center = iconCenterRoot
-            val gazeSpec = spring<Float>(dampingRatio = 0.68f, stiffness = 380f)
+            val pointerActive = gazeState?.isPointerActive == true
+            val gazeSpec = spring<Float>(dampingRatio = 0.72f, stiffness = 520f)
             val returnSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 260f)
             if (target != null && center != null) {
                 val offset = AiPetGazeMath.computeEyeOffset(
@@ -207,9 +208,11 @@ internal class GlassBarScrollReducer(
                 )
                 launch { eyeDx.animateTo(offset.x, gazeSpec) }
                 launch { eyeDy.animateTo(offset.y, gazeSpec) }
-                delay(AiPetGazeMath.IDLE_RETURN_MS)
-                launch { eyeDx.animateTo(0f, returnSpec) }
-                launch { eyeDy.animateTo(0f, returnSpec) }
+                if (!pointerActive) {
+                    delay(AiPetGazeMath.IDLE_RETURN_MS)
+                    launch { eyeDx.animateTo(0f, returnSpec) }
+                    launch { eyeDy.animateTo(0f, returnSpec) }
+                }
             } else {
                 launch { eyeDx.animateTo(0f, returnSpec) }
                 launch { eyeDy.animateTo(0f, returnSpec) }
@@ -285,7 +288,7 @@ internal class GlassBarScrollReducer(
             .semantics { contentDescription = "AI 助手" },
         contentAlignment = Alignment.Center
     ) {
-        AiSparkleIcon(color = ink, modifier = Modifier.size(23.dp), gazeEnabled = true)
+        AiSparkleIcon(color = ink, modifier = Modifier.size(28.dp), gazeEnabled = true)
     }
 }
 
@@ -369,7 +372,7 @@ internal class GlassBarScrollReducer(
                         nativeNavigationFlex = true,
                         modifier = Modifier.semantics { contentDescription = "AI 助手" }
                     ) {
-                        AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp), gazeEnabled = true)
+                        AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(28.dp), gazeEnabled = true)
                     }
                 }
                 if (aiButtonSide == "left") {

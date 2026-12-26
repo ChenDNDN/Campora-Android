@@ -17,8 +17,8 @@
     <!-- Share the default adaptive launcher icon with the package icon so APK and desktop match 1:1. -->
     <application
         android:label="@string/brand_app_name"
-        android:icon="@mipmap/ic_launcher_light"
-        android:roundIcon="@mipmap/ic_launcher_light"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/system_data_extraction_rules"
@@ -62,8 +62,13 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="uiMode"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity android:name="com.tencent.tauth.AuthActivity" android:exported="true"
             android:noHistory="true" android:launchMode="singleTask">
@@ -97,61 +102,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity-alias
-            android:name=".LauncherDark"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
-            android:theme="@style/AppTheme.SplashLight"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLight"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_light"
-            android:roundIcon="@mipmap/ic_launcher_light"
-            android:theme="@style/AppTheme.SplashLight"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherDarkSplashDark"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
-            android:theme="@style/AppTheme.SplashDark"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLightSplashDark"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_light"
-            android:roundIcon="@mipmap/ic_launcher_light"
-            android:theme="@style/AppTheme.SplashDark"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <!-- Campora renders its own Compose scanner with BarcodeView; drop ZXing's unused CaptureActivity. -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"

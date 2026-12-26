@@ -73,7 +73,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
-    mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
+    mode:String,campus:String,hapticsEnabled:Boolean,vm:CampusViewModel,
     open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
     motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
     onOpenAuthFlow:()->Unit={},onAccountLoggedOut:()->Unit={}
@@ -101,7 +101,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         } else if(initialSection=="编辑资料") {
             changeStack(sectionStack.filter { it=="编辑资料" || it=="轮廓" || it=="铭牌" }.ifEmpty { listOf("编辑资料") })
         } else if(initialSection=="个性化") {
-            changeStack(sectionStack.filter { it=="个性化" || it=="应用图标" }.ifEmpty { listOf("个性化") })
+            changeStack(sectionStack.filter { it=="个性化" }.ifEmpty { listOf("个性化") })
         } else if(initialSection=="关于") {
             changeStack(sectionStack.filter { it=="关于" || it=="认证错误码说明" }.ifEmpty { listOf("关于") })
         } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
@@ -122,10 +122,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
     var updateDialog by remember { mutableStateOf<CamporaAppVersionInfo?>(null) }
     var updateCheckNote by remember { mutableStateOf("") }
-    var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
-    var applyingIcon by remember { mutableStateOf(false) }
-    var launchRevealConfirmation by remember { mutableStateOf<LaunchRevealPreset?>(null) }
-    var applyingLaunchReveal by remember { mutableStateOf(false) }
     var widgetConfigTarget by rememberSaveable { mutableStateOf<Int?>(null) }
     var widgetPinNote by remember { mutableStateOf("") }
     val focusManager=LocalFocusManager.current
@@ -350,7 +346,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("AI 服务",SettingsGlyphs.ai,keywords="AI 助手 模型 API Key OpenAI 授权 上下文 简报 资讯"){openSection("AI 服务")},
             SettingEntry("系统通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车 系统"){openSection("系统通知")},
-            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置 应用图标 桌面图标 App Icon 启动动画 开屏动画"){openSection("个性化")},
+            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 AI 助手 位置"){openSection("个性化")},
             SettingEntry("桌面组件",SettingsGlyphs.classroom,keywords="桌面 小组件 Widget 课程动态 倒计时 透明度 预览"){openSection("桌面组件")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -625,60 +621,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "个性化" -> item(key = "personalization-group") {
                     val aiButtonSide by vm.aiButtonSide.collectAsStateWithLifecycle()
-                    AppearanceSettings(
-                        mode, design, aiButtonSide, appIcon, vm, panel, outline, ink, muted, ::openSection,
-                        applyingLaunchReveal = applyingLaunchReveal,
-                        onRequestLaunchReveal = { launchRevealConfirmation = it }
-                    )
+                    AppearanceSettings(mode, design, aiButtonSide, vm, panel, outline, ink, muted)
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
                     if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
                     else DailyChannelManagerContent(SchoolProviders.resolve(selectedSchool.id).channels,dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
-                }
-                "应用图标" -> item {
-                    val cardSurface=CampusPalette.card(dark)
-                    val unselectedStroke=CampusPalette.cardBorder(dark)
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                            AppIconOption.entries.forEach { option ->
-                                val selected=appIcon==option
-                                val borderColor by animateColorAsState(if(selected) ink else unselectedStroke,label="iconOptionBorder")
-                                Column(
-                                    Modifier.weight(1f)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(cardSurface)
-                                        .then(
-                                            if(selected) Modifier.border(2.dp,borderColor,RoundedCornerShape(24.dp))
-                                            else if(borderColor.alpha>0f) Modifier.border(.5.dp,borderColor,RoundedCornerShape(24.dp))
-                                            else Modifier
-                                        )
-                                        .campusClickable(enabled=!applyingIcon) {
-                                            if(option!=appIcon) iconConfirmation=option
-                                        }
-                                        .padding(vertical=22.dp,horizontal=12.dp),
-                                    horizontalAlignment=Alignment.CenterHorizontally
-                                ) {
-                                    val optionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
-                                    Image(
-                                        painter=painterResource(option.artworkRes),
-                                        contentDescription="${optionLabel}应用图标",
-                                        contentScale=ContentScale.Crop,
-                                        modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(.5.dp,outline,RoundedCornerShape(22.dp))
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        Text(optionLabel,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
-                                        if(selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        CampusHintNote(
-                            "切换图标需要退出应用。确认后将关闭 Campora，请从桌面重新打开。",
-                            color=muted,modifier=Modifier.padding(horizontal=6.dp)
-                        )
-                    }
                 }
                 "权限管理" -> item { PermissionManagement() }
                 "桌面组件" -> item(key="widgets-list") {
@@ -789,7 +736,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         Column(Modifier.fillMaxWidth().padding(top=14.dp,bottom=4.dp),
                             horizontalAlignment=Alignment.CenterHorizontally) {
                             Image(
-                                painter=painterResource(appIcon.artworkRes),
+                                painter=painterResource(cn.campora.app.R.drawable.brand_artwork_light),
                                 contentDescription="Campora 应用图标",
                                 contentScale=ContentScale.Crop,
                                 modifier=Modifier.size(88.dp)
@@ -1076,39 +1023,5 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             confirmLabel="前往下载",panel=panel,ink=ink,muted=muted,confirmInk=ink,
             onDismiss={ updateDialog=null },
             onConfirm={ updateDialog=null; open(info.downloadUrl) })
-    }
-    iconConfirmation?.let { option ->
-        val confirmOptionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
-        SchoolConfirmationCard(
-            title="切换应用图标？",
-            message="将切换为「"+confirmOptionLabel+"」图标，并关闭 Campora。请从桌面重新打开应用。",
-            confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
-            onDismiss={iconConfirmation=null},
-            onConfirm={
-                iconConfirmation=null
-                applyingIcon=true
-                vm.appIcon(option,onSaved={
-                    applyingIcon=false
-                    activity?.finishAndRemoveTask()
-                },onFailure={applyingIcon=false})
-            })
-    }
-    launchRevealConfirmation?.let { preset ->
-        SchoolConfirmationCard(
-            title="切换启动动画？",
-            message="将切换为「${preset.label}」启动动画，并关闭 Campora。请从桌面重新打开应用。",
-            confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
-            onDismiss={launchRevealConfirmation=null},
-            onConfirm={
-                launchRevealConfirmation=null
-                applyingLaunchReveal=true
-                runCatching {
-                    activity?.splashScreen?.setSplashScreenTheme(resolveSystemSplashThemeRes(preset))
-                }
-                vm.setLaunchRevealPreset(preset,onSaved={
-                    applyingLaunchReveal=false
-                    activity?.finishAndRemoveTask()
-                },onFailure={applyingLaunchReveal=false})
-            })
     }
 }

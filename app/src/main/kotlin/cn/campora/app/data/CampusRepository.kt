@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import cn.campora.app.design.AppIconOption
 import cn.campora.app.design.CampusDesignTheme
 import cn.campora.app.feature.home.DailyChannelPolicy
 import cn.campora.app.feature.home.DailyDestination
@@ -89,7 +88,6 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value }
     }
 
-    val appIcon = safeSettings.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     internal val dailyChannels = safeSettings.map {
         val provider = SchoolProviders.resolve(it[stringPreferencesKey("school")].orEmpty())
         DailyChannelPolicy.forSchool(it[stringPreferencesKey(provider.channelKey)], provider)
@@ -143,37 +141,12 @@ class CampusRepository(private val context: Context) {
         }
     }
 
-    suspend fun setAppIcon(value: AppIconOption) {
-        context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id }
-    }
-
     val aiButtonSide = safeSettings.map {
         if (it[stringPreferencesKey("ai_button_side")] == "left") "left" else "right"
     }
     suspend fun setAiButtonSide(side: String) {
         val clean = if (side == "left") "left" else "right"
         context.settings.edit { it[stringPreferencesKey("ai_button_side")] = clean }
-    }
-
-    private val startupCache by lazy {
-        context.getSharedPreferences("campus_startup_cache", Context.MODE_PRIVATE)
-    }
-
-    internal fun launchRevealPresetSync(): cn.campora.app.design.LaunchRevealPreset? {
-        val raw = startupCache.getString("launch_reveal_preset", null) ?: return null
-        return cn.campora.app.design.LaunchRevealPreset.fromId(raw)
-    }
-
-    internal val launchRevealPreset = safeSettings.map { prefs ->
-        val resolved = cn.campora.app.design.LaunchRevealPreset.fromId(prefs[stringPreferencesKey("launch_reveal_preset")])
-        if (startupCache.getString("launch_reveal_preset", null) != resolved.id) {
-            startupCache.edit().putString("launch_reveal_preset", resolved.id).apply()
-        }
-        resolved
-    }
-    internal suspend fun setLaunchRevealPreset(preset: cn.campora.app.design.LaunchRevealPreset) {
-        startupCache.edit().putString("launch_reveal_preset", preset.id).apply()
-        context.settings.edit { it[stringPreferencesKey("launch_reveal_preset")] = preset.id }
     }
 
     val defaultHomeShortcuts = listOf("grades", "rooms", "map", "bus")
