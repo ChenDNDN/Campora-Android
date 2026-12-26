@@ -71,7 +71,25 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val launchRevealPreset: StateFlow<LaunchRevealPreset?> = repo.launchRevealPreset.stateIn(
         viewModelScope, SharingStarted.Eagerly, repo.launchRevealPresetSync()
     )
-    internal fun setLaunchRevealPreset(preset: LaunchRevealPreset) = run { repo.setLaunchRevealPreset(preset) }
+    internal fun setLaunchRevealPreset(
+        preset: LaunchRevealPreset,
+        onSaved: () -> Unit = {},
+        onFailure: () -> Unit = {}
+    ) {
+        val origin = messagePage
+        viewModelScope.launch {
+            try {
+                repo.setLaunchRevealPreset(preset)
+                AppIconSwitcher.stage(appIcon.value, preset)
+                onSaved()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = origin to "切换启动动画失败：${e.message ?: "无法保存设置"}"
+                onFailure()
+            }
+        }
+    }
     val homeShortcuts = repo.homeShortcuts.stateIn(viewModelScope,SharingStarted.Eagerly,repo.defaultHomeShortcuts)
     fun setHomeShortcuts(routes:List<String>) = run { repo.setHomeShortcuts(selectedSchool.value.id, routes) }
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
@@ -135,7 +153,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 // Persist before staging the alias or closing the task.
                 repo.setAppIcon(value)
-                AppIconSwitcher.stage(value)
+                AppIconSwitcher.stage(value, launchRevealPreset.value ?: LaunchRevealPreset.LIGHT)
                 onSaved()
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:Exception) {

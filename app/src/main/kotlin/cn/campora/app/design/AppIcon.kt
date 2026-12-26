@@ -57,41 +57,86 @@ internal fun resolveIconTransition(active: AppIconOption, desired: AppIconOption
 }
 
 /**
+ * Maps every (app icon, system splash theme) pair to a static manifest <activity-alias>
+ * so Android SystemUI draws the matching splash screen on the very first frame before process fork.
+ */
+internal data class LauncherAliasSpec(
+    val icon: AppIconOption,
+    val splash: LaunchRevealPreset,
+    val aliasClassName: String
+)
+
+internal val ALL_LAUNCHER_ALIASES: List<LauncherAliasSpec> = listOf(
+    LauncherAliasSpec(AppIconOption.LIGHT, LaunchRevealPreset.LIGHT, "cn.campora.app.LauncherLight"),
+    LauncherAliasSpec(AppIconOption.DARK, LaunchRevealPreset.LIGHT, "cn.campora.app.LauncherDark"),
+    LauncherAliasSpec(AppIconOption.LIGHT, LaunchRevealPreset.DARK, "cn.campora.app.LauncherLightSplashDark"),
+    LauncherAliasSpec(AppIconOption.DARK, LaunchRevealPreset.DARK, "cn.campora.app.LauncherDarkSplashDark")
+)
+
+internal fun resolveLauncherAlias(icon: AppIconOption, splash: LaunchRevealPreset): String =
+    ALL_LAUNCHER_ALIASES.first { it.icon == icon && it.splash == splash }.aliasClassName
+
+internal fun resolveLauncherTransition(
+    activeAlias: String,
+    desiredIcon: AppIconOption,
+    desiredSplash: LaunchRevealPreset
+): IconTransition? {
+    val target = resolveLauncherAlias(desiredIcon, desiredSplash)
+    if (activeAlias == target) return null
+    return IconTransition(
+        enableAlias = target,
+        disableAliases = ALL_LAUNCHER_ALIASES.map { it.aliasClassName }.filter { it != target }
+    )
+}
+
+/**
  * Defers launcher activity-alias updates until [applyStagedIfNeeded] is called in Activity.onStop(),
  * preventing launchers/OEM systems from prematurely killing the visible Settings UI.
  */
 object AppIconSwitcher {
     @Volatile
-    private var staged: AppIconOption? = null
+    private var staged: Pair<AppIconOption, LaunchRevealPreset>? = null
 
-    fun currentActive(context: Context): AppIconOption {
+    fun currentActiveAlias(context: Context): String {
         val pm = context.packageManager
         val pkg = context.packageName
-        val darkState = pm.getComponentEnabledSetting(ComponentName(pkg, AppIconOption.DARK.aliasClassName))
-        if (darkState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-            return AppIconOption.DARK
+        for (spec in ALL_LAUNCHER_ALIASES) {
+            val state = pm.getComponentEnabledSetting(ComponentName(pkg, spec.aliasClassName))
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return spec.aliasClassName
+            }
         }
-        val lightState = pm.getComponentEnabledSetting(ComponentName(pkg, AppIconOption.LIGHT.aliasClassName))
-        if (lightState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-            lightState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        ) {
-            return AppIconOption.LIGHT
-        }
-        return AppIconOption.LIGHT
+        return AppIconOption.LIGHT.aliasClassName
+    }
+
+    fun currentActive(context: Context): AppIconOption {
+        val active = currentActiveAlias(context)
+        return ALL_LAUNCHER_ALIASES.firstOrNull { it.aliasClassName == active }?.icon ?: AppIconOption.LIGHT
+    }
+
+    internal fun currentActiveSplash(context: Context): LaunchRevealPreset {
+        val active = currentActiveAlias(context)
+        return ALL_LAUNCHER_ALIASES.firstOrNull { it.aliasClassName == active }?.splash ?: LaunchRevealPreset.LIGHT
     }
 
     fun stage(option: AppIconOption) {
-        staged = option
+        staged = option to LaunchRevealPreset.LIGHT
     }
+
+    internal fun stage(icon: AppIconOption, splash: LaunchRevealPreset) {
+        staged = icon to splash
+    }
+
+    fun hasStaged(): Boolean = staged != null
 
     fun clearStaged() {
         staged = null
     }
 
     fun applyStagedIfNeeded(context: Context): Boolean {
-        val target = staged ?: return false
+        val (targetIcon, targetSplash) = staged ?: return false
         staged = null
-        val transition = resolveIconTransition(currentActive(context), target) ?: return false
+        val transition = resolveLauncherTransition(currentActiveAlias(context), targetIcon, targetSplash) ?: return false
         return runCatching {
             val pm = context.packageManager
             val pkg = context.packageName
@@ -114,6 +159,6 @@ object AppIconSwitcher {
                 }
             }
             true
-        }.getOrElse { staged=target; false }
+        }.getOrElse { staged = targetIcon to targetSplash; false }
     }
 }

@@ -67,6 +67,11 @@ class MainActivity : ComponentActivity() {
         if (playLaunchReveal) {
             LaunchRevealState.playedInProcess = true
         }
+        campusVm.launchRevealPreset.value?.let { preset ->
+            runCatching {
+                splashScreen.setSplashScreenTheme(resolveSystemSplashThemeRes(preset))
+            }
+        }
         splashScreen.setOnExitAnimationListener { splashView ->
             splashView.remove()
             if (playLaunchReveal && launchRevealTrigger.intValue == 0) {
@@ -150,6 +155,15 @@ class MainActivity : ComponentActivity() {
                     runCatching {
                         splashScreen.setSplashScreenTheme(
                             resolveSystemSplashThemeRes(resolvedRevealPreset)
+                        )
+                    }
+                    // Seamless migration from 2-alias builds: align the active alias on next onStop().
+                    if (!AppIconSwitcher.hasStaged() &&
+                        AppIconSwitcher.currentActiveSplash(this@MainActivity) != resolvedRevealPreset
+                    ) {
+                        AppIconSwitcher.stage(
+                            AppIconSwitcher.currentActive(this@MainActivity),
+                            resolvedRevealPreset
                         )
                     }
                 }

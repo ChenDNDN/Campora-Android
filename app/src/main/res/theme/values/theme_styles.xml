@@ -8,12 +8,18 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_light</item>
     </style>
 
-    <style name="AppTheme.SplashLight" parent="AppTheme">
+    <style name="AppTheme.SplashLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/brand_bg_light</item>
         <item name="android:windowSplashScreenBackground">@color/brand_bg_light</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_light</item>
     </style>
 
-    <style name="AppTheme.SplashDark" parent="AppTheme">
+    <style name="AppTheme.SplashDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/brand_bg_dark</item>
         <item name="android:windowSplashScreenBackground">@color/brand_bg_dark</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_foreground_dark</item>
     </style>
