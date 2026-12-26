@@ -1,3 +1,17 @@
+# 1.3.81 / 175（深邃黑底深色配色、启动动画浅/深独立切换与糯米团子 AI 图标）
+
+- **深邃黑底深色配色**：
+  - `CampusPalette.kt` 与 `res/theme/values/theme_colors.xml` 统一调整为深邃黑底层级：画布 `#09090B`、卡片/面板 `#161618`、选中态 `#1C1C20`、浮层 `#1F1F23`、控件/描边 `#242429`、主文/强调 `#F2F2F5`、次文 `#8E8E96`，卡片细边采用顶亮底暗微光垂直渐变（`cardBorderBrush`），分割线为 `White @ 6.5%`。
+  - `CampusComponents.kt`（`CampusListGroup`）、`SettingsCapsule.kt`（`Modifier.settingsCapsule`）及 `AGENTS.md` 同步更新深色描边与设计说明。
+- **启动动画简化为浅色 / 深色独立切换**：
+  - `LaunchReveal.kt` 移除跟随外观与预留自定义动画逻辑，仅保留 `LIGHT`（默认）与 `DARK` 两项（兼容旧值映射）；`res/theme/values-night/theme_styles.xml` 默认静态启动画面重置为浅色。
+  - `GeneralSettings.kt` 移除「外观」中的启动画面联动，将「启动动画」改为固定小胶囊高度的分段切换控件（左「浅色」、右「深色」，`116.dp × 34.dp`）。
+- **糯米团子 AI 图标与首页视线追踪**：
+  - 新增 `res/ui/xml/ui_ic_settings_ai.xml` 并在 `SettingsGlyphs.kt` / `NativeSettings.kt` 替换「AI 服务」图标。
+  - 新增 `AiPetGaze.kt` 与 `AiPetGazeMathTest.kt`，更新 `CampusDesignTheme.kt` 中的 `AiSparkleIcon` 为糯米团子轮廓与圆角竖胶囊豆豆眼；启用 `gazeEnabled` 时在绘制阶段读取 `Animatable` 驱动弹簧视线跟随、1.8s 空闲自动回正与 3.4–5.4s 随机间隔自然眨眼。
+  - 在 `CampusGlasmioBottomBar`、`CampusClassicAiFab`、`BottomNavigation.kt` 及 `CampusAiPage.kt` 欢迎态徽章启用视线追踪（消息流 `14dp` 状态图标保持静态）；`CampusApp.kt` 通过 `PointerEventPass.Initial` 非侵入式监听首页按下坐标（不消费任何触摸事件），离开首页或打开弹层时自动回正重置。
+- 同步更新 `CampusPaletteTest.kt`、`GlassTabIconTest.kt`、`LaunchRevealMathTest.kt` 与 `AppIconTest.kt`（UI 图标数量断言 `29 → 30`）；本地 `:app:testDebugUnitTest`（268/268）与 `:app:compileDebugKotlin` 通过（Lint/Release 将由 Ubuntu CI 完整校验）；真机验证 — 未验证。
+
 # 1.3.80 / 174（恢复 Glasmio 液态玻璃并修复深色发灰、系统启动屏防闪与 AI 校园上下文读取修复）
 
 - **恢复 Glasmio 并从着色器源头根治深色发灰**：

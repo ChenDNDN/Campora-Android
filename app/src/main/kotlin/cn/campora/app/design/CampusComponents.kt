@@ -62,13 +62,13 @@ import androidx.compose.ui.unit.dp
 ) {
     val dark = LocalCampusDark.current
     val fill = CampusPalette.card(dark)
-    val stroke = CampusPalette.cardBorder(dark)
+    val borderBrush = CampusPalette.cardBorderBrush(dark)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(CampusShapes.settingsGroup)
             .background(fill)
-            .then(if (stroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, stroke, CampusShapes.settingsGroup) else Modifier),
+            .then(if (borderBrush != null) Modifier.border(CampusSpacing.dividerThickness, borderBrush, CampusShapes.settingsGroup) else Modifier),
         content = content
     )
 }

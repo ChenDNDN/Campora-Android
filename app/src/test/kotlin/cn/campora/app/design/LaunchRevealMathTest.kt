@@ -68,26 +68,14 @@ class LaunchRevealMathTest {
     }
 
     @Test
-    fun systemSplashThemeMatchesPresetAndAppAppearance() {
-        assertEquals(
-            cn.campora.app.R.style.AppTheme_SplashLight,
-            resolveSystemSplashThemeRes(LaunchRevealPreset.LIGHT_ARC, "dark")
-        )
-        assertEquals(
-            cn.campora.app.R.style.AppTheme_SplashDark,
-            resolveSystemSplashThemeRes(LaunchRevealPreset.DARK_ARC, "light")
-        )
-        assertEquals(
-            cn.campora.app.R.style.AppTheme_SplashLight,
-            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "light")
-        )
-        assertEquals(
-            cn.campora.app.R.style.AppTheme_SplashDark,
-            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "dark")
-        )
-        assertEquals(
-            android.content.res.Resources.ID_NULL,
-            resolveSystemSplashThemeRes(LaunchRevealPreset.FOLLOW_SYSTEM, "system")
-        )
+    fun systemSplashThemeMatchesExplicitLightOrDarkPreset() {
+        assertEquals(cn.campora.app.R.style.AppTheme_SplashLight, resolveSystemSplashThemeRes(LaunchRevealPreset.LIGHT))
+        assertEquals(cn.campora.app.R.style.AppTheme_SplashDark, resolveSystemSplashThemeRes(LaunchRevealPreset.DARK))
+        assertEquals(LaunchRevealPreset.DARK, LaunchRevealPreset.fromId("dark"))
+        assertEquals(LaunchRevealPreset.DARK, LaunchRevealPreset.fromId("dark_arc"))
+        assertEquals(LaunchRevealPreset.LIGHT, LaunchRevealPreset.fromId("light"))
+        assertEquals(LaunchRevealPreset.LIGHT, LaunchRevealPreset.fromId("light_arc"))
+        assertEquals(LaunchRevealPreset.LIGHT, LaunchRevealPreset.fromId("system"))
+        assertEquals(LaunchRevealPreset.LIGHT, LaunchRevealPreset.fromId(null))
     }
 }

@@ -54,20 +54,13 @@ internal fun AppearanceSettings(
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
     val activity = androidx.activity.compose.LocalActivity.current
-    val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.FOLLOW_SYSTEM
+    val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.LIGHT
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Capsule 1: Appearance theme
         AccountCard(panel, outline) {
             GeneralChoiceRow("外观", mode,
                 listOf("system" to "系统", "light" to "浅色", "dark" to "深色"),
-                ink, muted, onSelect = { nextMode ->
-                    vm.theme(nextMode)
-                    runCatching {
-                        activity?.splashScreen?.setSplashScreenTheme(
-                            resolveSystemSplashThemeRes(launchRevealPreset, nextMode)
-                        )
-                    }
-                })
+                ink, muted, onSelect = { vm.theme(it) })
         }
         // Capsule 2: Tab bar style
         AccountCard(panel, outline) {
@@ -123,24 +116,29 @@ internal fun AppearanceSettings(
                 Icon(Icons.Default.KeyboardArrowRight, "进入", tint = muted, modifier = Modifier.size(20.dp))
             }
         }
-        // Capsule 5: Launch splash animation (defaults to following app appearance; extensible for custom presets)
+        // Capsule 5: Launch splash animation (user-selected Light / Dark, defaults to Light)
         AccountCard(panel, outline) {
-            GeneralChoiceRow(
-                "启动动画",
-                launchRevealPreset.id,
-                LaunchRevealPreset.entries.map { it.id to it.label },
-                ink,
-                muted,
-                onSelect = { id ->
-                    val nextPreset = LaunchRevealPreset.fromId(id)
-                    vm.setLaunchRevealPreset(nextPreset)
-                    runCatching {
-                        activity?.splashScreen?.setSplashScreenTheme(
-                            resolveSystemSplashThemeRes(nextPreset, mode)
-                        )
+            Row(
+                Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight)
+                    .padding(horizontal = SettingsCapsule.horizontal),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("启动动画", Modifier.weight(1f), fontSize = 16.sp, color = ink)
+                CampusSegmentedControl(
+                    options = LaunchRevealPreset.entries.map { it to it.label },
+                    selectedOption = launchRevealPreset,
+                    modifier = Modifier.width(116.dp),
+                    height = 34.dp,
+                    onSelect = { nextPreset ->
+                        vm.setLaunchRevealPreset(nextPreset)
+                        runCatching {
+                            activity?.splashScreen?.setSplashScreenTheme(
+                                resolveSystemSplashThemeRes(nextPreset)
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 }

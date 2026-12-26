@@ -114,33 +114,25 @@ internal object LaunchRevealState {
     var playedInProcess: Boolean = false
 }
 
-/** Extensible registry of cold-start reveal animations. Defaults to [FOLLOW_SYSTEM].
- *  Future custom launch animations can be appended here without touching MainActivity. */
 internal enum class LaunchRevealPreset(val id: String, val label: String) {
-    FOLLOW_SYSTEM("system", "跟随外观"),
-    LIGHT_ARC("light_arc", "浅色"),
-    DARK_ARC("dark_arc", "深色");
+    LIGHT("light", "浅色"),
+    DARK("dark", "深色");
 
     companion object {
-        fun fromId(id: String?): LaunchRevealPreset = entries.firstOrNull { it.id == id } ?: FOLLOW_SYSTEM
+        fun fromId(id: String?): LaunchRevealPreset = when (id) {
+            "dark", "dark_arc" -> DARK
+            else -> LIGHT
+        }
     }
 }
 
 /**
  * Resolves the persisted Android 12+ system splash screen theme resource so SystemUI draws
- * the exact matching light/dark background and brand mark BEFORE the app process forks.
+ * the user-selected light or dark background and brand mark before the app process forks.
  */
-internal fun resolveSystemSplashThemeRes(
-    preset: LaunchRevealPreset,
-    appThemeMode: String
-): Int = when (preset) {
-    LaunchRevealPreset.LIGHT_ARC -> R.style.AppTheme_SplashLight
-    LaunchRevealPreset.DARK_ARC -> R.style.AppTheme_SplashDark
-    LaunchRevealPreset.FOLLOW_SYSTEM -> when (appThemeMode) {
-        "light" -> R.style.AppTheme_SplashLight
-        "dark" -> R.style.AppTheme_SplashDark
-        else -> android.content.res.Resources.ID_NULL
-    }
+internal fun resolveSystemSplashThemeRes(preset: LaunchRevealPreset): Int = when (preset) {
+    LaunchRevealPreset.DARK -> R.style.AppTheme_SplashDark
+    LaunchRevealPreset.LIGHT -> R.style.AppTheme_SplashLight
 }
 
 /**
@@ -151,18 +143,13 @@ internal fun resolveSystemSplashThemeRes(
  */
 @Composable
 internal fun LaunchRevealOverlay(
-    systemDark: Boolean,
     startTrigger: Int,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
-    preset: LaunchRevealPreset = LaunchRevealPreset.FOLLOW_SYSTEM
+    preset: LaunchRevealPreset = LaunchRevealPreset.LIGHT
 ) {
     val elapsedMs = remember { Animatable(0f) }
-    val useDarkArtwork = when (preset) {
-        LaunchRevealPreset.FOLLOW_SYSTEM -> systemDark
-        LaunchRevealPreset.LIGHT_ARC -> false
-        LaunchRevealPreset.DARK_ARC -> true
-    }
+    val useDarkArtwork = preset == LaunchRevealPreset.DARK
     val bgColor = if (useDarkArtwork) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
     val glowPeakAlpha = if (useDarkArtwork) LaunchRevealMath.GLOW_PEAK_ALPHA_DARK else LaunchRevealMath.GLOW_PEAK_ALPHA_LIGHT
     val logoPainter = painterResource(
