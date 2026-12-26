@@ -1,3 +1,15 @@
+# 1.3.82 / 176（4 组静态启动入口根治深色开屏闪浅色与未解锁装扮预览）
+
+- **4 组静态 `<activity-alias>` 根治深色启动动画闪浅色**：
+  - `res/theme/values/theme_styles.xml` 中 `AppTheme.SplashLight` 与 `AppTheme.SplashDark` 分别独立继承浅/深色 `Theme.Material*.NoActionBar`，显式声明 `windowBackground`、`windowSplashScreenBackground`、`windowSplashScreenAnimatedIcon` 与 `windowLightStatusBar`。
+  - `AndroidManifest.xml` 扩展为 4 组静态 `<activity-alias>`（`.LauncherLight` / `.LauncherDark` 绑定 `AppTheme.SplashLight`；新增 `.LauncherLightSplashDark` / `.LauncherDarkSplashDark` 绑定 `AppTheme.SplashDark`），确保系统在冷启动第一帧直接绘制对应深浅色开屏。
+  - `AppIcon.kt`、`CampusViewModel.kt` 与 `MainActivity.kt` 统一按 `(AppIconOption, LaunchRevealPreset)` 四宫格管理切换，并保留 `splashScreen.setSplashScreenTheme(...)` 作为双保险及老版本覆盖安装自动对齐迁移。
+  - `GeneralSettings.kt` 与 `NativeSettings.kt` 切换「启动动画」改为与切换应用图标一致的确认弹窗（「确认并退出」），确认后保存、暂存新 alias 并退出生效。
+- **未解锁轮廓与铭牌展示及试戴预览**：
+  - `CosmeticModels.kt` 的 `UserCosmeticsState` 与 `CosmeticsCodec` 新增解析 `lockedRings` / `lockedNameplates`（与已解锁项去重，兼容旧后端响应，且激活态永不匹配未解锁项）。
+  - `CampusEditProfilePage.kt` 在「轮廓」「铭牌」选择页新增「未解锁」分组与 `LockedCosmeticOptionRow`（全彩预览 + 锁图标「未解锁」/「预览中」），支持点击在顶部卡片试戴预览（标注「未解锁 · 仅预览」），不触发佩戴接口。
+- 同步更新 `AppIconTest.kt`（4 组 `<activity-alias>` 图标/主题校验、四宫格切换与显式开屏样式断言）和 `CosmeticModelsTest.kt`（未解锁解析、去重、向后兼容断言）；本地 `:app:testDebugUnitTest` 与 `:app:compileDebugKotlin` 通过（Lint/Release 将由 Ubuntu CI 完整校验）；真机验证 — 未验证。
+
 # 1.3.81 / 175（深邃黑底深色配色、启动动画浅/深独立切换与糯米团子 AI 图标）
 
 - **深邃黑底深色配色**：

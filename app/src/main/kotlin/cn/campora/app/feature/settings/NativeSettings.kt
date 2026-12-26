@@ -124,6 +124,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     var updateCheckNote by remember { mutableStateOf("") }
     var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var applyingIcon by remember { mutableStateOf(false) }
+    var launchRevealConfirmation by remember { mutableStateOf<LaunchRevealPreset?>(null) }
+    var applyingLaunchReveal by remember { mutableStateOf(false) }
     var widgetConfigTarget by rememberSaveable { mutableStateOf<Int?>(null) }
     var widgetPinNote by remember { mutableStateOf("") }
     val focusManager=LocalFocusManager.current
@@ -623,7 +625,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "个性化" -> item(key = "personalization-group") {
                     val aiButtonSide by vm.aiButtonSide.collectAsStateWithLifecycle()
-                    AppearanceSettings(mode, design, aiButtonSide, appIcon, vm, panel, outline, ink, muted, ::openSection)
+                    AppearanceSettings(
+                        mode, design, aiButtonSide, appIcon, vm, panel, outline, ink, muted, ::openSection,
+                        applyingLaunchReveal = applyingLaunchReveal,
+                        onRequestLaunchReveal = { launchRevealConfirmation = it }
+                    )
                 }
                 "日常频道" -> item(key="daily-channel-manager") {
                     if (dailyChannels.isEmpty()) Text("当前学校暂无可用频道", color = muted)
@@ -1085,6 +1091,24 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     applyingIcon=false
                     activity?.finishAndRemoveTask()
                 },onFailure={applyingIcon=false})
+            })
+    }
+    launchRevealConfirmation?.let { preset ->
+        SchoolConfirmationCard(
+            title="切换启动动画？",
+            message="将切换为「${preset.label}」启动动画，并关闭 Campora。请从桌面重新打开应用。",
+            confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
+            onDismiss={launchRevealConfirmation=null},
+            onConfirm={
+                launchRevealConfirmation=null
+                applyingLaunchReveal=true
+                runCatching {
+                    activity?.splashScreen?.setSplashScreenTheme(resolveSystemSplashThemeRes(preset))
+                }
+                vm.setLaunchRevealPreset(preset,onSaved={
+                    applyingLaunchReveal=false
+                    activity?.finishAndRemoveTask()
+                },onFailure={applyingLaunchReveal=false})
             })
     }
 }

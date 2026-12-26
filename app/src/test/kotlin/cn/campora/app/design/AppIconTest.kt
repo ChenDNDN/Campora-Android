@@ -187,12 +187,60 @@ class AppIconTest {
         assertEquals("@string/brand_app_name", app.getAttribute("android:label"))
         checkIcons(app, "@mipmap/ic_launcher_light")
         val aliases = app.getElementsByTagName("activity-alias")
-        val expected = mapOf(".LauncherDark" to "ic_launcher", ".LauncherLight" to "ic_launcher_light")
+        val expected = mapOf(
+            ".LauncherLight" to ("ic_launcher_light" to "@style/AppTheme.SplashLight"),
+            ".LauncherDark" to ("ic_launcher" to "@style/AppTheme.SplashLight"),
+            ".LauncherLightSplashDark" to ("ic_launcher_light" to "@style/AppTheme.SplashDark"),
+            ".LauncherDarkSplashDark" to ("ic_launcher" to "@style/AppTheme.SplashDark")
+        )
         assertEquals(expected.size, aliases.length)
         for (i in 0 until aliases.length) {
             val alias = aliases.item(i) as Element
-            checkIcons(alias, "@mipmap/" + expected.getValue(alias.getAttribute("android:name")))
+            val (iconName, themeRef) = expected.getValue(alias.getAttribute("android:name"))
+            checkIcons(alias, "@mipmap/$iconName")
+            assertEquals(themeRef, alias.getAttribute("android:theme"))
         }
+    }
+
+    @Test fun launcherAliasMatrixAndTransitionsCoverAllFourPairs() {
+        assertEquals("cn.campora.app.LauncherLight", resolveLauncherAlias(AppIconOption.LIGHT, LaunchRevealPreset.LIGHT))
+        assertEquals("cn.campora.app.LauncherDark", resolveLauncherAlias(AppIconOption.DARK, LaunchRevealPreset.LIGHT))
+        assertEquals("cn.campora.app.LauncherLightSplashDark", resolveLauncherAlias(AppIconOption.LIGHT, LaunchRevealPreset.DARK))
+        assertEquals("cn.campora.app.LauncherDarkSplashDark", resolveLauncherAlias(AppIconOption.DARK, LaunchRevealPreset.DARK))
+
+        assertNull(resolveLauncherTransition("cn.campora.app.LauncherLight", AppIconOption.LIGHT, LaunchRevealPreset.LIGHT))
+        assertNull(resolveLauncherTransition("cn.campora.app.LauncherDarkSplashDark", AppIconOption.DARK, LaunchRevealPreset.DARK))
+
+        val transition = resolveLauncherTransition("cn.campora.app.LauncherLight", AppIconOption.LIGHT, LaunchRevealPreset.DARK)
+        assertNotNull(transition)
+        assertEquals("cn.campora.app.LauncherLightSplashDark", transition!!.enableAlias)
+        assertEquals(3, transition.disableAliases.size)
+        assertFalse(transition.enableAlias in transition.disableAliases)
+    }
+
+    @Test fun splashThemesDeclareExplicitBackgroundsAndIcons() {
+        val doc = xml("res/theme/values/theme_styles.xml")
+        val styles = (0 until doc.getElementsByTagName("style").length)
+            .map { doc.getElementsByTagName("style").item(it) as Element }
+            .associateBy { it.getAttribute("name") }
+
+        fun styleItems(name: String): Map<String, String> {
+            val el = requireNotNull(styles[name]) { "Missing style $name" }
+            return (0 until el.getElementsByTagName("item").length)
+                .map { el.getElementsByTagName("item").item(it) as Element }
+                .associate { it.getAttribute("name") to it.textContent.trim() }
+        }
+
+        val light = styleItems("AppTheme.SplashLight")
+        assertEquals("@color/brand_bg_light", light["android:windowBackground"])
+        assertEquals("@color/brand_bg_light", light["android:windowSplashScreenBackground"])
+        assertEquals("@drawable/launcher_foreground_light", light["android:windowSplashScreenAnimatedIcon"])
+
+        val dark = styleItems("AppTheme.SplashDark")
+        assertEquals("@color/brand_bg_dark", dark["android:windowBackground"])
+        assertEquals("@color/brand_bg_dark", dark["android:windowSplashScreenBackground"])
+        assertEquals("@drawable/launcher_foreground_dark", dark["android:windowSplashScreenAnimatedIcon"])
+        assertEquals("false", dark["android:windowLightStatusBar"])
     }
 
     @Test fun notificationSmallIconReusesBrandPathsWithCenteredShift() {

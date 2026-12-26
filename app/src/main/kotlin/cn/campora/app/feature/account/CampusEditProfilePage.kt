@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -210,6 +211,16 @@ internal fun AvatarRingPickerPage(
     }
 
     val avatarModel = rememberProfileAvatarModel(profile, sizeDp = 96)
+    var previewLockedRingId by remember(activeKey) { mutableStateOf<String?>(null) }
+    val previewLockedRing = previewLockedRingId?.let { id ->
+        cosmetics.lockedRings.firstOrNull { it.id == id }
+    }
+    LaunchedEffect(previewLockedRingId, cosmetics.lockedRings) {
+        if (previewLockedRingId != null && cosmetics.lockedRings.none { it.id == previewLockedRingId }) {
+            previewLockedRingId = null
+        }
+    }
+    val displayedRing = previewLockedRing ?: cosmetics.activeRing
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Live preview card
@@ -224,7 +235,7 @@ internal fun AvatarRingPickerPage(
         ) {
             AvatarWithRing(
                 size = 96.dp,
-                ring = cosmetics.activeRing,
+                ring = displayedRing,
                 dark = dark,
                 avatarModel = avatarModel,
                 contentDescription = "轮廓预览",
@@ -233,19 +244,31 @@ internal fun AvatarRingPickerPage(
                 strokeWidth = 3.dp,
                 ringGap = 3.5.dp
             )
-            Text(
-                text = cosmetics.activeRing?.name ?: "默认轮廓",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = ink
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = previewLockedRing?.name ?: cosmetics.activeRing?.name ?: "默认轮廓",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = ink
+                )
+                if (previewLockedRing != null) {
+                    Text(
+                        text = "未解锁 · 仅预览",
+                        fontSize = 12.sp,
+                        color = muted
+                    )
+                }
+            }
         }
 
         AccountSectionGroup("可用轮廓", muted) {
             AccountCard(panel, outline) {
                 CosmeticOptionRow(
                     label = "不佩戴（默认）",
-                    selected = cosmetics.activeRingId == null,
+                    selected = previewLockedRing == null && cosmetics.activeRingId == null,
                     ink = ink,
                     muted = muted,
                     enabled = !busy,
@@ -259,7 +282,10 @@ internal fun AvatarRingPickerPage(
                             )
                         }
                     },
-                    onClick = { repo.equipCosmetics(null, cosmetics.activeNameplateId) }
+                    onClick = {
+                        previewLockedRingId = null
+                        repo.equipCosmetics(null, cosmetics.activeNameplateId)
+                    }
                 )
                 if (cosmetics.rings.isEmpty()) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
@@ -274,7 +300,7 @@ internal fun AvatarRingPickerPage(
                         HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                         CosmeticOptionRow(
                             label = ring.name,
-                            selected = cosmetics.activeRingId == ring.id,
+                            selected = previewLockedRing == null && cosmetics.activeRingId == ring.id,
                             ink = ink,
                             muted = muted,
                             enabled = !busy,
@@ -283,7 +309,36 @@ internal fun AvatarRingPickerPage(
                                     AvatarRingOverlay(ring, dark = dark, strokeWidth = 2.4.dp)
                                 }
                             },
-                            onClick = { repo.equipCosmetics(ring.id, cosmetics.activeNameplateId) }
+                            onClick = {
+                                previewLockedRingId = null
+                                repo.equipCosmetics(ring.id, cosmetics.activeNameplateId)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (cosmetics.lockedRings.isNotEmpty()) {
+            AccountSectionGroup("未解锁", muted) {
+                AccountCard(panel, outline) {
+                    cosmetics.lockedRings.forEachIndexed { index, ring ->
+                        if (index > 0) {
+                            HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        }
+                        LockedCosmeticOptionRow(
+                            label = ring.name,
+                            previewing = previewLockedRingId == ring.id,
+                            ink = ink,
+                            muted = muted,
+                            preview = {
+                                Box(Modifier.size(22.dp)) {
+                                    AvatarRingOverlay(ring, dark = dark, strokeWidth = 2.4.dp)
+                                }
+                            },
+                            onClick = {
+                                previewLockedRingId = if (previewLockedRingId == ring.id) null else ring.id
+                            }
                         )
                     }
                 }
@@ -323,6 +378,16 @@ internal fun NameplatePickerPage(
     }
 
     val avatarModel = rememberProfileAvatarModel(profile, sizeDp = 52)
+    var previewLockedPlateId by remember(activeKey) { mutableStateOf<String?>(null) }
+    val previewLockedPlate = previewLockedPlateId?.let { id ->
+        cosmetics.lockedNameplates.firstOrNull { it.id == id }
+    }
+    LaunchedEffect(previewLockedPlateId, cosmetics.lockedNameplates) {
+        if (previewLockedPlateId != null && cosmetics.lockedNameplates.none { it.id == previewLockedPlateId }) {
+            previewLockedPlateId = null
+        }
+    }
+    val displayedPlate = previewLockedPlate ?: cosmetics.activeNameplate
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Live preview card
@@ -360,10 +425,14 @@ internal fun NameplatePickerPage(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    NameplateChip(cosmetics.activeNameplate, dark = dark)
+                    NameplateChip(displayedPlate, dark = dark)
                 }
                 Text(
-                    text = cosmetics.activeNameplate?.name ?: "当前未佩戴铭牌",
+                    text = if (previewLockedPlate != null) {
+                        "${previewLockedPlate.name} · 未解锁（仅预览）"
+                    } else {
+                        cosmetics.activeNameplate?.name ?: "当前未佩戴铭牌"
+                    },
                     fontSize = 13.sp,
                     color = muted,
                     maxLines = 1,
@@ -376,12 +445,15 @@ internal fun NameplatePickerPage(
             AccountCard(panel, outline) {
                 CosmeticOptionRow(
                     label = "不佩戴",
-                    selected = cosmetics.activeNameplateId == null,
+                    selected = previewLockedPlate == null && cosmetics.activeNameplateId == null,
                     ink = ink,
                     muted = muted,
                     enabled = !busy,
                     preview = null,
-                    onClick = { repo.equipCosmetics(cosmetics.activeRingId, null) }
+                    onClick = {
+                        previewLockedPlateId = null
+                        repo.equipCosmetics(cosmetics.activeRingId, null)
+                    }
                 )
                 if (cosmetics.nameplates.isEmpty()) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
@@ -396,12 +468,37 @@ internal fun NameplatePickerPage(
                         HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                         CosmeticOptionRow(
                             label = plate.name,
-                            selected = cosmetics.activeNameplateId == plate.id,
+                            selected = previewLockedPlate == null && cosmetics.activeNameplateId == plate.id,
                             ink = ink,
                             muted = muted,
                             enabled = !busy,
                             preview = { NameplateChip(plate, dark = dark) },
-                            onClick = { repo.equipCosmetics(cosmetics.activeRingId, plate.id) }
+                            onClick = {
+                                previewLockedPlateId = null
+                                repo.equipCosmetics(cosmetics.activeRingId, plate.id)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (cosmetics.lockedNameplates.isNotEmpty()) {
+            AccountSectionGroup("未解锁", muted) {
+                AccountCard(panel, outline) {
+                    cosmetics.lockedNameplates.forEachIndexed { index, plate ->
+                        if (index > 0) {
+                            HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        }
+                        LockedCosmeticOptionRow(
+                            label = plate.name,
+                            previewing = previewLockedPlateId == plate.id,
+                            ink = ink,
+                            muted = muted,
+                            preview = { NameplateChip(plate, dark = dark) },
+                            onClick = {
+                                previewLockedPlateId = if (previewLockedPlateId == plate.id) null else plate.id
+                            }
                         )
                     }
                 }
@@ -473,6 +570,60 @@ private fun CosmeticOptionRow(
                 tint = accent,
                 modifier = Modifier.size(20.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun LockedCosmeticOptionRow(
+    label: String,
+    previewing: Boolean,
+    ink: Color,
+    muted: Color,
+    preview: (@Composable () -> Unit)?,
+    onClick: () -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.fillMaxWidth().settingsRowHeight()
+            .campusClickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = SettingsCapsule.horizontal, vertical = SettingsCapsule.vertical),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (preview != null) preview()
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+            color = if (previewing) ink else ink.copy(alpha = 0.72f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (previewing) {
+            Text(
+                text = "预览中",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = accent
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = "未解锁",
+                    tint = muted.copy(alpha = 0.78f),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "未解锁",
+                    fontSize = 13.sp,
+                    color = muted
+                )
+            }
         }
     }
 }

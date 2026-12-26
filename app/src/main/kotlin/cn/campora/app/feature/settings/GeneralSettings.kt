@@ -49,11 +49,12 @@ internal fun GeneralSettings(
 @Composable
 internal fun AppearanceSettings(
     mode: String, design: CampusDesignTheme, aiButtonSide: String, appIcon: AppIconOption, vm: CampusViewModel,
-    panel: Color, outline: Color, ink: Color, muted: Color, openSection: (String) -> Unit
+    panel: Color, outline: Color, ink: Color, muted: Color, openSection: (String) -> Unit,
+    applyingLaunchReveal: Boolean = false,
+    onRequestLaunchReveal: (LaunchRevealPreset) -> Unit = {}
 ) {
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
-    val activity = androidx.activity.compose.LocalActivity.current
     val launchRevealPreset = vm.launchRevealPreset.collectAsStateWithLifecycle().value ?: LaunchRevealPreset.LIGHT
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Capsule 1: Appearance theme
@@ -130,11 +131,8 @@ internal fun AppearanceSettings(
                     modifier = Modifier.width(116.dp),
                     height = 34.dp,
                     onSelect = { nextPreset ->
-                        vm.setLaunchRevealPreset(nextPreset)
-                        runCatching {
-                            activity?.splashScreen?.setSplashScreenTheme(
-                                resolveSystemSplashThemeRes(nextPreset)
-                            )
+                        if (!applyingLaunchReveal && nextPreset != launchRevealPreset) {
+                            onRequestLaunchReveal(nextPreset)
                         }
                     }
                 )
