@@ -9,6 +9,7 @@ internal object SettingsGlyphs {
     val identity: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_identity)
     val vibration: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_vibration)
     val appearance: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_appearance)
+    val ai: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_ai)
     val campus: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_campus)
     val shield: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_shield)
     val academic: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_settings_academic)

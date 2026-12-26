@@ -85,7 +85,7 @@ internal val destinations = listOf(
                         .semantics { contentDescription="AI 助手" },
                     contentAlignment=Alignment.Center
                 ) {
-                    AiSparkleIcon(color=aiInk,modifier=Modifier.size(22.dp))
+                    AiSparkleIcon(color=aiInk,modifier=Modifier.size(22.dp),gazeEnabled=true)
                 }
             }
             val active = selected==item.route

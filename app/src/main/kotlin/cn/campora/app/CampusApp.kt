@@ -15,7 +15,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import cn.campora.app.motion.PageMotion
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
@@ -573,7 +576,38 @@ import cn.campora.app.school.*
         }
         val hasUnreadInbox = qqState.profile != null && inboxState.hasReminder
         val outerBackdropColor = CampusPalette.background(LocalCampusDark.current)
-        Box(Modifier.fillMaxSize().clipToBounds().background(outerBackdropColor)) {
+        val aiPetGaze = remember { AiPetGazeState() }
+        val homeGazeActive = activeTab == "home" && !aiOpen && !drawerOpen && !settingsOpen && !scannerOpen
+        LaunchedEffect(homeGazeActive) {
+            if (!homeGazeActive) aiPetGaze.reset()
+        }
+        var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        CompositionLocalProvider(LocalAiPetGaze provides aiPetGaze) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clipToBounds()
+                .background(outerBackdropColor)
+                .onGloballyPositioned { rootCoords = it }
+                .pointerInput(homeGazeActive) {
+                    if (!homeGazeActive) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                            val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                            if (down != null) {
+                                val coords = rootCoords
+                                val rootPos = if (coords != null && coords.isAttached) {
+                                    coords.localToRoot(down.position)
+                                } else {
+                                    down.position
+                                }
+                                aiPetGaze.onScreenTap(rootPos)
+                            }
+                        }
+                    }
+                }
+        ) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
             }.then(
@@ -1279,4 +1313,5 @@ import cn.campora.app.school.*
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
             onDismiss={},onConfirm={ open(forceUpdateInfo.downloadUrl) })
     } }
+        }
 }

@@ -1,7 +1,15 @@
 package cn.campora.app.design
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,24 +170,93 @@ internal class GlassBarScrollReducer(
     }
 }
 
-/** Crisp monochrome 4-point sparkle glyph for the AI assistant entry button. */
-@Composable internal fun AiSparkleIcon(color: Color, modifier: Modifier = Modifier.size(24.dp)) {
-    Canvas(modifier) {
-        scale(size.width / 24f, size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-            val star = Path().apply {
-                moveTo(12f, 2.8f)
-                cubicTo(12.6f, 8.2f, 15.8f, 11.4f, 21.2f, 12f)
-                cubicTo(15.8f, 12.6f, 12.6f, 15.8f, 12f, 21.2f)
-                cubicTo(11.4f, 15.8f, 8.2f, 12.6f, 2.8f, 12f)
-                cubicTo(8.2f, 11.4f, 11.4f, 8.2f, 12f, 2.8f)
-                close()
+/** Mochi Sprite mascot icon for the AI assistant entry button, with optional live eye-gaze tracking and blinking. */
+@Composable internal fun AiSparkleIcon(
+    color: Color,
+    modifier: Modifier = Modifier.size(24.dp),
+    gazeEnabled: Boolean = false
+) {
+    val bodyPath = remember {
+        Path().apply {
+            moveTo(12f, 4.2f)
+            cubicTo(17.5f, 4.2f, 20.4f, 8.2f, 20.4f, 13.4f)
+            cubicTo(20.4f, 17.6f, 17.4f, 19.8f, 12f, 19.8f)
+            cubicTo(6.6f, 19.8f, 3.6f, 17.6f, 3.6f, 13.4f)
+            cubicTo(3.6f, 8.2f, 6.5f, 4.2f, 12f, 4.2f)
+            close()
+        }
+    }
+    val gazeState = if (gazeEnabled) LocalAiPetGaze.current else null
+    var iconCenterRoot by remember { mutableStateOf<Offset?>(null) }
+    val eyeDx = remember { Animatable(0f) }
+    val eyeDy = remember { Animatable(0f) }
+    val blinkScaleY = remember { Animatable(1f) }
+
+    if (gazeEnabled) {
+        LaunchedEffect(gazeState?.tapSeq, gazeState?.targetRootOffset, iconCenterRoot) {
+            val target = gazeState?.targetRootOffset
+            val center = iconCenterRoot
+            val gazeSpec = spring<Float>(dampingRatio = 0.68f, stiffness = 380f)
+            val returnSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 260f)
+            if (target != null && center != null) {
+                val offset = AiPetGazeMath.computeEyeOffset(
+                    targetRootX = target.x,
+                    targetRootY = target.y,
+                    iconCenterRootX = center.x,
+                    iconCenterRootY = center.y
+                )
+                launch { eyeDx.animateTo(offset.x, gazeSpec) }
+                launch { eyeDy.animateTo(offset.y, gazeSpec) }
+                delay(AiPetGazeMath.IDLE_RETURN_MS)
+                launch { eyeDx.animateTo(0f, returnSpec) }
+                launch { eyeDy.animateTo(0f, returnSpec) }
+            } else {
+                launch { eyeDx.animateTo(0f, returnSpec) }
+                launch { eyeDy.animateTo(0f, returnSpec) }
             }
+        }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(Random.nextLong(3400L, 5400L))
+                blinkScaleY.animateTo(0.12f, tween(durationMillis = 75))
+                blinkScaleY.animateTo(1f, tween(durationMillis = 115))
+            }
+        }
+    }
+
+    val canvasModifier = if (gazeEnabled) {
+        modifier.onGloballyPositioned { iconCenterRoot = it.boundsInRoot().center }
+    } else {
+        modifier
+    }
+
+    Canvas(canvasModifier) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            drawPath(path = bodyPath, color = color.copy(alpha = 0.10f))
             drawPath(
-                path = star,
+                path = bodyPath,
                 color = color,
-                style = Stroke(width = 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                style = Stroke(width = 1.85f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
-            drawPath(path = star, color = color.copy(alpha = 0.16f))
+            val dx = if (gazeEnabled) eyeDx.value else 0f
+            val dy = if (gazeEnabled) eyeDy.value else 0f
+            val blink = if (gazeEnabled) blinkScaleY.value else 1f
+            val eyeW = 2.3f
+            val eyeH = (3.6f * blink).coerceAtLeast(0.45f)
+            val eyeY = 12.6f + dy - eyeH / 2f
+            val radius = CornerRadius(1.15f, (eyeH / 2f).coerceAtMost(1.15f))
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(8.9f + dx - eyeW / 2f, eyeY),
+                size = Size(eyeW, eyeH),
+                cornerRadius = radius
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(15.1f + dx - eyeW / 2f, eyeY),
+                size = Size(eyeW, eyeH),
+                cornerRadius = radius
+            )
         }
     }
 }
@@ -208,7 +285,7 @@ internal class GlassBarScrollReducer(
             .semantics { contentDescription = "AI 助手" },
         contentAlignment = Alignment.Center
     ) {
-        AiSparkleIcon(color = ink, modifier = Modifier.size(23.dp))
+        AiSparkleIcon(color = ink, modifier = Modifier.size(23.dp), gazeEnabled = true)
     }
 }
 
@@ -292,7 +369,7 @@ internal class GlassBarScrollReducer(
                         nativeNavigationFlex = true,
                         modifier = Modifier.semantics { contentDescription = "AI 助手" }
                     ) {
-                        AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp))
+                        AiSparkleIcon(color = navigationColors.content, modifier = Modifier.size(23.dp), gazeEnabled = true)
                     }
                 }
                 if (aiButtonSide == "left") {

@@ -162,7 +162,7 @@ internal fun CampusAiPage(
                                 .border(0.6.dp, CampusPalette.cardBorder(dark), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            AiSparkleIcon(color = ink, modifier = Modifier.size(if (isExpanded) 24.dp else 21.dp))
+                            AiSparkleIcon(color = ink, modifier = Modifier.size(if (isExpanded) 24.dp else 21.dp), gazeEnabled = true)
                         }
                         Text(
                             text = if (ready) "今天需要什么帮助？" else "先配置 AI 服务",

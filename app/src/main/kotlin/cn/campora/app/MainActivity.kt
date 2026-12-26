@@ -146,18 +146,12 @@ class MainActivity : ComponentActivity() {
                         else -> UiModeManager.MODE_NIGHT_AUTO
                     })
                 }
-                LaunchedEffect(resolvedRevealPreset, mode) {
+                LaunchedEffect(resolvedRevealPreset) {
                     runCatching {
                         splashScreen.setSplashScreenTheme(
-                            resolveSystemSplashThemeRes(resolvedRevealPreset, mode)
+                            resolveSystemSplashThemeRes(resolvedRevealPreset)
                         )
                     }
-                }
-                val systemDark = isSystemInDarkTheme()
-                val appDark = when (mode) {
-                    "dark" -> true
-                    "light" -> false
-                    else -> systemDark
                 }
                 val initialRevealPreset = remember { resolvedRevealPreset }
                 var showReveal by remember { mutableStateOf(playLaunchReveal) }
@@ -166,7 +160,6 @@ class MainActivity : ComponentActivity() {
                     CampusApp(vm,mode,design)
                     if (showReveal) {
                         LaunchRevealOverlay(
-                            systemDark = appDark,
                             startTrigger = startTrigger,
                             preset = initialRevealPreset,
                             onFinished = { showReveal = false }

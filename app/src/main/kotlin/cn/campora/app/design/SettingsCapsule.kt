@@ -40,9 +40,9 @@ internal object SettingsCapsule {
 @Composable internal fun Modifier.settingsCapsule(panel: Color): Modifier {
     val dark = LocalCampusDark.current
     val shape = CampusShapes.settingsGroup
-    val stroke = CampusPalette.cardBorder(dark)
+    val borderBrush = CampusPalette.cardBorderBrush(dark)
     return clip(shape).background(panel)
-        .then(if (stroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, stroke, shape) else Modifier)
+        .then(if (borderBrush != null) Modifier.border(CampusSpacing.dividerThickness, borderBrush, shape) else Modifier)
 }
 
 @Composable internal fun SettingsCapsuleDivider(
