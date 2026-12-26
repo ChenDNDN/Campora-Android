@@ -59,7 +59,7 @@ class AppIconTest {
         assertPrefixes("res/school/drawable", "school_")
         assertPrefixes("res/school/drawable-nodpi", "school_")
         assertPrefixes("res/theme/values", "theme_")
-        assertPrefixes("res/theme/values-night", "theme_")
+        assertFalse("res/theme/values-night must not exist in light-only app", File("src/main/res/theme/values-night").exists())
         assertPrefixes("res/system/raw", "system_")
         assertPrefixes("res/system/xml", "system_")
 

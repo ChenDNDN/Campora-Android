@@ -48,7 +48,6 @@ class CampusRepository(private val context: Context) {
     private val safeSettings = context.settings.data.catch { e ->
         if (e is java.io.IOException) emit(emptyPreferences()) else throw e
     }
-    val theme = safeSettings.map { it[stringPreferencesKey("theme")] ?: "system" }
     internal val school = safeSettings.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "none") }
 
     // Preserve old verified BUPT identities if they predate the explicit school preference.
@@ -125,10 +124,6 @@ class CampusRepository(private val context: Context) {
     internal suspend fun markAccountOnboardingSeen() {
         markAccountOnboardingSeenSync()
         context.settings.edit { it[booleanPreferencesKey("account_onboarding_seen")] = true }
-    }
-
-    suspend fun setTheme(value: String) {
-        context.settings.edit { it[stringPreferencesKey("theme")] = value }
     }
 
     suspend fun setCampus(schoolId: String, value: String) {

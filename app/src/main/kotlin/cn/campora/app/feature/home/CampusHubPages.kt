@@ -130,11 +130,11 @@ import cn.campora.app.navigation.BusinessNavigation
         val chipBg = if (dark) CampusPalette.control(dark) else CampusPalette.background(dark)
         val badgeFill = when (badge) {
             "−" -> CampusPalette.danger(dark)
-            "↗" -> if (dark) CampusPalette.darkPopup else Color.White
+            "↗" -> Color.White
             else -> CampusPalette.accent(dark)
         }
         val badgeInk = when (badge) {
-            "−" -> if (dark) CampusPalette.darkInk else Color.White
+            "−" -> Color.White
             "↗" -> muted
             else -> CampusPalette.onAccent(dark)
         }

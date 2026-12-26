@@ -48,19 +48,13 @@ internal fun GeneralSettings(
 
 @Composable
 internal fun AppearanceSettings(
-    mode: String, design: CampusDesignTheme, aiButtonSide: String, vm: CampusViewModel,
+    design: CampusDesignTheme, aiButtonSide: String, vm: CampusViewModel,
     panel: Color, outline: Color, ink: Color, muted: Color
 ) {
     var applyingTheme by remember { mutableStateOf(false) }
     val isGlass = design == CampusDesignTheme.LIQUID_GLASS
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Capsule 1: Appearance theme
-        AccountCard(panel, outline) {
-            GeneralChoiceRow("外观", mode,
-                listOf("system" to "系统", "light" to "浅色", "dark" to "深色"),
-                ink, muted, onSelect = { vm.theme(it) })
-        }
-        // Capsule 2: Tab bar style
+        // Capsule 1: Tab bar style
         AccountCard(panel, outline) {
             GeneralChoiceRow("标签栏", design.id,
                 CampusDesignTheme.entries.map { it.id to it.label },
@@ -72,7 +66,7 @@ internal fun AppearanceSettings(
                     }
                 })
         }
-        // Capsule 3: Liquid Glass AI button side (strictly fixed small capsule height)
+        // Capsule 2: Liquid Glass AI button side (strictly fixed small capsule height)
         val disabledInk = muted.copy(alpha = 0.55f)
         AccountCard(panel, outline) {
             Row(

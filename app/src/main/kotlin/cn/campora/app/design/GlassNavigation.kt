@@ -289,11 +289,11 @@ internal class CampusOverflowSelection {
         Popup(popupPositionProvider=anchor,onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,
                 dismissOnClickOutside=true,clippingEnabled=false)) {
-            val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+            val dark=false
             val corner=24.dp
             val shape=RoundedCornerShape(corner)
-            val panel=if(dark) CampusPalette.darkPopup else Color.White
-            val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8)
+            val panel=Color.White
+            val outline=Color(0xFFE8E8E8)
             val interactive=state.targetState && state.isIdle
             // Keep the final card layout stable while revealing it from the trigger's top-right corner.
             Box(Modifier.graphicsLayer {

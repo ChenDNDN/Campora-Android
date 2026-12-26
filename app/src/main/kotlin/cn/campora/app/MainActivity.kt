@@ -126,28 +126,21 @@ class MainActivity : ComponentActivity() {
             if(!gateReleased) decor.invalidate()
         }
         setContent {
-            val vm=campusVm
-            val savedMode by vm.theme.collectAsStateWithLifecycle()
+            val vm = campusVm
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
-            val mode=savedMode
-            if(mode!=null && savedDesign!=null) {
-                val design=requireNotNull(savedDesign)
-                val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
+            if (savedDesign != null) {
+                val design = requireNotNull(savedDesign)
                 SideEffect {
-                    window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
+                    window.setBackgroundDrawable(ColorDrawable(CampusPalette.lightBackground.toArgb()))
                 }
-                LaunchedEffect(mode) {
+                LaunchedEffect(Unit) {
                     val manager = getSystemService(UiModeManager::class.java)
-                    manager?.setApplicationNightMode(when(mode) {
-                        "dark" -> UiModeManager.MODE_NIGHT_YES
-                        "light" -> UiModeManager.MODE_NIGHT_NO
-                        else -> UiModeManager.MODE_NIGHT_AUTO
-                    })
+                    manager?.setApplicationNightMode(UiModeManager.MODE_NIGHT_NO)
                 }
                 var showReveal by remember { mutableStateOf(playLaunchReveal) }
                 val startTrigger by launchRevealTrigger
                 Box(Modifier.fillMaxSize()) {
-                    CampusApp(vm,mode,design)
+                    CampusApp(vm, design)
                     if (showReveal) {
                         LaunchRevealOverlay(
                             startTrigger = startTrigger,

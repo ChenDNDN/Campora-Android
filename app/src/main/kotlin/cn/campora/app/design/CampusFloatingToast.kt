@@ -128,7 +128,7 @@ internal class CampusToastController {
         ) {
             val current = active ?: return@AnimatedVisibility
             androidx.compose.animation.Crossfade(current, animationSpec = tween(120), label = "toast") { item ->
-                val fill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
+                val fill = CampusPalette.lightCard
                 val border = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
                 val ink = CampusPalette.ink(dark)
                 val badgeColor = when {

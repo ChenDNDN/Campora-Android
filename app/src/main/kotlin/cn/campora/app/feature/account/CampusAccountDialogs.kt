@@ -90,7 +90,7 @@ internal val CampusDanger = Color(0xFFDF3232)
     onConfirm: (String, String) -> Unit
 ) {
     val dark = LocalCampusDark.current
-    val fill = if (dark) CampusPalette.darkControl else Color.White
+    val fill = Color.White
     var currentPw by remember { mutableStateOf("") }
     var newPw by remember { mutableStateOf("") }
     var confirmPw by remember { mutableStateOf("") }
@@ -254,7 +254,7 @@ internal val CampusDanger = Color(0xFFDF3232)
                         .campusClickable(role = Role.Button, onClick = onConfirm),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White)
+                    Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         }
@@ -271,7 +271,7 @@ internal val CampusDanger = Color(0xFFDF3232)
     onConfirm: (String, String) -> Unit
 ) {
     val dark = LocalCampusDark.current
-    val fill = if (dark) CampusPalette.darkControl else Color.White
+    val fill = Color.White
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -405,7 +405,7 @@ internal val CampusDanger = Color(0xFFDF3232)
             label,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (LocalCampusDark.current) CampusPalette.darkInk else Color.White
+            color = Color.White
         )
     }
 }

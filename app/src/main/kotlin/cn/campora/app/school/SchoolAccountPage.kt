@@ -54,7 +54,7 @@ import cn.campora.app.feature.account.*
 @Composable internal fun SchoolIdentityHeader(school:CampusSchool,panel:Color,ink:Color,busy:Boolean=false,invisible:Boolean=false) {
     Column(Modifier.fillMaxWidth().alpha(if(invisible) 0f else 1f).padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+            val dark=false
             Box(Modifier.size(82.dp).clip(CircleShape),contentAlignment=Alignment.Center) {
                 val provider = SchoolProviders.resolve(school.id)
                 val tint = provider.emblemTint
@@ -149,7 +149,7 @@ private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.g
     var passwordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     val dark=LocalCampusDark.current
-    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val fill=Color.White
     val buttonInk=if(dark) Color.Black else Color.White
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         SchoolIdentityHeader(school,panel,ink,busy,invisible=hideHeader)
@@ -290,7 +290,7 @@ private val emblemBitmapCache = android.util.LruCache<Int, androidx.compose.ui.g
     val dark=LocalCampusDark.current
     val destructive=confirmInk!=ink
     val confirmFill=if(destructive) CampusDanger else CampusPalette.accent(dark)
-    val confirmText=if(destructive) (if(dark) CampusPalette.darkInk else Color.White) else CampusPalette.onAccent(dark)
+    val confirmText=if(destructive) Color.White else CampusPalette.onAccent(dark)
     Dialog(
         onDismissRequest=onDismiss,
         properties=DialogProperties(usePlatformDefaultWidth=false)

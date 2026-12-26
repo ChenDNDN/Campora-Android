@@ -475,7 +475,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                                     Modifier
                                         .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 16.dp, strength = .85f) else Modifier)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(if (dark) CampusPalette.darkPopup else CampusPalette.lightCard)
+                                        .background(CampusPalette.lightCard)
                                 } else Modifier
                             )
                             .settingsRowHeight()

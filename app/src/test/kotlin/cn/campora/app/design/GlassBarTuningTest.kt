@@ -5,29 +5,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class GlassBarTuningTest {
     @Test
-    fun appearanceUsesClearSmokedDarkAndRegularLight() {
-        val light = glassBarAppearance(dark = false)
-        val dark = glassBarAppearance(dark = true)
-        assertEquals(0.42f, light.resolvedGlassDiffusion, 1e-4f)
-        assertEquals(0.24f, dark.resolvedGlassDiffusion, 1e-4f)
-        assertFalse(light.adaptiveColorScheme)
-        assertFalse(dark.adaptiveColorScheme)
+    fun appearanceUsesGlasmioClearPresetWithoutAdaptiveColorScheme() {
+        val appearance = glassBarAppearance()
+        assertEquals(0f, appearance.resolvedGlassDiffusion, 1e-4f)
+        assertFalse(appearance.adaptiveColorScheme)
+        assertFalse("Dark glass patch should be removed", File("../gradle/glasmio-dark-glass.patch").exists())
     }
 
     @Test
-    fun colorsUseSmokedDarkGlassAndNativeLightContainerWithCamporaInk() {
-        val light = glassBarColors(dark = false)
-        val dark = glassBarColors(dark = true)
+    fun colorsUseNativeLightGlassContainerWithCamporaInk() {
+        val light = glassBarColors()
+        assertFalse(light.isDark)
         assertEquals(Color(0xFFF8F8FA).copy(alpha = 0.64f), light.container)
-        assertEquals(Color(0xFF0A0A0C).copy(alpha = 0.56f), dark.container)
-        assertEquals(Color.White.copy(alpha = 0.08f), dark.subtleStroke)
         assertEquals(CampusPalette.lightInk, light.content)
-        assertEquals(CampusPalette.darkInk, dark.content)
         assertEquals(CampusPalette.lightMuted, light.secondaryContent)
-        assertEquals(CampusPalette.darkMuted, dark.secondaryContent)
     }
 
     @Test

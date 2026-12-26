@@ -85,9 +85,9 @@ internal class SchoolLoginDraft {
     val smsStep=SchoolProviders.resolve(school.id).auth == SchoolAuthMode.CHALLENGE && challengePending
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val dark=bg==CampusPalette.darkBackground
+    val dark=false
     val panel=CampusPalette.panel(dark)
-    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val fill=Color.White
     val buttonInk=if(dark) Color.Black else Color.White
     var wasBusy by remember { mutableStateOf(false) }
     var authFailed by remember { mutableStateOf(false) }
